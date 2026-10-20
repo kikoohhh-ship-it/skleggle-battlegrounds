@@ -769,9 +769,9 @@ function doMovePath(s, action) {
   const piece = getPiece(s, action.pieceKind, action.pieceId);
   const path = action.path || [];
   if (!path.length) return "No path given.";
-  const budget = Math.min(piece.actionsLeft, effMovement(s, piece) - piece.movesUsed);
-  if (budget < 1) return "No movement left this turn.";
-  if (path.length > budget) return `You can only move ${budget} more square${budget === 1 ? "" : "s"} this turn.`;
+  if (piece.actionsLeft < 1) return "No action points left to move.";
+  const budget = effMovement(s, piece);
+  if (path.length > budget) return `A move action covers up to ${budget} square${budget === 1 ? "" : "s"}.`;
   const underground = !!action.underground && piece.kind === "hero" && piece.defId === "grigri";
   let cx = piece.pos.x;
   let cy = piece.pos.y;
@@ -789,11 +789,12 @@ function doMovePath(s, action) {
   for (const step of path) {
     piece.pos.x = step.x;
     piece.pos.y = step.y;
-    piece.actionsLeft--;
-    piece.movesUsed++;
     onEnterSquare(s, piece);
     if (!piece.alive) break;
   }
+  // one move action = one action point, repeatable while action points remain
+  piece.actionsLeft--;
+  piece.movesUsed = 0;
   if (piece.alive) {
     const via = underground ? " (underground)" : "";
     log(s, `${piece.name} moves to (${piece.pos.x}, ${piece.pos.y})${via}.`);

@@ -12,7 +12,7 @@ export default function ActionBar({ state, piece, busy, mode, onSetMode, onAct }
     // summon: move + basic attack only
     return (
       <div className="flex flex-wrap gap-1.5">
-        <Btn active={mode && mode.type === "move"} onClick={() => onSetMode("move")} icon={Move} label={`Move (${Math.min(piece.actionsLeft, piece.movement - piece.movesUsed)})`} />
+        <Btn active={mode && mode.type === "move"} onClick={() => onSetMode("move")} icon={Move} label={`Move (${piece.actionsLeft >= 1 ? piece.movement : 0})`} disabled={piece.actionsLeft < 1} />
         <Btn active={mode && mode.type === "attack"} onClick={() => onSetMode("attack")} icon={Sword} label="Basic Attack" disabled={piece.basicAttackUsed || piece.actionsLeft < 1} />
       </div>
     );
@@ -70,12 +70,13 @@ export default function ActionBar({ state, piece, busy, mode, onSetMode, onAct }
 }
 
 function moveBudget(state, piece) {
+  if (piece.actionsLeft < 1) return 0;
   let m = piece.movement;
   const valk = Object.values(state.heroes).find(
     (h) => h.alive && h.defId === "valkyrie" && h.playerId === piece.playerId && h.id !== piece.id
   );
   if (valk) m += 1;
-  return Math.min(piece.actionsLeft, Math.max(1, m) - piece.movesUsed);
+  return Math.max(1, m);
 }
 
 function Btn({ active, onClick, icon: Icon, label, disabled }) {

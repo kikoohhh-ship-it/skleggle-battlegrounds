@@ -124,7 +124,8 @@ export function losBlocked(state, from, to, ignoreTerrain) {
 // BFS of legal single-step movement (orthogonal, passes through characters,
 // blocked by buildings/walls unless underground).
 export function reachable(state, piece, underground) {
-  const budget = Math.min(piece.actionsLeft, effMovement(state, piece) - piece.movesUsed);
+  // a move action costs 1 action point and covers up to the character's movement
+  const budget = piece.actionsLeft >= 1 ? effMovement(state, piece) : 0;
   const startKey = k(piece.pos.x, piece.pos.y);
   const map = { [startKey]: { x: piece.pos.x, y: piece.pos.y, parentKey: null } };
   if (budget < 1) return { budget: 0, map };
