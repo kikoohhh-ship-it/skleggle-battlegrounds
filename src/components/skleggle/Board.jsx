@@ -1,0 +1,324 @@
+import React, { useEffect, useRef, useState } from "react";
+import { Skull, Flame, Plus, Minus, Maximize } from "lucide-react";
+import { BOARD_W, BOARD_H, CELL, ZONE_COLORS, zoneAt, k, initials } from "@/lib/skleggle";
+import { cn } from "@/lib/utils";
+
+const ZONE_LIST = [
+  { z: 1, x0: 0, y0: 0 },
+  { z: 6, x0: 8, y0: 0 },
+  { z: 3, x0: 16, y0: 0 },
+  { z: 4, x0: 0, y0: 8 },
+  { z: 5, x0: 8, y0: 8 },
+  { z: 2, x0: 16, y0: 8 }
+];
+
+const HL_STYLE = {
+  move: { dot: true, color: "rgba(37,99,235,.9)" },
+  target: { ring: true, color: "rgba(220,38,38,.95)" },
+  place: { ring: true, color: "rgba(22,163,74,.95)" },
+  fly: { dot: true, color: "rgba(22,163,74,.85)" },
+  coals: { dot: true, color: "rgba(249,115,22,.9)" },
+  wall: { dot: true, color: "rgba(120,113,108,.95)" },
+  burn: { ring: true, color: "rgba(249,115,22,.95)" },
+  ally: { ring: true, color: "rgba(124,58,237,.95)" }
+};
+
+export default function Board({ state, highlights, onCell, selectedId }) {
+  const wrapRef = useRef(null);
+  const dragRef = useRef(null);
+  const tapHandledRef = useRef(false);
+  const lastDraggedRef = useRef(false);
+  const [view, setView] = useState({ x: 0, y: 0, scale: 1 });
+
+  useEffect(() => {
+    const el = wrapRef.current;
+    if (!el) return;
+    const onWheel = (e) => {
+      e.preventDefault();
+      setView((v) => {
+        const factor = e.deltaY < 0 ? 1.12 : 0.89;
+        const ns = Math.min(2.6, Math.max(0.35, v.scale * factor));
+        const rect = el.getBoundingClientRect();
+        const lx = e.clientX - rect.left;
+        const ly = e.clientY - rect.top;
+        const wx = (lx - v.x) / v.scale;
+        const wy = (ly - v.y) / v.scale;
+        return { scale: ns, x: lx - wx * ns, y: ly - wy * ns };
+      });
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, []);
+
+  const fit = () => {
+    const el = wrapRef.current;
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    const s = Math.min(r.width / (BOARD_W * CELL), r.height / (BOARD_H * CELL), 1.6);
+    setView({ x: (r.width - BOARD_W * CELL * s) / 2, y: (r.height - BOARD_H * CELL * s) / 2, scale: s });
+  };
+
+  useEffect(() => {
+    fit();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const tapAt = (clientX, clientY) => {
+    if (!onCell || !wrapRef.current) return;
+    const rect = wrapRef.current.getBoundingClientRect();
+    const cx = Math.floor((clientX - rect.left - view.x) / (CELL * view.scale));
+    const cy = Math.floor((clientY - rect.top - view.y) / (CELL * view.scale));
+    if (cx >= 0 && cx < BOARD_W && cy >= 0 && cy < BOARD_H) onCell(cx, cy);
+  };
+  const onPointerDown = (e) => {
+    dragRef.current = { sx: e.clientX, sy: e.clientY, vx: view.x, vy: view.y, moved: false };
+    tapHandledRef.current = false;
+    lastDraggedRef.current = false;
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch (err) {
+      // synthetic / unsupported pointer id — pan still works via move events
+    }
+  };
+  const onPointerMove = (e) => {
+    const d = dragRef.current;
+    if (!d) return;
+    const dx = e.clientX - d.sx;
+    const dy = e.clientY - d.sy;
+    if (Math.abs(dx) + Math.abs(dy) > 6) {
+      d.moved = true;
+      lastDraggedRef.current = true;
+    }
+    if (d.moved) setView((v) => ({ ...v, x: d.vx + dx, y: d.vy + dy }));
+  };
+  const onPointerUp = (e) => {
+    const d = dragRef.current;
+    dragRef.current = null;
+    if (!d || d.moved) return;
+    tapHandledRef.current = true;
+    setTimeout(() => {
+      tapHandledRef.current = false;
+    }, 0);
+    tapAt(e.clientX, e.clientY);
+  };
+  const onClick = (e) => {
+    // fallback for pointerless clicks (and test automation); real pointer taps
+    // are handled in onPointerUp and flagged so this doesn't double-fire
+    if (tapHandledRef.current || lastDraggedRef.current) return;
+    tapAt(e.clientX, e.clientY);
+  };
+
+  const pieces = [
+    ...Object.values(state.heroes).filter((h) => h.alive && h.pos).map((h) => ({ ...h, kind: "hero" })),
+    ...Object.values(state.summons).filter((m) => m.alive && m.pos).map((m) => ({ ...m, kind: "summon" }))
+  ];
+  const colorOf = (piece) => {
+    const pl = state.players.find((p) => p.id === piece.playerId);
+    return pl ? pl.color : "#666";
+  };
+
+  return (
+    <div
+      ref={wrapRef}
+      className="relative w-full h-full overflow-hidden rounded-xl border-2 border-[#8B4513] bg-[#C4A577] cursor-grab active:cursor-grabbing select-none touch-none"
+    >
+      <div
+        style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})` }}
+        className="absolute top-0 left-0 origin-top-left"
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={() => (dragRef.current = null)}
+        onClick={onClick}
+      >
+        <div className="relative" style={{ width: BOARD_W * CELL, height: BOARD_H * CELL, background: "#D2B48C" }}>
+          {/* grid */}
+          {Array.from({ length: BOARD_H }).map((_, y) =>
+            Array.from({ length: BOARD_W }).map((_, x) => (
+              <div
+                key={k(x, y)}
+                data-cell={k(x, y)}
+                className="absolute"
+                style={{
+                  left: x * CELL,
+                  top: y * CELL,
+                  width: CELL,
+                  height: CELL,
+                  border: "1px solid rgba(139,69,19,.35)"
+                }}
+              />
+            ))
+          )}
+          {/* zone borders + labels + ZOE tint */}
+          {ZONE_LIST.map(({ z, x0, y0 }) => (
+            <div
+              key={z}
+              className="absolute pointer-events-none"
+              style={{
+                left: x0 * CELL,
+                top: y0 * CELL,
+                width: 8 * CELL,
+                height: 8 * CELL,
+                border: `3px solid ${ZONE_COLORS[z]}`,
+                boxShadow: "inset 0 0 0 1px rgba(255,255,255,.25)"
+              }}
+            >
+              <div
+                className="absolute inset-0 flex items-center justify-center font-serif font-black"
+                style={{ color: ZONE_COLORS[z], opacity: 0.28, fontSize: 110, textShadow: "0 2px 6px rgba(0,0,0,.15)" }}
+              >
+                {z}
+              </div>
+              {state.zoeZones && state.zoeZones.includes(z) && (
+                <div
+                  className="absolute inset-0"
+                  style={{
+                    background:
+                      "repeating-linear-gradient(45deg, rgba(200,30,30,.4) 0 14px, rgba(255,120,40,.22) 14px 28px)",
+                    border: "3px dashed #B91C1C"
+                  }}
+                >
+                  <div className="absolute top-2 left-1/2 -translate-x-1/2 flex items-center gap-1 text-white font-bold text-sm px-2 py-0.5 rounded-full bg-red-700/90 shadow">
+                    <Flame className="w-3.5 h-3.5" /> EXTINCTION
+                  </div>
+                </div>
+              )}
+            </div>
+          ))}
+          {/* numbered spaces */}
+          {state.numberedSpaces.map((n) => (
+            <div
+              key={k(n.x, n.y)}
+              className="absolute flex items-center justify-center rounded-full bg-[#8B4513] text-white font-bold pointer-events-none"
+              style={{ left: n.x * CELL + CELL / 2 - 10, top: n.y * CELL + CELL / 2 - 10, width: 20, height: 20, fontSize: 11, border: "2px solid #F5E6C8" }}
+            >
+              {n.zone}
+            </div>
+          ))}
+          {/* buildings */}
+          {state.buildings.map((b, i) => (
+            <div
+              key={"b" + i}
+              className="absolute pointer-events-none rounded-sm"
+              style={{
+                left: b.x * CELL + 2,
+                top: b.y * CELL + 2,
+                width: b.w * CELL - 4,
+                height: b.h * CELL - 4,
+                background: "linear-gradient(145deg, #8B5E3C, #6B4226)",
+                border: "2px solid #4A2E15",
+                boxShadow: "inset 0 0 0 2px rgba(0,0,0,.15), 2px 3px 5px rgba(0,0,0,.35)"
+              }}
+            />
+          ))}
+          {/* walls */}
+          {state.objects.filter((o) => o.type === "wall").map((o) =>
+            o.squares.map((q) => (
+              <div
+                key={o.id + k(q.x, q.y)}
+                className="absolute pointer-events-none flex items-center justify-center rounded-sm"
+                style={{
+                  left: q.x * CELL + 2,
+                  top: q.y * CELL + 2,
+                  width: CELL - 4,
+                  height: CELL - 4,
+                  background: "linear-gradient(145deg, #A8A29E, #78716C)",
+                  border: "2px solid #57534E",
+                  boxShadow: "2px 2px 4px rgba(0,0,0,.3)"
+                }}
+              >
+                <span className="text-white text-[10px] font-bold" style={{ textShadow: "0 1px 2px #000" }}>{o.hp}</span>
+              </div>
+            ))
+          )}
+          {/* coals */}
+          {state.objects.filter((o) => o.type === "coals").map((o) => (
+            <div
+              key={o.id}
+              className="absolute pointer-events-none"
+              style={{
+                left: o.x * CELL + 2,
+                top: o.y * CELL + 2,
+                width: 5 * CELL - 4,
+                height: 5 * CELL - 4,
+                background: "repeating-linear-gradient(45deg, rgba(249,115,22,.5) 0 10px, rgba(220,38,38,.35) 10px 20px)",
+                border: "2px solid #C2410C",
+                borderRadius: 4
+              }}
+            />
+          ))}
+          {/* highlights */}
+          {highlights &&
+            Object.entries(highlights).map(([key, type]) => {
+              const [x, y] = key.split(",").map(Number);
+              const st = HL_STYLE[type] || HL_STYLE.move;
+              return (
+                <div
+                  key={"hl" + key}
+                  className={cn("absolute pointer-events-none", type === "target" && "animate-pulse")}
+                  style={
+                    st.dot
+                      ? { left: x * CELL + CELL / 2 - 7, top: y * CELL + CELL / 2 - 7, width: 14, height: 14, borderRadius: 99, background: st.color, opacity: 0.85, boxShadow: "0 0 0 2px rgba(255,255,255,.7)" }
+                      : { left: x * CELL + 3, top: y * CELL + 3, width: CELL - 6, height: CELL - 6, borderRadius: 4, border: `3px solid ${st.color}`, background: st.color + "22" }
+                  }
+                />
+              );
+            })}
+          {/* pieces */}
+          {pieces.map((p) => (
+            <div
+              key={p.id}
+              className="absolute pointer-events-none"
+              style={{ left: p.pos.x * CELL + 4, top: p.pos.y * CELL + 2, width: CELL - 8 }}
+            >
+              <div
+                className={cn(
+                  "rounded-full flex items-center justify-center text-white shadow-lg border-2 transition-all",
+                  selectedId === p.id && "ring-4 ring-white/90 z-10",
+                  p.underground && "opacity-50"
+                )}
+                style={{
+                  width: CELL - 8,
+                  height: CELL - 8,
+                  background: colorOf(p),
+                  borderColor: "rgba(255,255,255,.85)",
+                  borderStyle: p.underground ? "dashed" : "solid"
+                }}
+              >
+                {p.kind === "summon" ? <Skull className="w-4 h-4" /> : <span className="font-extrabold" style={{ fontSize: 11 }}>{initials(p.name)}</span>}
+              </div>
+              <div className="h-1.5 mt-0.5 rounded-full bg-black/40 overflow-hidden">
+                <div
+                  className="h-full rounded-full transition-all"
+                  style={{
+                    width: Math.max(0, Math.min(100, (p.hp / p.maxHp) * 100)) + "%",
+                    background: p.hp / p.maxHp > 0.5 ? "#4ADE80" : p.hp / p.maxHp > 0.25 ? "#FACC15" : "#F87171"
+                  }}
+                />
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+      {/* zoom controls */}
+      <div className="absolute top-2 right-2 flex gap-1">
+        {[
+          { icon: Plus, fn: () => setView((v) => ({ ...v, scale: Math.min(2.6, v.scale * 1.2) })) },
+          { icon: Minus, fn: () => setView((v) => ({ ...v, scale: Math.max(0.35, v.scale / 1.2) })) },
+          { icon: Maximize, fn: fit }
+        ].map((b, i) => (
+          <button
+            key={i}
+            onClick={b.fn}
+            className="bg-white/95 hover:bg-white rounded-md shadow px-1.5 py-1 text-slate-800 border border-[#8B4513]"
+          >
+            <b.icon className="w-4 h-4" />
+          </button>
+        ))}
+      </div>
+      <div className="absolute bottom-2 left-2 text-[10px] text-[#5D4037]/80 bg-white/50 rounded px-1.5 py-0.5 pointer-events-none">
+        drag to pan · scroll to zoom · click to select
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,21 @@
+{
+  "name": "SkleggleGame",
+  "type": "object",
+  "properties": {
+    "status": {
+      "type": "string",
+      "enum": [
+        "active",
+        "finished"
+      ],
+      "default": "active"
+    },
+    "state": {
+      "type": "object"
+    }
+  },
+  "required": [
+    "status",
+    "state"
+  ]
+}

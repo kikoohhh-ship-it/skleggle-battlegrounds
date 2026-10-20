@@ -1,0 +1,96 @@
+import React from "react";
+import { useToast } from "@/components/ui/use-toast";
+import { Heart, Footprints, Crosshair, Swords, Shield, Clock } from "lucide-react";
+import { Image } from "@/components/ui/image";
+
+// The draft pool: all 9 hero cards. Clicking drafts for the current drafter
+// (the engine rejects picks out of turn).
+export default function DraftPanel({ state, busy, onPick }) {
+  const { toast } = useToast();
+  const currentId = state.draft.order ? state.draft.order[state.draft.pickNo] : null;
+  const current = currentId ? state.players.find((p) => p.id === currentId) : null;
+  const takenDefs = Object.values(state.heroes).map((h) => h.defId);
+  const pool = state.draft.pool;
+
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center gap-2 flex-wrap text-sm">
+        <span className="font-bold">Draft pick {state.draft.pickNo + 1} of {state.draft.order ? state.draft.order.length : 27}:</span>
+        {current ? (
+          <span className="font-bold px-2 py-0.5 rounded-full text-white" style={{ background: current.color }}>
+            {current.name}
+          </span>
+        ) : (
+          <span className="text-muted-foreground">roll to decide who drafts first</span>
+        )}
+        <span className="text-xs text-muted-foreground">(serpentine order)</span>
+      </div>
+      <div className="flex gap-1 flex-wrap">
+        {state.draft.order &&
+          state.draft.order.map((pid, i) => {
+            const pl = state.players.find((p) => p.id === pid);
+            return (
+              <div
+                key={i}
+                className="w-4 h-4 rounded-full border"
+                style={{
+                  background: pl.color,
+                  opacity: i < state.draft.pickNo ? 0.9 : i === state.draft.pickNo ? 1 : 0.3,
+                  outline: i === state.draft.pickNo ? "2px solid #000" : "none"
+                }}
+                title={pl.name}
+              />
+            );
+          })}
+      </div>
+      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-3 gap-2">
+        {state.catalog.heroes.map((def) => {
+          const inPool = pool.includes(def.id);
+          const dupAllowed = !inPool && takenDefs.filter((d) => d === def.id).length < 3;
+          const clickable = (inPool || dupAllowed) && !busy;
+          return (
+            <button
+              key={def.id}
+              disabled={!clickable}
+              onClick={() => onPick(def.id)}
+              className={"text-left rounded-lg overflow-hidden border-2 " + (clickable ? "border-[#7D684A] hover:scale-[1.02] hover:border-[#3C5885] transition-transform" : "border-[#7D684A]/30 opacity-40 cursor-not-allowed")}
+              style={{ background: "#B89C6F" }}
+            >
+              <div className="bg-[#E8E3D3] m-0.5 rounded border border-[#7D684A]/50">
+                <div className="px-1.5 py-1 font-serif font-black text-black text-xs flex justify-between">
+                  <span>{def.name}</span>
+                  {!inPool && <span className="text-[9px] text-[#7B4E8C]">dup</span>}
+                </div>
+                <div className="h-20">
+                  <Image src={def.art} alt={def.name} className="w-full h-full object-cover object-top" />
+                </div>
+                <div className="flex flex-wrap gap-1 px-1.5 py-1">
+                  {[
+                    [Heart, def.hp + "hp"],
+                    [Footprints, "M" + def.movement],
+                    [Crosshair, "R" + def.range],
+                    [Swords, def.baDamage.type === "fixed" ? "BA" + def.baDamage.value : def.baDamage.type === "dice" ? "BA" + (def.baDamage.count || 1) + "d" + (def.baDamage.mult || 1) : ""],
+                    [Shield, "A" + (def.armor || 0)],
+                    [Clock, "T" + def.tactical.cooldown + "/U" + def.ultimate.cooldown]
+                  ].map(([Icon, label], i) => (
+                    <span key={i} className="flex items-center gap-0.5 bg-[#C8B58F] rounded px-1 text-[10px] font-bold text-black border border-[#7D684A]">
+                      <Icon className="w-2.5 h-2.5" />
+                      {label}
+                    </span>
+                  ))}
+                </div>
+                <div className="px-1.5 pb-1.5 text-[10px] leading-snug text-black/80">
+                  <b className="text-[#3C5885]">(P)</b> {def.passive.text}
+                  <br />
+                  <b className="text-[#7B4E8C]">(T)</b> {def.tactical.text}
+                  <br />
+                  <b className="text-[#3C5885]">(U)</b> {def.ultimate.text}
+                </div>
+              </div>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
