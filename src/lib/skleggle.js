@@ -241,7 +241,6 @@ export function attackTargets(state, piece) {
 
 export function punchTargets(state, piece) {
   return allPieces(state).filter((t) => {
-    if (t.playerId === piece.playerId && false) return false;
     if (t.playerId === piece.playerId) return false;
     if (cheb(piece.pos, t.pos) > 1) return false;
     if (t.kind === "hero" && t.underground) return false;

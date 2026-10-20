@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Skull, Flame, Plus, Minus, Maximize } from "lucide-react";
-import { BOARD_W, BOARD_H, CELL, ZONE_COLORS, zoneAt, k, initials } from "@/lib/skleggle";
+import { BOARD_W, BOARD_H, CELL, ZONE_COLORS, zoneAt, k, initials, statuses } from "@/lib/skleggle";
 import { cn } from "@/lib/utils";
 
 const ZONE_LIST = [
@@ -255,6 +255,53 @@ export default function Board({ state, highlights, onCell, selectedId }) {
               }}
             />
           ))}
+          {/* smoke */}
+          {state.objects.filter((o) => o.type === "smoke").map((o) => (
+            <div
+              key={o.id}
+              className="absolute pointer-events-none"
+              style={{
+                left: (o.x - 1) * CELL + 1,
+                top: (o.y - 1) * CELL + 1,
+                width: 3 * CELL - 2,
+                height: 3 * CELL - 2,
+                background: "radial-gradient(circle, rgba(120,113,108,.55), rgba(120,113,108,.25))",
+                border: "2px dashed #57534E",
+                borderRadius: 6
+              }}
+            />
+          ))}
+          {/* totems, lanterns, flowers, campfires */}
+          {state.objects.filter((o) => ["totem", "lantern", "flower", "campfire"].includes(o.type)).map((o) => (
+            <div
+              key={o.id}
+              className="absolute pointer-events-none flex items-center justify-center rounded-sm"
+              style={{
+                left: o.x * CELL + 5,
+                top: o.y * CELL + 5,
+                width: CELL - 10,
+                height: CELL - 10,
+                background:
+                  o.type === "totem"
+                    ? "linear-gradient(145deg, #7C3AED, #5B21B6)"
+                    : o.type === "lantern"
+                      ? "radial-gradient(circle, #FDE68A, #F59E0B)"
+                      : o.type === "flower"
+                        ? "radial-gradient(circle, #86EFAC, #16A34A)"
+                        : "radial-gradient(circle, #FDBA74, #DC2626)",
+                border: "2px solid rgba(0,0,0,.45)",
+                boxShadow: o.type === "campfire" || o.type === "lantern" ? "0 0 10px rgba(251,146,60,.9)" : "2px 2px 4px rgba(0,0,0,.3)",
+                borderRadius: o.type === "flower" ? 99 : 4,
+                fontSize: 10,
+                color: "#fff",
+                fontWeight: 800,
+                textShadow: "0 1px 2px #000"
+              }}
+            >
+              {o.type === "totem" ? "⛨" : o.type === "lantern" ? "◎" : o.type === "flower" ? "✿" : "🔥"}
+              {o.type !== "campfire" && <span style={{ position: "absolute", bottom: -2, right: -4, background: "rgba(0,0,0,.65)", borderRadius: 4, padding: "0 2px", fontSize: 8 }}>{o.hp}</span>}
+            </div>
+          ))}
           {/* highlights */}
           {highlights &&
             Object.entries(highlights).map(([key, type]) => {
@@ -308,6 +355,15 @@ export default function Board({ state, highlights, onCell, selectedId }) {
                   }}
                 />
               </div>
+              {statuses(p).slice(0, 3).map((s, i) => (
+                <span
+                  key={i}
+                  className={cn("absolute -top-1 left-0 text-[7px] font-bold px-1 rounded-sm whitespace-nowrap", s.cls)}
+                  style={{ left: i * 34 }}
+                >
+                  {s.label}
+                </span>
+              ))}
             </div>
           ))}
         </div>

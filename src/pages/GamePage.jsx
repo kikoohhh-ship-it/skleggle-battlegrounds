@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
 import { useToast } from "@/components/ui/use-toast";
 import { Button } from "@/components/ui/button";
-import { ScrollText, Users, Trophy, Dices, Layers } from "lucide-react";
+import { ScrollText, Users, Trophy, Dices, Layers, Ghost } from "lucide-react";
 import Board from "@/components/skleggle/Board";
 import HeroCard from "@/components/skleggle/HeroCard";
 import PlayerList from "@/components/skleggle/PlayerList";
@@ -24,7 +24,11 @@ import {
   punchTargets,
   buildingAt,
   wallAt,
-  cheb
+  objAt,
+  cheb,
+  inB,
+  ABILITY_UI,
+  EXTRAS
 } from "@/lib/skleggle";
 
 export default function GamePage() {
@@ -72,6 +76,14 @@ export default function GamePage() {
 
   const currentPlayer = state && state.turn ? state.players[state.turn.playerIndex] : null;
   const selPiece = sel ? getPiece(state, sel) : null;
+  const possession = state && state.turn ? state.turn.possession : null;
+  const possessedHero = possession ? state.heroes[possession.heroId] : null;
+  const canActWithSel =
+    !!selPiece &&
+    state &&
+    state.phase === "playing" &&
+    state.turn.step === "actions" &&
+    (selPiece.playerId === (currentPlayer || {}).id || (possession && possession.heroId === selPiece.id));
 
   // ---------------------------------------------------------------- highlights
   const highlights = useMemo(() => {
@@ -91,15 +103,29 @@ export default function GamePage() {
         h[key] = "move";
       });
     } else if (mode.type === "attack") {
-      const { targets, wallKeys } = attackTargets(state, p);
+      const { targets, wallKeys, objects } = attackTargets(state, p);
       targets.forEach((t) => (h[k(t.pos.x, t.pos.y)] = "target"));
       wallKeys.forEach((q) => (h[k(q.x, q.y)] = "target"));
+      objects.forEach((o) => (h[k(o.x, o.y)] = "target"));
     } else if (mode.type === "punch") {
       punchTargets(state, p).forEach((t) => (h[k(t.pos.x, t.pos.y)] = "target"));
-    } else if (mode.type === "fly" || mode.type === "ultFly") {
+    } else if (mode.type === "fly" || mode.type === "ultFly" || mode.type === "posTarget") {
+      const range = mode.range || 999;
       for (let x = 0; x < 24; x++)
-        for (let y = 0; y < 16; y++)
-          if (!buildingAt(state, x, y) && !wallAt(state, x, y)) h[k(x, y)] = "fly";
+        for (let y = 0; y < 16; y++) {
+          if (buildingAt(state, x, y) || wallAt(state, x, y)) continue;
+          if (mode.type === "posTarget" && cheb({ x, y }, p.pos) > range) continue;
+          h[k(x, y)] = "fly";
+        }
+    } else if (mode.type === "sprint") {
+      [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dy]) => {
+        for (let i = 1; i <= 10; i++) {
+          const q = { x: p.pos.x + dx * i, y: p.pos.y + dy * i };
+          if (!inB(q.x, q.y)) break;
+          if (buildingAt(state, q.x, q.y) || wallAt(state, q.x, q.y)) break;
+          h[k(q.x, q.y)] = "fly";
+        }
+      });
     } else if (mode.type === "coals") {
       for (let x = 0; x < 20; x++)
         for (let y = 0; y < 12; y++) {
@@ -123,13 +149,37 @@ export default function GamePage() {
       state.buildings.forEach((b) => {
         for (let x = b.x; x < b.x + b.w; x++) for (let y = b.y; y < b.y + b.h; y++) h[k(x, y)] = "burn";
       });
-    } else if (mode.type === "abilityTarget") {
+    } else if (mode.type === "abilityTarget" || (mode.type === "extraTarget" && mode.tmode === "enemy")) {
       allPieces(state).forEach((t) => {
         if (t.playerId === p.playerId) return;
         if (t.kind === "hero" && t.underground) return;
         if (cheb(p.pos, t.pos) > mode.range) return;
         h[k(t.pos.x, t.pos.y)] = "target";
       });
+    } else if (mode.type === "allyTarget" || (mode.type === "extraTarget" && mode.tmode === "ally")) {
+      allPieces(state).forEach((t) => {
+        if (t.kind !== "hero" || t.playerId !== p.playerId) return;
+        if (!mode.includeSelf && t.id === p.id) return;
+        if (cheb(p.pos, t.pos) > (mode.range || 999)) return;
+        h[k(t.pos.x, t.pos.y)] = "ally";
+      });
+    } else if (mode.type === "anyTarget") {
+      allPieces(state).forEach((t) => {
+        if (t.kind === "hero" && t.underground && t.id !== p.id) return;
+        if (cheb(p.pos, t.pos) > mode.range) return;
+        h[k(t.pos.x, t.pos.y)] = "target";
+      });
+    } else if (mode.type === "throwTarget") {
+      allPieces(state).forEach((t) => {
+        if (t.kind === "hero" && t.underground) return;
+        if (cheb(p.pos, t.pos) <= 1) h[k(t.pos.x, t.pos.y)] = "target";
+      });
+    } else if (mode.type === "throwDest") {
+      for (let x = 0; x < 24; x++)
+        for (let y = 0; y < 16; y++) {
+          if (buildingAt(state, x, y) || wallAt(state, x, y)) continue;
+          if (cheb({ x, y }, p.pos) <= 10) h[k(x, y)] = "fly";
+        }
     } else if (mode.type === "shankAlly") {
       allPieces(state).forEach((t) => {
         if (t.kind === "hero" && t.playerId === p.playerId && t.id !== p.id) h[k(t.pos.x, t.pos.y)] = "ally";
@@ -141,6 +191,15 @@ export default function GamePage() {
         if (mode.type === "maggieUlt" && (cheb(p.pos, t.pos) > 10)) return;
         h[k(t.pos.x, t.pos.y)] = "target";
       });
+    } else if (mode.type === "campfireHop") {
+      const fire = (state.objects || []).find((o) => o.type === "campfire" && o.playerId === p.playerId);
+      if (fire) {
+        for (let x = fire.x - 1; x <= fire.x + 1; x++)
+          for (let y = fire.y - 1; y <= fire.y + 1; y++) {
+            if (!inB(x, y) || buildingAt(state, x, y) || wallAt(state, x, y)) continue;
+            h[k(x, y)] = "fly";
+          }
+      }
     }
     return h;
   }, [state, selPiece, mode]);
@@ -186,6 +245,12 @@ export default function GamePage() {
       } else if (!t && wallAt(state, x, y)) {
         await act({ type: "basicAttack", playerId: p.playerId, pieceKind: p.kind, pieceId: p.id, targetKind: "wall", targetPos: { x, y } });
         setMode(null);
+      } else {
+        const o = objAt(state, x, y);
+        if (o) {
+          await act({ type: "basicAttack", playerId: p.playerId, pieceKind: p.kind, pieceId: p.id, targetKind: "object", targetId: o.id });
+          setMode(null);
+        }
       }
       return;
     }
@@ -203,6 +268,57 @@ export default function GamePage() {
         await act({ type: mode.ability, playerId: p.playerId, pieceKind: "hero", pieceId: p.id, targetKind: t.kind, targetId: t.id });
         setMode(null);
       }
+      return;
+    }
+    if (mode.type === "allyTarget" || mode.type === "anyTarget") {
+      const t = piecesAt(state, x, y).find((q) => q.kind === "hero") || null;
+      const okAlly = t && t.playerId === p.playerId && (mode.includeSelf || t.id !== p.id);
+      const okAny = mode.type === "anyTarget" && t && (t.playerId !== p.playerId || t.id === p.id);
+      if (t && (okAlly || okAny)) {
+        await act({ type: mode.ability, playerId: p.playerId, pieceKind: "hero", pieceId: p.id, targetKind: "hero", targetId: t.id });
+        setMode(null);
+      }
+      return;
+    }
+    if (mode.type === "posTarget" || mode.type === "sprint") {
+      if (h_OK_for_pos(mode, p, state, x, y)) {
+        await act({ type: "tactical", playerId: p.playerId, pieceKind: "hero", pieceId: p.id, pos: { x, y } });
+        setMode(null);
+      }
+      return;
+    }
+    if (mode.type === "throwTarget") {
+      const t = piecesAt(state, x, y).find((q) => cheb(p.pos, q.pos) <= 1) || null;
+      if (t) {
+        setMode({ type: "throwDest", targetKind: t.kind, targetId: t.id, label: `Throw ${t.name}: pick where they land (up to 10 spaces)` });
+      }
+      return;
+    }
+    if (mode.type === "throwDest") {
+      await act({
+        type: "tactical",
+        playerId: p.playerId,
+        pieceKind: "hero",
+        pieceId: p.id,
+        targetKind: mode.targetKind,
+        targetId: mode.targetId,
+        pos: { x, y }
+      });
+      setMode(null);
+      return;
+    }
+    if (mode.type === "extraTarget") {
+      const t = piecesAt(state, x, y).find((q) => (mode.tmode === "ally" ? q.kind === "hero" && q.playerId === p.playerId : q.playerId !== p.playerId)) || null;
+      const ok = t && (mode.tmode === "enemy" || mode.includeSelf || t.id !== p.id);
+      if (t && ok) {
+        await act({ type: "extra", key: mode.key, playerId: p.playerId, pieceKind: "hero", pieceId: p.id, targetKind: t.kind, targetId: t.id });
+        setMode(null);
+      }
+      return;
+    }
+    if (mode.type === "campfireHop") {
+      await act({ type: "extra", key: "campfireTeleport", playerId: p.playerId, pieceKind: p.kind, pieceId: p.id, pos: { x, y } });
+      setMode(null);
       return;
     }
     if (mode.type === "fly") {
@@ -233,7 +349,7 @@ export default function GamePage() {
     if (mode.type === "shankAlly") {
       const t = piecesAt(state, x, y).find((q) => q.kind === "hero" && q.playerId === p.playerId) || null;
       if (t) {
-        setMode({ type: "shankEnemy", allyId: t.id });
+        setMode({ type: "shankEnemy", allyId: t.id, label: "Life Exchange: now pick the ENEMY hero to swap with" });
       }
       return;
     }
@@ -256,6 +372,17 @@ export default function GamePage() {
   };
 
   // ---------------------------------------------------------------- ability modes
+  const startUiMode = (cfg, ability) => {
+    if (!cfg) return false;
+    if (cfg.mode === "enemy") return setMode({ type: "abilityTarget", ability, range: cfg.range, label: cfg.label }), true;
+    if (cfg.mode === "ally") return setMode({ type: "allyTarget", ability, range: cfg.range || 999, includeSelf: !!cfg.includeSelf, label: cfg.label }), true;
+    if (cfg.mode === "any") return setMode({ type: "anyTarget", ability, range: cfg.range, label: cfg.label }), true;
+    if (cfg.mode === "pos") return setMode({ type: "posTarget", ability, range: cfg.range, label: cfg.label }), true;
+    if (cfg.mode === "sprint") return setMode({ type: "sprint", label: cfg.label }), true;
+    if (cfg.mode === "throw") return setMode({ type: "throwTarget", label: cfg.label }), true;
+    return false;
+  };
+
   const setAbilityMode = (m) => {
     setMode(null);
     if (!m) return;
@@ -265,14 +392,30 @@ export default function GamePage() {
     if (m === "moveUnder") return setMode({ type: "move", underground: true });
     if (m === "attack") return setMode({ type: "attack" });
     if (m === "punch") return setMode({ type: "punch" });
+    if (m === "campfire") return setMode({ type: "campfireHop", label: "Teleport: click a square next to your campfire" });
+    if (m.startsWith("extra:")) {
+      const key = m.slice(6);
+      const cfg = def && EXTRAS[def.id];
+      if (cfg && cfg.key === key && cfg.target) {
+        if (cfg.target.mode === "ally") {
+          return setMode({ type: "extraTarget", key, tmode: "ally", includeSelf: !!cfg.target.includeSelf, label: cfg.target.label });
+        }
+        return setMode({ type: "extraTarget", key, tmode: cfg.target.mode, range: cfg.target.range, label: cfg.target.label });
+      }
+      return act({ type: "extra", key, playerId: selPiece.playerId, pieceKind: "hero", pieceId: selPiece.id });
+    }
     if (m === "tactical") {
       const id = def.id;
+      // original nine with bespoke board modes
       if (id === "monk_clazo") return setMode({ type: "abilityTarget", ability: "tactical", range: 8, label: "Deep Breath: pick a target to push 5 spaces" });
       if (id === "shank") return setMode({ type: "abilityTarget", ability: "tactical", range: 10, label: "Poison Dart: pick a target (10R)" });
       if (id === "moji") return setMode({ type: "abilityTarget", ability: "tactical", range: 12, label: "Long Shot: pick a target (12R)" });
       if (id === "valkyrie") return setMode({ type: "fly", label: "Aerial Ascension: pick any square to fly to" });
       if (id === "fernando") return setMode({ type: "coals", label: "Ember Snare: pick the top-left corner of the 5x5 coals" });
       if (id === "grigri") return setMode({ type: "wall", orientation: "horizontal", label: "Stonewall: pick the first square of the 3-square wall" });
+      const ui = ABILITY_UI[id] || {};
+      if (ui.t === "hidden") return;
+      if (ui.t && startUiMode(ui.t, "tactical")) return;
       act({ type: "tactical", playerId: selPiece.playerId, pieceKind: "hero", pieceId: selPiece.id });
       return;
     }
@@ -281,6 +424,9 @@ export default function GamePage() {
       if (id === "maggie") return setMode({ type: "maggieUlt", label: "Metal Gambit Retaliation: pick a target (10R)" });
       if (id === "valkyrie") return setMode({ type: "ultFly", label: "Air Taxi: pick Valkyrie's landing square" });
       if (id === "shank") return setMode({ type: "shankAlly", label: "Life Exchange: first pick YOUR hero to swap" });
+      const ui = ABILITY_UI[id] || {};
+      if (ui.u === "hidden") return;
+      if (ui.u && startUiMode(ui.u, "ultimate")) return;
       act({ type: "ultimate", playerId: selPiece.playerId, pieceKind: "hero", pieceId: selPiece.id });
       return;
     }
@@ -321,6 +467,16 @@ export default function GamePage() {
           )}
         </div>
       </div>
+
+      {/* possession banner */}
+      {possession && possessedHero && (
+        <div className="rounded-lg border-2 border-purple-700 bg-purple-100 px-3 py-2 flex items-center gap-2 flex-wrap">
+          <Ghost className="w-4 h-4 text-purple-700" />
+          <span className="text-sm font-bold text-purple-800">
+            POSSESSING {possessedHero.name} — click them on the board and use up to {possession.actionsLeft} more action{possession.actionsLeft === 1 ? "" : "s"} as them!
+          </span>
+        </div>
+      )}
 
       {/* draft */}
       {state.phase === "draft" && (
@@ -377,7 +533,7 @@ export default function GamePage() {
             {selPiece && (
               <div className="space-y-2">
                 <HeroCard state={state} piece={selPiece} />
-                {state.phase === "playing" && selPiece.playerId === (currentPlayer || {}).id && state.turn.step === "actions" && (
+                {canActWithSel && (
                   <div className="flex flex-wrap gap-1.5 text-xs">
                     <span className="px-2 py-1 rounded bg-muted font-semibold">Actions left: {selPiece.actionsLeft}</span>
                     <ActionBar state={state} piece={selPiece} busy={busy} mode={mode} onSetMode={setAbilityMode} onAct={act} />
@@ -440,6 +596,23 @@ export default function GamePage() {
         </div>
       )}
 
+      {/* generic pending choice (buff picks, zone picks, event cancels) */}
+      {state.pendingChoice && state.pendingChoice.type === "options" && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <div className="bg-[#E8E3D3] rounded-xl border-4 border-[#B89C6F] p-4 max-w-md w-full space-y-3 shadow-2xl">
+            <h3 className="font-serif font-black text-lg text-black">Choose</h3>
+            <p className="text-sm font-semibold text-black/80">{state.pendingChoice.prompt}</p>
+            <div className="grid grid-cols-2 gap-2">
+              {state.pendingChoice.options.map((opt) => (
+                <Button key={opt.key} disabled={busy} onClick={() => act({ type: "chooseOption", playerId: state.pendingChoice.playerId, choiceKey: opt.key })}>
+                  {opt.label}
+                </Button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* victory */}
       {state.phase === "finished" && (
         <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
@@ -458,4 +631,17 @@ export default function GamePage() {
       )}
     </div>
   );
+}
+
+// pos/sprint validation helper for cell clicks
+function h_OK_for_pos(mode, p, state, x, y) {
+  if (buildingAt(state, x, y) || wallAt(state, x, y)) return false;
+  if (mode.type === "posTarget" && mode.range && cheb({ x, y }, p.pos) > mode.range) return false;
+  if (mode.type === "sprint") {
+    const dx = x - p.pos.x;
+    const dy = y - p.pos.y;
+    const straight = (dx === 0) !== (dy === 0);
+    if (!straight || Math.max(Math.abs(dx), Math.abs(dy)) > 10) return false;
+  }
+  return true;
 }

@@ -1,7 +1,8 @@
 import React from "react";
 import { Heart, Footprints, Crosshair, Swords, Shield, Sparkles } from "lucide-react";
 import { Image } from "@/components/ui/image";
-import { heroDef, baLabel, initials } from "@/lib/skleggle";
+import { heroDef, baLabel, initials, statuses } from "@/lib/skleggle";
+import { cn } from "@/lib/utils";
 
 // Character card inspector: art window, stat bar, and ability text,
 // styled after the physical cards (bronze frame, parchment, serif headers).
@@ -66,10 +67,19 @@ export default function HeroCard({ state, piece, compact }) {
             <span className="text-black/85">{def.ultimate.text}</span>{" "}
             <span className="font-bold text-[#3C5885]">{def.ultimate.cooldown === 1 && def.ultimate.cap === null ? "always available" : "CD " + def.ultimate.cooldown}</span>
           </div>
-          {(piece.effects || []).length > 0 && (
+          {(piece.effects || []).filter((e) => e.kind === "ba").length > 0 && (
             <div className="flex items-center gap-1 text-[#B45309] font-semibold">
               <Sparkles className="w-3 h-3" />
-              {piece.effects.filter((e) => e.kind === "ba").length > 0 && `+${piece.effects.filter((e) => e.kind === "ba").reduce((a, e) => a + e.value, 0)} BA this turn`}
+              {`+${piece.effects.filter((e) => e.kind === "ba").reduce((a, e) => a + e.value, 0)} BA bonus (permanent bonuses included)`}
+            </div>
+          )}
+          {statuses(piece).length > 0 && (
+            <div className="flex flex-wrap gap-1">
+              {statuses(piece).map((s, i) => (
+                <span key={i} className={cn("text-[9px] font-bold px-1.5 py-0.5 rounded", s.cls)}>
+                  {s.label}
+                </span>
+              ))}
             </div>
           )}
           {piece.underground && <div className="text-[#3C5885] font-semibold">Underground — cannot be damaged.</div>}

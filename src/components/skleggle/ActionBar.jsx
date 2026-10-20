@@ -1,8 +1,16 @@
 import React from "react";
-import { Move, Sword, Grab, Zap, Star, Flame } from "lucide-react";
-import { heroDef } from "@/lib/skleggle";
+import { Move, Sword, Grab, Zap, Star, Flame, EyeOff, Dices, Hand, HeartPulse, Undo2, FlameKindling } from "lucide-react";
+import { heroDef, effMovement, ultCost, ABILITY_UI, EXTRAS } from "@/lib/skleggle";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+
+const EXTRA_ICONS = {
+  camoVanish: EyeOff,
+  mirrorDie: Dices,
+  irinaSteal: Hand,
+  ambrosiaHeal: HeartPulse,
+  senshiReturn: Undo2
+};
 
 // Action buttons for the selected character. mode-setting actions are handled
 // by the parent page; direct actions fire immediately.
@@ -14,20 +22,23 @@ export default function ActionBar({ state, piece, busy, mode, onSetMode, onAct }
       <div className="flex flex-wrap gap-1.5">
         <Btn active={mode && mode.type === "move"} onClick={() => onSetMode("move")} icon={Move} label={`Move (${piece.actionsLeft >= 1 ? piece.movement : 0})`} disabled={piece.actionsLeft < 1} />
         <Btn active={mode && mode.type === "attack"} onClick={() => onSetMode("attack")} icon={Sword} label="Basic Attack" disabled={piece.basicAttackUsed || piece.actionsLeft < 1} />
+        <CampfireBtn state={state} piece={piece} mode={mode} onSetMode={onSetMode} />
       </div>
     );
   }
   const isRamses = def.id === "ramses";
   const isGrigri = def.id === "grigri";
-  const ultReady = def.ultimate.cap === null ? piece.ultimateTokens >= 1 : piece.ultimateTokens >= def.ultimate.cooldown;
+  const ui = ABILITY_UI[def.id] || {};
+  const ultReady = def.ultimate.cap === null ? piece.ultimateTokens >= 1 : piece.ultimateTokens >= ultCost(state, piece);
+  const extra = EXTRAS[def.id];
   return (
     <div className="flex flex-wrap gap-1.5">
       <Btn
         active={mode && mode.type === "move" && !mode.underground}
         onClick={() => onSetMode("move")}
         icon={Move}
-        label={`Move (${moveBudget(state, piece)})`}
-        disabled={moveBudget(state, piece) < 1}
+        label={`Move (${piece.actionsLeft >= 1 || (piece.flags && piece.flags.freeMove > 0) ? effMovement(state, piece) : 0})`}
+        disabled={piece.actionsLeft < 1 && !(piece.flags && piece.flags.freeMove > 0)}
       />
       {isGrigri && (
         <Btn
@@ -46,37 +57,55 @@ export default function ActionBar({ state, piece, busy, mode, onSetMode, onAct }
         disabled={piece.actionsLeft < 1 || (!isRamses && piece.basicAttackUsed)}
       />
       {piece.kind === "hero" && (
-        <Btn active={mode && mode.type === "punch"} onClick={() => onSetMode("punch")} icon={Grab} label="Punch" disabled={piece.actionsLeft < 1 || piece.punchUsed} />
+        <Btn active={mode && mode.type === "punch"} onClick={() => onSetMode("punch")} icon={Grab} label="Punch" disabled={piece.actionsLeft < 1 || (piece.punchUsed && !(piece.flags && piece.flags.extraPunch > 0))} />
       )}
-      <Btn
-        active={mode && mode.type === "tactical"}
-        onClick={() => onSetMode("tactical")}
-        icon={Zap}
-        label={`${def.tactical.name} (${piece.tacticalTokens}/${def.tactical.cooldown})`}
-        disabled={piece.actionsLeft < 1 || piece.tacticalUsed || piece.tacticalTokens < def.tactical.cooldown || busy}
-      />
-      <Btn
-        active={mode && mode.type === "ultimate"}
-        onClick={() => onSetMode("ultimate")}
-        icon={Star}
-        label={`${def.ultimate.name} (${def.ultimate.cap === null ? piece.ultimateTokens + " tokens" : piece.ultimateTokens + "/" + def.ultimate.cooldown})`}
-        disabled={piece.actionsLeft < 1 || piece.ultimateUsed || !ultReady || busy}
-      />
+      {ui.t !== "hidden" && (
+        <Btn
+          active={mode && (mode.type === "tactical" || ["abilityTarget", "allyTarget", "anyTarget", "posTarget", "sprint", "throwTarget", "throwDest"].includes(mode.type) && mode.ability === "tactical")}
+          onClick={() => onSetMode("tactical")}
+          icon={Zap}
+          label={`${def.tactical.name} (${piece.tacticalTokens}/${def.tactical.cooldown})`}
+          disabled={piece.actionsLeft < 1 || piece.tacticalUsed || piece.tacticalTokens < def.tactical.cooldown || busy}
+        />
+      )}
+      {ui.u !== "hidden" && (
+        <Btn
+          active={mode && (mode.type === "ultimate" || ["abilityTarget", "allyTarget", "anyTarget", "posTarget"].includes(mode.type) && mode.ability === "ultimate")}
+          onClick={() => onSetMode("ultimate")}
+          icon={Star}
+          label={`${def.ultimate.name} (${def.ultimate.cap === null ? piece.ultimateTokens + " tokens" : piece.ultimateTokens + "/" + ultCost(state, piece)})`}
+          disabled={piece.actionsLeft < 1 || piece.ultimateUsed || !ultReady || busy}
+        />
+      )}
       {def.id === "fernando" && !piece.flags.buildingBurned && (
         <Btn active={mode && mode.type === "burn"} onClick={() => onSetMode("burn")} icon={Flame} label="Burn Building (once/game)" />
       )}
+      {extra && (
+        <Btn
+          active={mode && mode.type === "extraTarget" && mode.key === extra.key}
+          onClick={() => onSetMode("extra:" + extra.key)}
+          icon={EXTRA_ICONS[extra.key] || Star}
+          label={extra.label(piece)}
+          disabled={!extra.enabled(piece, state) || busy}
+        />
+      )}
+      <CampfireBtn state={state} piece={piece} mode={mode} onSetMode={onSetMode} />
     </div>
   );
 }
 
-function moveBudget(state, piece) {
-  if (piece.actionsLeft < 1) return 0;
-  let m = piece.movement;
-  const valk = Object.values(state.heroes).find(
-    (h) => h.alive && h.defId === "valkyrie" && h.playerId === piece.playerId && h.id !== piece.id
+function CampfireBtn({ state, piece, mode, onSetMode }) {
+  const fire = (state.objects || []).find((o) => o.type === "campfire" && o.playerId === piece.playerId);
+  if (!fire) return null;
+  return (
+    <Btn
+      active={mode && mode.type === "campfireHop"}
+      onClick={() => onSetMode("campfire")}
+      icon={FlameKindling}
+      label="To Campfire (1 AP)"
+      disabled={piece.actionsLeft < 1}
+    />
   );
-  if (valk) m += 1;
-  return Math.max(1, m);
 }
 
 function Btn({ active, onClick, icon: Icon, label, disabled }) {
