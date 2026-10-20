@@ -83,14 +83,9 @@ export const HEROES = [
     art: ART + "8ac2e2306_Ramses.jpg",
     hp: 65,
     movement: 4,
-    range: 1,
+    range: 0,
     baDamage: { type: "fixed", value: 1 },
     armor: 0,
-    provisional: {
-      field: "range",
-      value: 1,
-      note: "Ramses' range was unreadable on the card. Provisionally 1 — please confirm."
-    },
     passive: {
       name: "Running of the Bulls",
       text: "Basic attacks do not cost an action. You can basic attack multiple times a turn. Cannot damage the same enemy multiple times a turn with basic attacks. His basic attack range cannot be increased."

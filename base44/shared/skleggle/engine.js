@@ -12,9 +12,8 @@ const ZONE_LAYOUT = [[1, 6, 3], [4, 5, 2]];
 const ZONE_ADJ = { 1: [6, 4], 6: [1, 3, 5], 3: [6, 2], 4: [1, 5], 5: [6, 4, 2], 2: [5, 3] };
 
 export const AMBIGUITIES = [
-  "Ramses' range was unreadable on his card — provisionally set to 1. Please confirm.",
   "How many cards are drawn per turn and what the play modes are is not specified — the host now picks the draw count at game creation (default 1).",
-  "Punch 'within 1 space' is implemented as any of the 8 surrounding squares. Movement is orthogonal (no diagonals); range/pushes count diagonals (Chebyshev). Please confirm.",
+  "Punch 'within 1 space' includes the character's own square (characters can share squares). Movement is orthogonal (no diagonals); range/pushes count diagonally (Chebyshev). Please confirm.",
   "The respawn square within a rolled zone is not specified — the engine picks a random free square in the rolled zone.",
   "Zombie stats are provisional (HP 15, movement 2, basic attack 3 at range 1, 2 actions). Please confirm.",
   "Valkyrie's ultimate 'fly all heroes within 3 spaces' is implemented as allies only (not enemies, not summons). Please confirm.",
@@ -288,7 +287,7 @@ function spawnZombie(s, shank) {
       if (!dx && !dy) continue;
       const nx = shank.pos.x + dx;
       const ny = shank.pos.y + dy;
-      if (inBounds(nx, ny) && !buildingAt(s, nx, ny) && !pieceAt(s, nx, ny) && !wallRecordAt(s, nx, ny)) spots.push({ x: nx, y: ny });
+      if (inBounds(nx, ny) && !buildingAt(s, nx, ny) && !wallRecordAt(s, nx, ny)) spots.push({ x: nx, y: ny });
     }
   }
   if (!spots.length) {
@@ -377,7 +376,7 @@ function respawn(s, piece) {
   for (let x = 0; x < BOARD_W; x++) {
     for (let y = 0; y < BOARD_H; y++) {
       if (zoneAt(x, y) !== z) continue;
-      if (!buildingAt(s, x, y) && !wallRecordAt(s, x, y) && !pieceAt(s, x, y)) squares.push({ x, y });
+      if (!buildingAt(s, x, y) && !wallRecordAt(s, x, y)) squares.push({ x, y });
     }
   }
   if (!squares.length) {
@@ -403,7 +402,7 @@ function pushPiece(s, ref, dx, dy, distance) {
       }
       return;
     }
-    if (buildingAt(s, nx, ny) || wallRecordAt(s, nx, ny) || pieceAt(s, nx, ny)) {
+    if (buildingAt(s, nx, ny) || wallRecordAt(s, nx, ny)) {
       applyDamage(s, ref, 3, "push", null, "pushed into an obstacle");
       return;
     }
@@ -564,6 +563,8 @@ function instantiateHero(s, def, playerId) {
     punchUsed: false,
     baTargets: [],
     itemUsed: false,
+    tacticalUsed: false,
+    ultimateUsed: false,
     effects: [],
     zoeStreak: 0,
     underground: false,
@@ -583,7 +584,6 @@ function placeHero(s, action) {
   const { x, y } = action;
   if (!inBounds(x, y)) return "That square is off the board.";
   if (buildingAt(s, x, y)) return "You cannot place a hero on a building.";
-  if (pieceAt(s, x, y)) return "That square is already occupied.";
   hero.pos = { x, y };
   s.placement.index++;
   log(s, `${s.players.find((p) => p.id === hero.playerId).name} places ${hero.name} at (${x}, ${y}).`);
@@ -618,6 +618,8 @@ function startTurn(s, playerIndex) {
     h.punchUsed = false;
     h.baTargets = [];
     h.itemUsed = false;
+    h.tacticalUsed = false;
+    h.ultimateUsed = false;
     h.effects = (h.effects || []).filter((e) => !(e.untilOwnTurnStartOf === player.id));
   });
   Object.values(s.summons).forEach((m) => {
@@ -779,7 +781,6 @@ function doMovePath(s, action) {
     if (Math.abs(dx) + Math.abs(dy) !== 1) return "Movement must be one orthogonal square at a time.";
     if (!inBounds(step.x, step.y)) return "That square is off the board.";
     if (stepBlocked(s, step.x, step.y, underground)) return "A building or wall blocks that square.";
-    if (pieceAt(s, step.x, step.y)) return "That square is occupied.";
     cx = step.x;
     cy = step.y;
   }
@@ -859,7 +860,7 @@ function doPunch(s, action) {
   const t = enemyRef(s, action);
   if (t.error) return t.error;
   if (t.target && t.target.playerId === piece.playerId) return "You cannot punch your own team.";
-  if (t.target && cheb(piece.pos, t.target.pos) !== 1) return "You must be within 1 space to punch.";
+  if (t.target && cheb(piece.pos, t.target.pos) > 1) return "You must be within 1 space to punch (sharing a square is allowed).";
   if (t.target && t.target.kind === "hero" && t.target.underground) return "That target is underground and cannot be punched.";
   piece.punchUsed = true;
   piece.actionsLeft--;
@@ -879,6 +880,8 @@ function guardAbility(s, action, kind) {
   const def = defOf(s, piece);
   const ab = kind === "tactical" ? def.tactical : def.ultimate;
   if (piece.actionsLeft < 1) return "No actions left.";
+  if (kind === "tactical" && piece.tacticalUsed) return "This character already used their tactical this turn.";
+  if (kind === "ultimate" && piece.ultimateUsed) return "This character already used their ultimate this turn.";
   const tokens = kind === "tactical" ? piece.tacticalTokens : piece.ultimateTokens;
   const cost = ab.cooldown;
   const isMaggieUlt = kind === "ultimate" && def.id === "maggie";
@@ -895,6 +898,8 @@ function consumeAbility(s, action, kind) {
   } else {
     piece.ultimateTokens = def.ultimate.cap === null ? 0 : piece.ultimateTokens - def.ultimate.cooldown;
   }
+  if (kind === "tactical") piece.tacticalUsed = true;
+  else piece.ultimateUsed = true;
   piece.actionsLeft--;
 }
 
@@ -963,7 +968,6 @@ function doTactical(s, action) {
   if (def.id === "valkyrie") {
     if (!action.pos || !inBounds(action.pos.x, action.pos.y)) return "Choose a valid landing square.";
     if (buildingAt(s, action.pos.x, action.pos.y)) return "You cannot land on a building.";
-    if (pieceAt(s, action.pos.x, action.pos.y)) return "That square is occupied.";
     consumeAbility(s, action, "tactical");
     const from = { x: piece.pos.x, y: piece.pos.y };
     piece.pos = { x: action.pos.x, y: action.pos.y };
@@ -1086,7 +1090,6 @@ function doUltimate(s, action) {
   if (def.id === "valkyrie") {
     if (!action.pos || !inBounds(action.pos.x, action.pos.y)) return "Choose a valid landing square.";
     if (buildingAt(s, action.pos.x, action.pos.y)) return "You cannot land on a building.";
-    if (pieceAt(s, action.pos.x, action.pos.y)) return "That square is occupied.";
     const from = { x: piece.pos.x, y: piece.pos.y };
     const allies = Object.values(s.heroes).filter(
       (h) => h.alive && h.playerId === piece.playerId && h.id !== piece.id && cheb(h.pos, from) <= 3
@@ -1101,7 +1104,7 @@ function doUltimate(s, action) {
         for (let dy = -1; dy <= 1; dy++) {
           const nx = piece.pos.x + dx;
           const ny = piece.pos.y + dy;
-          if ((dx || dy) && inBounds(nx, ny) && !buildingAt(s, nx, ny) && !wallRecordAt(s, nx, ny) && !pieceAt(s, nx, ny)) spots.push({ x: nx, y: ny });
+          if ((dx || dy) && inBounds(nx, ny) && !buildingAt(s, nx, ny) && !wallRecordAt(s, nx, ny)) spots.push({ x: nx, y: ny });
         }
       }
       if (!spots.length) {

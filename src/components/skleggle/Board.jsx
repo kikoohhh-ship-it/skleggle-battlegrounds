@@ -112,6 +112,14 @@ export default function Board({ state, highlights, onCell, selectedId }) {
     ...Object.values(state.heroes).filter((h) => h.alive && h.pos).map((h) => ({ ...h, kind: "hero" })),
     ...Object.values(state.summons).filter((m) => m.alive && m.pos).map((m) => ({ ...m, kind: "summon" }))
   ];
+  // characters can share a square — fan stacked pieces out slightly so all are visible
+  const stackInfo = {};
+  pieces.forEach((p) => {
+    const key = k(p.pos.x, p.pos.y);
+    if (!stackInfo[key]) stackInfo[key] = { n: 0, total: 0 };
+    p._si = stackInfo[key].n++;
+    stackInfo[key].total++;
+  });
   const colorOf = (piece) => {
     const pl = state.players.find((p) => p.id === piece.playerId);
     return pl ? pl.color : "#666";
@@ -269,7 +277,11 @@ export default function Board({ state, highlights, onCell, selectedId }) {
             <div
               key={p.id}
               className="absolute pointer-events-none"
-              style={{ left: p.pos.x * CELL + 4, top: p.pos.y * CELL + 2, width: CELL - 8 }}
+              style={{
+                left: p.pos.x * CELL + 4 + (p._si - (stackInfo[k(p.pos.x, p.pos.y)].total - 1) / 2) * 9,
+                top: p.pos.y * CELL + 2,
+                width: CELL - 8
+              }}
             >
               <div
                 className={cn(

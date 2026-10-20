@@ -43,24 +43,24 @@ export default function ActionBar({ state, piece, busy, mode, onSetMode, onAct }
         onClick={() => onSetMode("attack")}
         icon={Sword}
         label={isRamses ? `Basic Attack (free, ${piece.baDamage.value})` : "Basic Attack"}
-        disabled={piece.actionsLeft < 1 && !isRamses}
+        disabled={piece.actionsLeft < 1 || (!isRamses && piece.basicAttackUsed)}
       />
       {piece.kind === "hero" && (
-        <Btn active={mode && mode.type === "punch"} onClick={() => onSetMode("punch")} icon={Grab} label="Punch" disabled={piece.actionsLeft < 1} />
+        <Btn active={mode && mode.type === "punch"} onClick={() => onSetMode("punch")} icon={Grab} label="Punch" disabled={piece.actionsLeft < 1 || piece.punchUsed} />
       )}
       <Btn
         active={mode && mode.type === "tactical"}
         onClick={() => onSetMode("tactical")}
         icon={Zap}
         label={`${def.tactical.name} (${piece.tacticalTokens}/${def.tactical.cooldown})`}
-        disabled={piece.actionsLeft < 1 || piece.tacticalTokens < def.tactical.cooldown || busy}
+        disabled={piece.actionsLeft < 1 || piece.tacticalUsed || piece.tacticalTokens < def.tactical.cooldown || busy}
       />
       <Btn
         active={mode && mode.type === "ultimate"}
         onClick={() => onSetMode("ultimate")}
         icon={Star}
         label={`${def.ultimate.name} (${def.ultimate.cap === null ? piece.ultimateTokens + " tokens" : piece.ultimateTokens + "/" + def.ultimate.cooldown})`}
-        disabled={piece.actionsLeft < 1 || !ultReady || busy}
+        disabled={piece.actionsLeft < 1 || piece.ultimateUsed || !ultReady || busy}
       />
       {def.id === "fernando" && !piece.flags.buildingBurned && (
         <Btn active={mode && mode.type === "burn"} onClick={() => onSetMode("burn")} icon={Flame} label="Burn Building (once/game)" />

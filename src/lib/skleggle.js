@@ -55,6 +55,10 @@ export function pieceAt(state, x, y) {
   return allPieces(state).find((p) => p.pos.x === x && p.pos.y === y) || null;
 }
 
+export function piecesAt(state, x, y) {
+  return allPieces(state).filter((p) => p.pos.x === x && p.pos.y === y);
+}
+
 export function getPiece(state, ref) {
   if (!ref) return null;
   const src = ref.kind === "summon" ? state.summons : state.heroes;
@@ -139,7 +143,7 @@ export function reachable(state, piece, underground) {
       if (!underground && (buildingAt(state, nx, ny) || wallAt(state, nx, ny))) return;
       dist[nk] = d + 1;
       map[nk] = { x: nx, y: ny, parentKey: k(cur.x, cur.y) };
-      if (!pieceAt(state, nx, ny)) queue.push({ x: nx, y: ny });
+      queue.push({ x: nx, y: ny });
     });
   }
   delete map[startKey];
@@ -180,7 +184,7 @@ export function attackTargets(state, piece) {
 
 export function punchTargets(state, piece) {
   return allPieces(state).filter(
-    (t) => t.playerId !== piece.playerId && cheb(piece.pos, t.pos) === 1 && !(t.kind === "hero" && t.underground)
+    (t) => t.playerId !== piece.playerId && cheb(piece.pos, t.pos) <= 1 && !(t.kind === "hero" && t.underground)
   );
 }
 

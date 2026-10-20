@@ -14,6 +14,7 @@ import {
   skDoAction,
   k,
   pieceAt,
+  piecesAt,
   getPiece,
   heroDef,
   allPieces,
@@ -79,7 +80,7 @@ export default function GamePage() {
     if (state.phase === "placement") {
       for (let x = 0; x < 24; x++)
         for (let y = 0; y < 16; y++)
-          if (!buildingAt(state, x, y) && !pieceAt(state, x, y)) h[k(x, y)] = "place";
+          if (!buildingAt(state, x, y)) h[k(x, y)] = "place";
       return h;
     }
     if (!selPiece || !mode || state.phase !== "playing") return h;
@@ -87,8 +88,7 @@ export default function GamePage() {
     if (mode.type === "move") {
       const { map } = reachable(state, p, !!mode.underground);
       Object.entries(map).forEach(([key]) => {
-        const [x, y] = key.split(",").map(Number);
-        if (!pieceAt(state, x, y)) h[key] = "move";
+        h[key] = "move";
       });
     } else if (mode.type === "attack") {
       const { targets, wallKeys } = attackTargets(state, p);
@@ -99,7 +99,7 @@ export default function GamePage() {
     } else if (mode.type === "fly" || mode.type === "ultFly") {
       for (let x = 0; x < 24; x++)
         for (let y = 0; y < 16; y++)
-          if (!buildingAt(state, x, y) && !pieceAt(state, x, y) && !wallAt(state, x, y)) h[k(x, y)] = "fly";
+          if (!buildingAt(state, x, y) && !wallAt(state, x, y)) h[k(x, y)] = "fly";
     } else if (mode.type === "coals") {
       for (let x = 0; x < 20; x++)
         for (let y = 0; y < 12; y++) {
@@ -157,9 +157,12 @@ export default function GamePage() {
     }
     if (state.phase !== "playing" || state.pendingChoice) return;
     if (!mode) {
-      const piece = pieceAt(state, x, y);
-      if (piece) {
-        setSel({ kind: piece.kind, id: piece.id });
+      const here = piecesAt(state, x, y);
+      if (here.length) {
+        // several characters can share a square — clicking cycles through them
+        const idx = here.findIndex((q) => sel && sel.kind === q.kind && sel.id === q.id);
+        const next = idx >= 0 ? here[(idx + 1) % here.length] : here[0];
+        setSel({ kind: next.kind, id: next.id });
         setMode(null);
       }
       return;
@@ -168,7 +171,7 @@ export default function GamePage() {
     const key = k(x, y);
     if (mode.type === "move") {
       const { map } = reachable(state, p, !!mode.underground);
-      if (map[key] && !pieceAt(state, x, y)) {
+      if (map[key]) {
         const path = buildPath(map, key);
         await act({ type: "movePath", playerId: p.playerId, pieceKind: p.kind, pieceId: p.id, path, underground: !!mode.underground });
         setMode(null);
@@ -176,8 +179,8 @@ export default function GamePage() {
       return;
     }
     if (mode.type === "attack") {
-      const t = pieceAt(state, x, y);
-      if (t && t.playerId !== p.playerId) {
+      const t = piecesAt(state, x, y).find((q) => q.playerId !== p.playerId) || null;
+      if (t) {
         await act({ type: "basicAttack", playerId: p.playerId, pieceKind: p.kind, pieceId: p.id, targetKind: t.kind, targetId: t.id });
         setMode(null);
       } else if (!t && wallAt(state, x, y)) {
@@ -187,16 +190,16 @@ export default function GamePage() {
       return;
     }
     if (mode.type === "punch") {
-      const t = pieceAt(state, x, y);
-      if (t && t.playerId !== p.playerId) {
+      const t = piecesAt(state, x, y).find((q) => q.playerId !== p.playerId) || null;
+      if (t) {
         await act({ type: "punch", playerId: p.playerId, pieceKind: p.kind, pieceId: p.id, targetKind: t.kind, targetId: t.id });
         setMode(null);
       }
       return;
     }
     if (mode.type === "abilityTarget") {
-      const t = pieceAt(state, x, y);
-      if (t && t.playerId !== p.playerId) {
+      const t = piecesAt(state, x, y).find((q) => q.playerId !== p.playerId) || null;
+      if (t) {
         await act({ type: mode.ability, playerId: p.playerId, pieceKind: "hero", pieceId: p.id, targetKind: t.kind, targetId: t.id });
         setMode(null);
       }
@@ -228,23 +231,23 @@ export default function GamePage() {
       return;
     }
     if (mode.type === "shankAlly") {
-      const t = pieceAt(state, x, y);
-      if (t && t.kind === "hero" && t.playerId === p.playerId) {
+      const t = piecesAt(state, x, y).find((q) => q.kind === "hero" && q.playerId === p.playerId) || null;
+      if (t) {
         setMode({ type: "shankEnemy", allyId: t.id });
       }
       return;
     }
     if (mode.type === "shankEnemy") {
-      const t = pieceAt(state, x, y);
-      if (t && t.kind === "hero" && t.playerId !== p.playerId) {
+      const t = piecesAt(state, x, y).find((q) => q.kind === "hero" && q.playerId !== p.playerId) || null;
+      if (t) {
         await act({ type: "ultimate", playerId: p.playerId, pieceKind: "hero", pieceId: p.id, allyId: mode.allyId, targetKind: "hero", targetId: t.id });
         setMode(null);
       }
       return;
     }
     if (mode.type === "maggieUlt") {
-      const t = pieceAt(state, x, y);
-      if (t && t.playerId !== p.playerId) {
+      const t = piecesAt(state, x, y).find((q) => q.playerId !== p.playerId) || null;
+      if (t) {
         await act({ type: "ultimate", playerId: p.playerId, pieceKind: "hero", pieceId: p.id, targetKind: t.kind, targetId: t.id });
         setMode(null);
       }
