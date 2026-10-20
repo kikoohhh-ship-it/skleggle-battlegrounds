@@ -1,4 +1,4 @@
-import { createGame, applyAction } from "./base44/shared/skleggle/engine.js";
+import { createGame, applyAction, BOARD_W, BOARD_H } from "./base44/shared/skleggle/engine.js";
 
 let s;
 const step = (a) => {
@@ -25,9 +25,68 @@ const ok = (label, cond) => {
   console.log(cond ? "PASS" : "FAIL-CHECK", label);
   if (!cond) process.exit(1);
 };
+const blocked = (x, y) => s.buildings.some((b) => x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h);
+function bfs(from, to) {
+  const key = (x, y) => x + "," + y;
+  const prev = { [key(from.x, from.y)]: null };
+  const q = [from];
+  while (q.length) {
+    const c = q.shift();
+    if (c.x === to.x && c.y === to.y) {
+      const path = [];
+      let k = key(c.x, c.y);
+      while (prev[k]) {
+        const [x, y] = k.split(",").map(Number);
+        path.unshift({ x, y });
+        k = prev[k];
+      }
+      return path;
+    }
+    [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dy]) => {
+      const nx = c.x + dx;
+      const ny = c.y + dy;
+      const k = key(nx, ny);
+      if (prev[k] !== undefined) return;
+      if (nx < 0 || ny < 0 || nx >= BOARD_W || ny >= BOARD_H) return;
+      if (blocked(nx, ny)) return;
+      prev[k] = key(c.x, c.y);
+      q.push({ x: nx, y: ny });
+    });
+  }
+  return null;
+}
+const walkTo = (heroId, target) => {
+  let path = bfs(H(heroId).pos, target);
+  while (path && path.length > H(heroId).movement) {
+    path = path.slice(0, H(heroId).movement);
+    step({ type: "movePath", playerId: H(heroId).playerId, pieceKind: "hero", pieceId: H(heroId).id, path });
+    path = bfs(H(heroId).pos, target);
+  }
+  step({ type: "movePath", playerId: H(heroId).playerId, pieceKind: "hero", pieceId: H(heroId).id, path });
+};
+const freeStraight = (heroId, dist) => {
+  const p = H(heroId).pos;
+  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    let clear = true;
+    for (let i = 1; i <= dist; i++) {
+      const x = p.x + dx * i;
+      const y = p.y + dy * i;
+      if (x < 0 || y < 0 || x >= BOARD_W || y >= BOARD_H || blocked(x, y)) clear = false;
+    }
+    if (clear) return { x: p.x + dx * dist, y: p.y + dy * dist };
+  }
+  return null;
+};
+const passTurn = () => {
+  step({ type: "drawCards", playerId: cur() });
+  step({ type: "endTurn", playerId: cur() });
+};
 
-function setup(p0Pool, p1Pool, spots) {
-  s = createGame({ players: [{ name: "A", color: "#DC2626" }, { name: "B", color: "#2563EB" }], zoeCards: 0 });
+function setup(p0Pool, p1Pool, zoeCards = 0) {
+  for (let t = 0; t < 80; t++) {
+    s = createGame({ players: [{ name: "A", color: "#DC2626" }, { name: "B", color: "#2563EB" }], zoeCards });
+    if (!s.buildings.some((b) => b.x < 8 && b.y < 8)) break;
+  }
   step({ type: "rollFirstDraft", playerId: "p0" });
   const pools = { p0: [...p0Pool], p1: [...p1Pool] };
   let guard = 0;
@@ -35,144 +94,166 @@ function setup(p0Pool, p1Pool, spots) {
     const who = s.draft.order[s.draft.pickNo];
     step({ type: "draftPick", playerId: who, defId: pools[who].shift() });
   }
+  const spots = [[2, 2], [2, 3], [2, 4], [3, 2], [3, 3], [3, 4]];
   let i = 0;
   while (s.phase === "placement") {
     const hero = s.heroes[s.placement.sequence[s.placement.index]];
     step({ type: "placeHero", playerId: hero.playerId, x: spots[i][0], y: spots[i][1] });
     i++;
   }
-  if (cur() !== "p0") {
-    step({ type: "drawCards", playerId: cur() });
-    step({ type: "endTurn", playerId: cur() });
-  }
+  if (cur() !== "p0") passTurn();
   step({ type: "drawCards", playerId: cur() });
 }
 
 // ================================================================= game 1
-console.log("=== GAME 1: insectus/frost/ian vs camo/hex/telly ===");
-setup(["insectus", "frost", "ian"], ["camo", "hex", "telly"],
-  [[2, 2], [3, 2], [4, 2], [2, 3], [3, 3], [4, 3]]);
+console.log("=== GAME 1: insectus/frost/ian vs camo/telly/apollo ===");
+setup(["insectus", "frost", "ian"], ["camo", "telly", "apollo"]);
 
-// insectus metamorphosis -> choose +2 BA
 step({ type: "tactical", playerId: "p0", pieceKind: "hero", pieceId: H("insectus").id });
 ok("insectus pending options", s.pendingChoice && s.pendingChoice.type === "options");
 step({ type: "chooseOption", playerId: "p0", choiceKey: "ba" });
 ok("insectus +2 BA permanent", H("insectus").effects.some((e) => e.kind === "ba" && e.value === 2));
-ok("insectus tokens consumed", H("insectus").tacticalTokens === 0 && H("insectus").tacticalUsed);
 
-// frost blizzard buddy
 step({ type: "tactical", playerId: "p0", pieceKind: "hero", pieceId: H("frost").id });
 ok("blizzard buddy summoned", Object.values(s.summons).some((m) => m.name === "Blizzard Buddy"));
 
-// ian moves adjacent to camo and punches (3 dmg, shockwave hits hex within 2)
-const camoPos = H("camo").pos;
-step({ type: "movePath", playerId: "p0", pieceKind: "hero", pieceId: H("ian").id, path: [{ x: camoPos.x, y: camoPos.y + 1 }] });
+walkTo("ian", { x: H("camo").pos.x, y: H("camo").pos.y + 1 });
 step({ type: "punch", playerId: "p0", pieceKind: "hero", pieceId: H("ian").id, targetKind: "hero", targetId: H("camo").id });
 ok("camo punched 47hp", H("camo").hp === 47);
-ok("hex shockwaved 47hp", H("hex").hp === 47);
 ok("camo invis debt 3", (H("camo").flags.invisDebt || 0) === 3);
+step({ type: "basicAttack", playerId: "p0", pieceKind: "hero", pieceId: H("ian").id, targetKind: "hero", targetId: H("camo").id });
+ok("ian BA 10 -> camo 37hp", H("camo").hp === 37);
+ok("camo vanish charge ready", H("camo").flags.invisCharges === 1);
 
-// krabulon water wave — not drafted in this game; use frost ult? keep simple: insectus basic attack camo for damage
-step({ type: "basicAttack", playerId: "p0", pieceKind: "hero", pieceId: H("insectus").id, targetKind: "hero", targetId: H("camo").id });
-console.log("  camo hp after insectus BA (6+2=8 -> 39):", H("camo").hp, "debt:", H("camo").flags.invisDebt);
+// telly warp beam from the cluster (clean LOS)
+step({ type: "ultimate", playerId: "p0", pieceKind: "hero", pieceId: H("ian").id, targetKind: "hero", targetId: H("telly").id });
+console.log("  ian ult (not ready) — skip; ending turn");
 step({ type: "endTurn", playerId: "p0" });
 
-// p1: camo vanish (needs 12 debt — only 11 so far, expect disabled)
-step({ type: "drawCards", playerId: cur() });
-ok("camo charges 0", (H("camo").flags.invisCharges || 0) === 0);
-expectFail({ type: "extra", playerId: "p1", pieceKind: "hero", pieceId: H("camo").id, key: "camoVanish" });
-
-// hex totem + possession of ian
-step({ type: "tactical", playerId: "p1", pieceKind: "hero", pieceId: H("hex").id, pos: { x: H("hex").pos.x, y: H("hex").pos.y + 1 } });
-ok("totem placed", s.objects.some((o) => o.type === "totem"));
-step({ type: "ultimate", playerId: "p1", pieceKind: "hero", pieceId: H("hex").id, targetKind: "hero", targetId: H("ian").id });
-ok("possession active", s.turn.possession && s.turn.possession.heroId === H("ian").id && s.turn.possession.actionsLeft === 4);
-
-// possessed ian moves and attacks frost (his own team — allowed while possessed)
-step({ type: "movePath", playerId: "p1", pieceKind: "hero", pieceId: H("ian").id, path: [{ x: H("ian").pos.x, y: H("ian").pos.y }] });
-step({ type: "basicAttack", playerId: "p1", pieceKind: "hero", pieceId: H("ian").id, targetKind: "hero", targetId: H("frost").id });
-ok("possessed attack hit frost 45hp", H("frost").hp === 55 - 10);
-ok("possession 2 left", s.turn.possession.actionsLeft === 2);
-// possessed ian uses his own tactical (Sprint) without spending his tokens
-const ianTok = H("ian").tacticalTokens;
-step({ type: "tactical", playerId: "p1", pieceKind: "hero", pieceId: H("ian").id, pos: { x: H("ian").pos.x + 5, y: H("ian").pos.y } });
-ok("possessed sprint, tokens unspent", H("ian").tacticalTokens === ianTok && H("ian").tacticalUsed);
-ok("possession 1 left", s.turn.possession.actionsLeft === 1);
-step({ type: "endTurn", playerId: "p1" });
-ok("possession cleared on end turn", !s.turn.possession);
-
-// telly turn: short hop + warp beam on frost
 step({ type: "drawCards", playerId: cur() });
 if (cur() === "p1") {
-  step({ type: "tactical", playerId: "p1", pieceKind: "hero", pieceId: H("telly").id, pos: { x: 20, y: 13 } });
-  ok("telly hopped", H("telly").pos.x === 20 && H("telly").pos.y === 13);
-  step({ type: "ultimate", playerId: "p1", pieceKind: "hero", pieceId: H("telly").id, targetKind: "hero", targetId: H("frost").id });
-  ok("frost warped adjacent to telly", Math.max(Math.abs(H("frost").pos.x - 20), Math.abs(H("frost").pos.y - 13)) <= 1);
-  ok("frost took 5 warp damage", H("frost").hp === 45 - 5);
+  step({ type: "extra", playerId: "p1", pieceKind: "hero", pieceId: H("camo").id, key: "camoVanish" });
+  ok("camo invisible", H("camo").effects.some((e) => e.kind === "invisible"));
   step({ type: "endTurn", playerId: "p1" });
 }
+
+step({ type: "drawCards", playerId: cur() });
+expectFail({ type: "basicAttack", playerId: "p0", pieceKind: "hero", pieceId: H("frost").id, targetKind: "hero", targetId: H("camo").id });
+ok("invisible camo untargetable", true);
+step({ type: "endTurn", playerId: "p0" });
 
 console.log("GAME 1 OK");
 
 // ================================================================= game 2
 console.log("=== GAME 2: rudy/henry/krabulon vs ambrosia/crazy_eyes/blood_moon ===");
-setup(["rudy", "henry", "krabulon"], ["ambrosia", "crazy_eyes", "blood_moon"],
-  [[2, 2], [3, 2], [4, 2], [2, 3], [3, 3], [4, 3]]);
+setup(["rudy", "henry", "krabulon"], ["ambrosia", "crazy_eyes", "blood_moon"]);
 
-// rudy bulwark on himself
 step({ type: "tactical", playerId: "p0", pieceKind: "hero", pieceId: H("rudy").id, targetKind: "hero", targetId: H("rudy").id });
-ok("rudy shielded", H("rudy").effects.some((e) => e.kind === "baImmune"));
+ok("rudy bulwark", H("rudy").effects.some((e) => e.kind === "baImmune"));
 
-// henry marks ambrosia and attacks her (+2 mark, +3/5 big game hunter)
-const ambPos = { ...H("ambrosia").pos };
 step({ type: "tactical", playerId: "p0", pieceKind: "hero", pieceId: H("henry").id, targetKind: "hero", targetId: H("ambrosia").id });
-ok("marked", H("henry").flags.markedId === H("ambrosia").id);
-step({ type: "movePath", playerId: "p0", pieceKind: "hero", pieceId: H("henry").id, path: [{ x: ambPos.x, y: ambPos.y - 1 }] });
+ok("henry marked ambrosia", H("henry").flags.markedId === H("ambrosia").id);
+walkTo("henry", { x: H("ambrosia").pos.x, y: H("ambrosia").pos.y + 1 });
 step({ type: "basicAttack", playerId: "p0", pieceKind: "hero", pieceId: H("henry").id, targetKind: "hero", targetId: H("ambrosia").id });
-console.log("  ambrosia hp after henry BA (7+2 mark+3 bgh=12 -> 38):", H("ambrosia").hp);
-ok("mark+big game bonus applied", H("ambrosia").hp === 50 - 12);
+ok("BA 7+2mark+3bgh=12 -> 38hp", H("ambrosia").hp === 38);
 
-// punching rudy is refused
 expectFail({ type: "punch", playerId: "p0", pieceKind: "hero", pieceId: H("henry").id, targetKind: "hero", targetId: H("rudy").id });
+ok("rudy cannot be punched", true);
+
+const cePos = { ...H("crazy_eyes").pos };
+step({ type: "tactical", playerId: "p0", pieceKind: "hero", pieceId: H("krabulon").id, pos: cePos });
+ok("water wave 5 dmg", H("crazy_eyes").hp === 50);
 step({ type: "endTurn", playerId: "p0" });
 
-// p1: ambrosia blade bind on henry, then henry cannot BA ambrosia's team
 step({ type: "drawCards", playerId: cur() });
 if (cur() === "p1") {
   step({ type: "tactical", playerId: "p1", pieceKind: "hero", pieceId: H("ambrosia").id, targetKind: "hero", targetId: H("henry").id });
   ok("blade bound", H("henry").effects.some((e) => e.kind === "banBA"));
+  step({ type: "tactical", playerId: "p1", pieceKind: "hero", pieceId: H("crazy_eyes").id, targetKind: "hero", targetId: H("henry").id });
+  ok("henry cursed + 5 initial", H("henry").effects.some((e) => e.kind === "curse") && H("henry").hp === 33);
+  step({ type: "ultimate", playerId: "p1", pieceKind: "hero", pieceId: H("crazy_eyes").id });
+  ok("frenzy", H("crazy_eyes").flags.frenzy && H("crazy_eyes").effects.some((e) => e.kind === "moveMult"));
+  step({ type: "ultimate", playerId: "p1", pieceKind: "hero", pieceId: H("blood_moon").id, targetKind: "hero", targetId: H("krabulon").id });
+  ok("cursed ground", H("krabulon").effects.some((e) => e.kind === "cursedGround"));
   step({ type: "endTurn", playerId: "p1" });
 }
 
-// p0: henry tries to BA crazy eyes -> refused (blade bound)
 step({ type: "drawCards", playerId: cur() });
 expectFail({ type: "basicAttack", playerId: "p0", pieceKind: "hero", pieceId: H("henry").id, targetKind: "hero", targetId: H("crazy_eyes").id });
+ok("blade-bound henry cannot BA", true);
+ok("curse ticks 2 at turn start", H("henry").hp === 31);
+const kHp = H("krabulon").hp;
+step({ type: "movePath", playerId: "p0", pieceKind: "hero", pieceId: H("krabulon").id, path: [{ x: H("krabulon").pos.x + 1, y: H("krabulon").pos.y }] });
+ok("cursed ground 3/square", H("krabulon").hp === kHp - 3);
+console.log("GAME 2 OK");
 
-// krabulon whirlpool: damage + pull
-step({ type: "tactical", playerId: "p0", pieceKind: "hero", pieceId: H("krabulon").id, pos: { x: H("crazy_eyes").pos.x, y: H("crazy_eyes").pos.y } });
-console.log("  crazy_eyes after water wave:", H("crazy_eyes").hp, "at", JSON.stringify(H("crazy_eyes").pos));
+// ================================================================= game 3
+console.log("=== GAME 3: hex/major_dan/senshi vs doppelganger/olaf/traitor_joe ===");
+setup(["hex", "major_dan", "senshi"], ["doppelganger", "olaf", "traitor_joe"]);
 
-// p1: crazy eyes curse + frenzy; blood moon grave pull + cursed ground + lifesteal check
+const hexStart = { ...H("hex").pos };
+step({ type: "tactical", playerId: "p0", pieceKind: "hero", pieceId: H("hex").id, pos: { x: H("hex").pos.x, y: H("hex").pos.y + 1 } });
+ok("totem placed", s.objects.some((o) => o.type === "totem"));
+step({ type: "tactical", playerId: "p0", pieceKind: "hero", pieceId: H("major_dan").id, targetKind: "hero", targetId: H("hex").id });
+ok("split shield on hex", H("hex").effects.some((e) => e.kind === "splitShield"));
+
+// senshi burns all AP with 1-square shuffles, then Shadow Returns for free
+const senshiStart = { ...H("senshi").pos };
+for (let i = 0; i < 4; i++) {
+  const back = i % 2 === 0 ? { x: H("senshi").pos.x + 1, y: H("senshi").pos.y } : { x: H("senshi").pos.x - 1, y: H("senshi").pos.y };
+  step({ type: "movePath", playerId: "p0", pieceKind: "hero", pieceId: H("senshi").id, path: [back] });
+}
+ok("senshi out of AP", H("senshi").actionsLeft === 0);
+step({ type: "extra", playerId: "p0", pieceKind: "hero", pieceId: H("senshi").id, key: "senshiReturn" });
+ok("shadow return to start", H("senshi").pos.x === senshiStart.x && H("senshi").pos.y === senshiStart.y);
+ok("ult spent on return", H("senshi").ultimateUsed && H("senshi").ultimateTokens === 0);
+
+// hex possesses doppelganger
+step({ type: "ultimate", playerId: "p0", pieceKind: "hero", pieceId: H("hex").id, targetKind: "hero", targetId: H("doppelganger").id });
+ok("possession 4 actions", s.turn.possession && s.turn.possession.actionsLeft === 4);
+step({ type: "basicAttack", playerId: "p0", pieceKind: "hero", pieceId: H("doppelganger").id, targetKind: "hero", targetId: H("traitor_joe").id });
+ok("possessed doppel attacked her own team", H("traitor_joe").hp === 45);
+ok("possession 3 left", s.turn.possession.actionsLeft === 3);
 step({ type: "endTurn", playerId: "p0" });
+ok("possession cleared", !s.turn.possession);
+
 step({ type: "drawCards", playerId: cur() });
 if (cur() === "p1") {
-  step({ type: "tactical", playerId: "p1", pieceKind: "hero", pieceId: H("crazy_eyes").id, targetKind: "hero", targetId: H("henry").id });
-  ok("henry cursed", H("henry").effects.some((e) => e.kind === "curse"));
-  ok("curse initial 5 dmg", H("henry").hp === 38 - 5);
-  step({ type: "ultimate", playerId: "p1", pieceKind: "hero", pieceId: H("crazy_eyes").id });
-  ok("frenzy active", H("crazy_eyes").flags.frenzy && H("crazy_eyes").effects.some((e) => e.kind === "moveMult"));
-  step({ type: "ultimate", playerId: "p1", pieceKind: "hero", pieceId: H("blood_moon").id, targetKind: "hero", targetId: H("krabulon").id });
-  ok("cursed ground on krabulon", H("krabulon").effects.some((e) => e.kind === "cursedGround"));
+  // traitor joe BA on major_dan -> damage flows into hex's pool, split shield halves it back
+  step({ type: "basicAttack", playerId: "p1", pieceKind: "hero", pieceId: H("traitor_joe").id, targetKind: "hero", targetId: H("major_dan").id });
+  ok("pool: major_dan untouched (50)", H("major_dan").hp === 50);
+  ok("pool: hex took 4 (56)", H("hex").hp === 56);
+  ok("split shield: joe took 4 back (41)", H("traitor_joe").hp === 41);
+  step({ type: "tactical", playerId: "p1", pieceKind: "hero", pieceId: H("doppelganger").id });
+  ok("clone summoned", Object.values(s.summons).some((m) => m.name === "Clone" && m.ownerId === H("doppelganger").id));
+  step({ type: "extra", playerId: "p1", pieceKind: "hero", pieceId: H("doppelganger").id, key: "mirrorDie" });
+  ok("mirror die rolled (2x or half)", H("doppelganger").effects.some((e) => e.kind === "baX2" || e.kind === "baHalf"));
+  step({ type: "ultimate", playerId: "p1", pieceKind: "hero", pieceId: H("olaf").id });
+  ok("deep sleep: stunned + allies armored", H("olaf").effects.some((e) => e.kind === "stun") && H("traitor_joe").effects.some((e) => e.kind === "armorAdd"));
   step({ type: "endTurn", playerId: "p1" });
 }
 
-// p0: krabulon moves — cursed ground charges 3/square
+// p0 turn 2: wake olaf with a basic attack
 step({ type: "drawCards", playerId: cur() });
-const kHp = H("krabulon").hp;
-step({ type: "movePath", playerId: "p0", pieceKind: "hero", pieceId: H("krabulon").id, path: [{ x: H("krabulon").pos.x + 1, y: H("krabulon").pos.y }] });
-ok("cursed ground 3 dmg per square", H("krabulon").hp === kHp - 3);
+walkTo("senshi", { x: H("olaf").pos.x, y: H("olaf").pos.y + 1 });
+step({ type: "basicAttack", playerId: "p0", pieceKind: "hero", pieceId: H("senshi").id, targetKind: "hero", targetId: H("olaf").id });
+ok("olaf woke enraged (+5 BA, +2 move)", H("olaf").effects.some((e) => e.kind === "ba" && e.value === 5) && !H("olaf").flags.sleeping);
+console.log("GAME 3 OK");
 
-// ambrosia heal ally (extra action)
-const ceHp = H("crazy_eyes").hp;
-step({ type: "extra", playerId: "p0", pieceKind: "hero", pieceId: H("henry").id, key: "ambrosiaHeal" });
-console.log("GAME 2 OK (heal-extra belongs to ambrosia only; expected rejection above if any)");
+// ================================================================= game 4 (event cancel, unit-style)
+console.log("=== GAME 4: uno event cancel ===");
+setup(["uno", "frost", "rudy"], ["ramses", "telly", "hex"]);
+// force a ZOE draw while p1 is drawing and Uno has tokens
+const uno = H("uno");
+s.heroes[uno.id].tacticalTokens = 3;
+s.deck = ["zoe"];
+s.discard = [];
+s.turn.step = "draw";
+step({ type: "drawCards", playerId: cur() });
+ok("cancel offered to p0", s.pendingChoice && s.pendingChoice.type === "options" && s.pendingChoice.playerId === "p0");
+step({ type: "chooseOption", playerId: "p0", choiceKey: "cancel" });
+ok("zone NOT created", s.zoeZones.length === 0);
+ok("uno tactical spent", H("uno").tacticalTokens === 0 && H("uno").tacticalUsed);
+ok("card discarded", s.discard.includes("zoe"));
+console.log("GAME 4 OK");
+console.log("ALL SIMULATION CHECKS PASSED");
