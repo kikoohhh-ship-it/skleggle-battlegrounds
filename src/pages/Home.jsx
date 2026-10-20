@@ -4,23 +4,7 @@ import { useToast } from "@/components/ui/use-toast";
 import { Button } from "@/components/ui/button";
 import { Dices, Plus, Trash2, Home as HomeIcon, Swords } from "lucide-react";
 import { base44 } from "@/api/base44Client";
-import { skCreateGame, TEAM_COLORS, BOARD_W, BOARD_H } from "@/lib/skleggle";
-
-const NUMBERED = [
-  { x: 2, y: 2 },
-  { x: 10, y: 2 },
-  { x: 18, y: 2 },
-  { x: 2, y: 10 },
-  { x: 10, y: 10 },
-  { x: 18, y: 10 }
-];
-
-const DEFAULT_BUILDINGS = [
-  { x: 11, y: 6, w: 2, h: 2 },
-  { x: 4, y: 12, w: 1, h: 1 },
-  { x: 20, y: 3, w: 1, h: 1 },
-  { x: 14, y: 12, w: 1, h: 1 }
-];
+import { skCreateGame, TEAM_COLORS } from "@/lib/skleggle";
 
 export default function Home() {
   const navigate = useNavigate();
@@ -29,8 +13,6 @@ export default function Home() {
     { name: "Player 1", color: "#DC2626" },
     { name: "Player 2", color: "#2563EB" }
   ]);
-  const [buildings, setBuildings] = useState(DEFAULT_BUILDINGS);
-  const [tool, setTool] = useState("small");
   const [cardsPerTurn, setCardsPerTurn] = useState(1);
   const [busy, setBusy] = useState(false);
   const [games, setGames] = useState([]);
@@ -41,29 +23,6 @@ export default function Home() {
       .catch(() => {});
   }, []);
 
-  const buildingCovers = (x, y, w, h) =>
-    NUMBERED.some((n) => n.x >= x && n.x < x + w && n.y >= y && n.y < y + h);
-
-  const onBoardClick = (x, y) => {
-    const hit = buildings.find((b) => x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h);
-    if (hit) {
-      setBuildings(buildings.filter((b) => b !== hit));
-      return;
-    }
-    const w = tool === "large" ? 2 : 1;
-    const h = tool === "large" ? 2 : 1;
-    if (x + w > BOARD_W || y + h > BOARD_H) return;
-    if (buildingCovers(x, y, w, h)) {
-      toast({ title: "Buildings may not cover a numbered space.", variant: "destructive" });
-      return;
-    }
-    if (buildings.some((b) => x < b.x + b.w && b.x < x + w && y < b.y + b.h && b.y < y + h)) {
-      toast({ title: "Buildings may not overlap.", variant: "destructive" });
-      return;
-    }
-    setBuildings([...buildings, { x, y, w, h }]);
-  };
-
   const create = async () => {
     if (busy) return;
     const valid = players.filter((p) => p.name.trim());
@@ -73,7 +32,7 @@ export default function Home() {
     }
     setBusy(true);
     try {
-      const res = await skCreateGame({ players: valid, buildings, cardsPerTurn });
+      const res = await skCreateGame({ players: valid, cardsPerTurn });
       if (res.error) {
         toast({ title: "Could not create the game", description: res.error, variant: "destructive" });
       } else {
@@ -181,56 +140,19 @@ export default function Home() {
         </div>
 
         <div className="rounded-xl border border-border bg-card p-4 space-y-3">
-          <h2 className="font-serif font-bold text-lg">2 · Buildings</h2>
-          <div className="flex gap-2 items-center text-sm">
-            <span className="text-muted-foreground">Place:</span>
-            {[
-              { id: "small", label: "Small (1×1)" },
-              { id: "large", label: "Large (2×2)" }
-            ].map((t) => (
-              <button
-                key={t.id}
-                onClick={() => setTool(t.id)}
-                className={"px-3 py-1 rounded-md border text-sm " + (tool === t.id ? "bg-[#3C5885] text-white border-[#3C5885]" : "border-border")}
-              >
-                {t.label}
-              </button>
-            ))}
-            <span className="text-muted-foreground">· click a building to remove it</span>
+          <h2 className="font-serif font-bold text-lg flex items-center gap-2"><HomeIcon className="w-5 h-5" /> 2 · Buildings</h2>
+          <div className="text-sm space-y-2">
+            <p>
+              Every game spawns <b>six 3×2 buildings</b> and <b>one 4×5 building</b> at random locations, with random orientation.
+            </p>
+            <p className="text-xs text-muted-foreground">
+              They are placed automatically when the game is created: never on a numbered space, never overlapping each other. You see where they landed on the battlefield.
+            </p>
           </div>
-          <div
-            className="grid rounded-lg overflow-hidden border-2 border-[#8B4513] select-none"
-            style={{
-              gridTemplateColumns: `repeat(${BOARD_W}, 1fr)`,
-              aspectRatio: `${BOARD_W} / ${BOARD_H}`,
-              background: "#D2B48C"
-            }}
-          >
-            {Array.from({ length: BOARD_H }).map((_, y) =>
-              Array.from({ length: BOARD_W }).map((_, x) => {
-                const b = buildings.find((bb) => x >= bb.x && x < bb.x + bb.w && y >= bb.y && y < bb.y + bb.h);
-                const num = NUMBERED.find((n) => n.x === x && n.y === y);
-                return (
-                  <div
-                    key={x + "," + y}
-                    onClick={() => onBoardClick(x, y)}
-                    className={"relative " + (b ? "" : "hover:bg-black/10 cursor-pointer")}
-                    style={{ border: "1px solid rgba(139,69,19,.25)" }}
-                  >
-                    {b && <div className="absolute inset-[1px] rounded-sm" style={{ background: "linear-gradient(145deg,#8B5E3C,#6B4226)" }} />}
-                    {num && (
-                      <div className="absolute inset-0 flex items-center justify-center">
-                        <span className="w-[70%] h-[70%] rounded-full bg-[#8B4513] text-white text-[7px] flex items-center justify-center font-bold">{num.x === 2 && num.y === 2 ? "1" : num.x === 10 && num.y === 2 ? "6" : num.x === 18 && num.y === 2 ? "3" : num.x === 2 && num.y === 10 ? "4" : num.x === 10 && num.y === 10 ? "5" : "2"}</span>
-                      </div>
-                    )}
-                  </div>
-                );
-              })
-            )}
+          <div className="rounded-lg border border-border bg-muted/40 p-3 text-xs text-muted-foreground space-y-1">
+            <p><b className="text-foreground">46 heroes in the draft pool</b> — the 9 originals plus 37 new roster characters.</p>
+            <p>New heroes show their full stats and card text. Their passives and complex abilities are switched on step by step; anything not ready yet is refused with a clear message when used.</p>
           </div>
-          <p className="text-xs text-muted-foreground">
-            Buildings may go anywhere except on a numbered space (the numbered circles). In the physical game the count is your choice — the default here is 3 small + 1 large.
-          </p>
         </div>
       </section>
     </div>

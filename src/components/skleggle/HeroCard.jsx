@@ -1,7 +1,7 @@
 import React from "react";
 import { Heart, Footprints, Crosshair, Swords, Shield, Sparkles } from "lucide-react";
 import { Image } from "@/components/ui/image";
-import { heroDef, baLabel } from "@/lib/skleggle";
+import { heroDef, baLabel, initials } from "@/lib/skleggle";
 
 // Character card inspector: art window, stat bar, and ability text,
 // styled after the physical cards (bronze frame, parchment, serif headers).
@@ -36,7 +36,13 @@ export default function HeroCard({ state, piece, compact }) {
           </span>
         </div>
         <div className={compact ? "h-24" : "h-40"}>
-          <Image src={def.art} alt={def.name} className="w-full h-full object-cover object-top" />
+          {def.art ? (
+            <Image src={def.art} alt={def.name} className="w-full h-full object-cover object-top" />
+          ) : (
+            <div className={"w-full h-full flex items-center justify-center bg-gradient-to-br from-[#C8B58F] to-[#8B7355] " + (compact ? "text-2xl" : "text-4xl")}>
+              <span className="font-serif font-black text-white/90 drop-shadow">{initials(def.name)}</span>
+            </div>
+          )}
         </div>
         <div className="flex flex-wrap gap-1 px-2 py-1.5">
           {stat(Heart, "HP", `${piece.hp}/${piece.maxHp}`)}

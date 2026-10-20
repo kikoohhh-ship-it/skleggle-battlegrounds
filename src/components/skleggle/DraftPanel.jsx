@@ -2,8 +2,9 @@ import React from "react";
 import { useToast } from "@/components/ui/use-toast";
 import { Heart, Footprints, Crosshair, Swords, Shield, Clock } from "lucide-react";
 import { Image } from "@/components/ui/image";
+import { initials } from "@/lib/skleggle";
 
-// The draft pool: all 9 hero cards. Clicking drafts for the current drafter
+// The draft pool: all hero cards. Clicking drafts for the current drafter
 // (the engine rejects picks out of turn).
 export default function DraftPanel({ state, busy, onPick }) {
   const { toast } = useToast();
@@ -62,7 +63,13 @@ export default function DraftPanel({ state, busy, onPick }) {
                   {!inPool && <span className="text-[9px] text-[#7B4E8C]">dup</span>}
                 </div>
                 <div className="h-20">
-                  <Image src={def.art} alt={def.name} className="w-full h-full object-cover object-top" />
+                  {def.art ? (
+                    <Image src={def.art} alt={def.name} className="w-full h-full object-cover object-top" />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-[#C8B58F] to-[#8B7355]">
+                      <span className="font-serif font-black text-xl text-white/90 drop-shadow">{initials(def.name)}</span>
+                    </div>
+                  )}
                 </div>
                 <div className="flex flex-wrap gap-1 px-1.5 py-1">
                   {[

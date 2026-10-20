@@ -24,8 +24,10 @@ export const AMBIGUITIES = [
   "Cooldowns at game start: every hero begins with 1 tactical and 1 ultimate token (from setup) and gains 1 of each per turn, capped at the ability's cooldown cost. Maggie banks ultimate tokens with no cap.",
   "Grigri may act (attack, use abilities) while underground; being underground only grants damage immunity.",
   "Character classes were unreadable on the card images — pending.",
-  "With 4+ players the 9-hero pool runs out; heroes may then be duplicated across teams (never within one team).",
-  "Building sizes are not specified — small = 1x1, large = 2x2, host chooses how many of each."
+  "The 2026 roster expansion added 37 new heroes (46 in the pool). Stats and card text are live; passives and complex abilities are implemented step by step — using one that is not ready yet is refused with a clear message. Ability names for the new heroes are provisional placeholders (the roster lists descriptions only).",
+  "The roster flags Jitter and Emerson's ultimates as copied from Uno, and Oathsmith/Howey duplicate Luminara/Bite Bite's text — kept as written pending designer clarification.",
+  "Ambrosia's basic attack is implemented as 5 damage to an enemy; the +2 HP ally-heal alternative is pending.",
+  "Buildings now spawn automatically each game: six 3×2 buildings and one 4×5 building at random locations with random orientation; they never overlap and never cover a numbered space."
 ];
 
 export function zoneAt(x, y) {
@@ -415,6 +417,26 @@ function pushPiece(s, ref, dx, dy, distance) {
 
 // ---------------------------------------------------------------- game creation
 
+function randomBuildings(numbered) {
+  const specs = [];
+  for (let i = 0; i < 6; i++) specs.push(Math.random() < 0.5 ? { w: 3, h: 2 } : { w: 2, h: 3 });
+  specs.push(Math.random() < 0.5 ? { w: 4, h: 5 } : { w: 5, h: 4 });
+  const placed = [];
+  for (const spec of specs) {
+    for (let tries = 0; tries < 500; tries++) {
+      const x = Math.floor(Math.random() * (BOARD_W - spec.w + 1));
+      const y = Math.floor(Math.random() * (BOARD_H - spec.h + 1));
+      const coversNumbered = numbered.some((n) => n.x >= x && n.x < x + spec.w && n.y >= y && n.y < y + spec.h);
+      const overlaps = placed.some((o) => x < o.x + o.w && o.x < x + spec.w && y < o.y + o.h && o.y < y + spec.h);
+      if (!coversNumbered && !overlaps) {
+        placed.push({ x, y, w: spec.w, h: spec.h });
+        break;
+      }
+    }
+  }
+  return placed;
+}
+
 export function createGame(config) {
   const playersIn = (config.players || []).filter((p) => p && p.name && p.color);
   if (playersIn.length < 2 || playersIn.length > 8) throw new Error("A game needs 2 to 8 players with a name and a color.");
@@ -422,17 +444,7 @@ export function createGame(config) {
   if (new Set(colors).size !== colors.length) throw new Error("Each player needs a unique team color.");
 
   const numbered = numberedSpaces();
-  const buildings = [];
-  (config.buildings || []).forEach((b) => {
-    if (!inBounds(b.x, b.y) || b.x + b.w > BOARD_W || b.y + b.h > BOARD_H) throw new Error("A building is off the board.");
-    if (numbered.some((n) => n.x >= b.x && n.x < b.x + b.w && n.y >= b.y && n.y < b.y + b.h)) {
-      throw new Error("Buildings may not cover a numbered space.");
-    }
-    if (buildings.some((o) => b.x < o.x + o.w && o.x < b.x + b.w && b.y < o.y + o.h && o.y < b.y + b.h)) {
-      throw new Error("Buildings may not overlap each other.");
-    }
-    buildings.push({ x: b.x, y: b.y, w: b.w || 1, h: b.h || 1 });
-  });
+  const buildings = randomBuildings(numbered);
 
   const state = {
     version: 1,
@@ -460,7 +472,7 @@ export function createGame(config) {
     ambiguities: AMBIGUITIES,
     notes: [PENDING_DECK_NOTE, ZOMBIE_STATS.note]
   };
-  log(state, `A new game begins with ${state.players.length} teams. Buildings placed: ${buildings.length}. Deck shuffled.`);
+  log(state, `A new game begins with ${state.players.length} teams. Buildings spawned at random: ${buildings.length} (six 3×2 + one 4×5). Deck shuffled.`);
   if (config.zoeCards === 0) log(state, "The host removed the Zone of Extinction cards from the deck for this game.");
   log(state, "Roll the dice to decide who drafts first (or the host can set the first drafter).");
   return state;
@@ -1037,7 +1049,7 @@ function doTactical(s, action) {
     log(s, `${piece.name} raises a stone wall at (${pos.x}, ${pos.y}) ${orientation}ly (10hp).`);
     return null;
   }
-  return "This hero's tactical is not implemented yet.";
+  return applyDamageEffect(s, action, "tactical");
 }
 
 function doUltimate(s, action) {
@@ -1163,7 +1175,7 @@ function doUltimate(s, action) {
     });
     return null;
   }
-  return "This hero's ultimate is not implemented yet.";
+  return applyDamageEffect(s, action, "ultimate");
 }
 
 function doFernandoBurn(s, action) {
@@ -1228,6 +1240,39 @@ function doEndTurn(s, action) {
     guard++;
   } while (s.players[idx].eliminated && guard < 20);
   startTurn(s, idx);
+  return null;
+}
+
+// Generic data-driven effect: a pure damage ability (fixed amount, a multiple
+// of the user's basic attack, or a dice multiple), optional splash radius.
+
+function applyDamageEffect(s, action, kind) {
+  const piece = getPiece(s, "hero", action.pieceId);
+  const def = defOf(s, piece);
+  const ab = kind === "tactical" ? def.tactical : def.ultimate;
+  const eff = ab && ab.effect;
+  if (!eff || eff.type !== "damage") {
+    return `This hero's ${kind} is not implemented yet — the card text is live and the effect is coming in a step-by-step rollout.`;
+  }
+  const t = validateTargetEnemy(s, piece, action, eff.range, kind);
+  if (t.error) return t.error;
+  consumeAbility(s, action, kind);
+  let dmg;
+  if (eff.amount != null) dmg = eff.amount;
+  else if (eff.baMult) dmg = resolveBA(s, piece) * eff.baMult;
+  else if (eff.diceMult) dmg = eff.diceMult * roll();
+  else return "This ability is misconfigured.";
+  const ref = { kind: "hero", id: piece.id };
+  const center = { x: t.target.pos.x, y: t.target.pos.y };
+  log(s, `${piece.name} uses ${ab.name} on ${t.target.name}!`);
+  applyDamage(s, t.ref, dmg, kind, ref, ab.name);
+  if (eff.splash) {
+    allPieces(s).forEach((p) => {
+      if (p.playerId !== piece.playerId && p.id !== t.target.id && cheb(p.pos, center) <= eff.splash) {
+        applyDamage(s, { kind: p.kind, id: p.id }, dmg, kind, ref, ab.name + " splash");
+      }
+    });
+  }
   return null;
 }
 
