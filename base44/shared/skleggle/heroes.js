@@ -499,7 +499,7 @@ export const HEROES = [
     range: 10,
     baDamage: { type: "fixed", value: 5 },
     armor: 0,
-    passive: { name: "Versatile Strike", text: "Each turn, choose to basic attack an enemy (5 damage) or heal a teammate for +2 HP. The heal option is pending implementation." },
+    passive: { name: "Versatile Strike", text: "Each turn, choose to basic attack an enemy (5 damage) or heal a teammate for +2 HP (use the Heal Ally button)." },
     tactical: { name: "Blade Bind", cooldown: 2, text: "Choose enemy hero who cannot basic attack your team until after your next turn. Does not work if only one enemy hero remains on a team; minimum one basic attack." },
     ultimate: { name: "Wither", cooldown: 4, text: "Permanently reduce an enemy's basic attack damage by 3; minimum 1." }
   },
@@ -743,4 +743,18 @@ export const ZOMBIE_STATS = {
   baDamage: { type: "fixed", value: 3 },
   actions: 2,
   note: "Zombie stats are provisional — the rulebook says zombies cannot use items or upgrades and cannot act the turn they are summoned, but does not give their stats. Awaiting designer confirmation."
+};
+
+// Summon stats for the 2026 roster's summon abilities. All provisional — the
+// roster gives no stats for summoned units. Awaiting designer confirmation.
+export const SUMMONS = {
+  blizzard_buddy: { name: "Blizzard Buddy", hp: 12, movement: 3, range: 2, baDamage: { type: "fixed", value: 4 } },
+  attack_dog: { name: "Attack Dog", hp: 15, movement: 5, range: 1, baDamage: { type: "fixed", value: 5 } },
+  war_elephant: { name: "War Elephant", hp: 30, movement: 4, range: 1, baDamage: { type: "fixed", value: 8 } },
+  clone: { name: "Clone", hp: 12, movement: 3, range: 5, baDamage: { type: "fixed", value: 3 } },
+  sentry_1: { name: "Sentry 1.0", hp: 12, movement: 0, range: 8, baDamage: { type: "fixed", value: 5 } },
+  sentry_2: { name: "Sentry 2.0", hp: 20, movement: 0, range: 10, baDamage: { type: "fixed", value: 8 } },
+  celestial_guardian: { name: "Celestial Guardian", hp: 15, movement: 3, range: 4, baDamage: { type: "fixed", value: 5 } },
+  celestial_warden: { name: "Celestial Warden", hp: 25, movement: 3, range: 6, baDamage: { type: "fixed", value: 8 } },
+  skeleton_pirate: { name: "Skeleton Pirate", hp: 12, movement: 3, range: 2, baDamage: { type: "fixed", value: 4 } }
 };
