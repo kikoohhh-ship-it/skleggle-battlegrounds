@@ -1,15 +1,20 @@
 // Skleggle Battlegrounds — authoritative rules engine.
 // Pure data-in / data-out: createGame(config) builds state, applyAction(state, action)
 // validates and applies one action. Runs server-side only.
+// Hero abilities live in original_abilities.js (the original nine) and
+// abilities.js (the 2026 roster); this file owns the core rules and passives.
 
-import { HEROES, ZOMBIE_STATS } from "./heroes.js";
+import { HEROES, ZOMBIE_STATS, SUMMONS } from "./heroes.js";
 import { CARD_CATALOG, buildDeck, PENDING_DECK_NOTE } from "./cards.js";
+import { NEW_TACTICALS, NEW_ULTIMATES, EXTRA_ACTIONS, applyChoice } from "./abilities.js";
+import { TACTICALS_9, ULTIMATES_9 } from "./original_abilities.js";
 
 export const BOARD_W = 24;
 export const BOARD_H = 16;
 export const ZONE_COLORS = { 1: "#D32F2F", 6: "#2E7D32", 3: "#0288D1", 4: "#1565C0", 5: "#7B1FA2", 2: "#F9A825" };
 const ZONE_LAYOUT = [[1, 6, 3], [4, 5, 2]];
 const ZONE_ADJ = { 1: [6, 4], 6: [1, 3, 5], 3: [6, 2], 4: [1, 5], 5: [6, 4, 2], 2: [5, 3] };
+const POSSESSION_TYPES = ["movePath", "basicAttack", "punch", "tactical", "ultimate"];
 
 export const AMBIGUITIES = [
   "How many cards are drawn per turn and what the play modes are is not specified — the host now picks the draw count at game creation (default 1).",
@@ -24,9 +29,16 @@ export const AMBIGUITIES = [
   "Cooldowns at game start: every hero begins with 1 tactical and 1 ultimate token (from setup) and gains 1 of each per turn, capped at the ability's cooldown cost. Maggie banks ultimate tokens with no cap.",
   "Grigri may act (attack, use abilities) while underground; being underground only grants damage immunity.",
   "Character classes were unreadable on the card images — pending.",
-  "The 2026 roster expansion added 37 new heroes (46 in the pool). Stats and card text are live; passives and complex abilities are implemented step by step — using one that is not ready yet is refused with a clear message. Ability names for the new heroes are provisional placeholders (the roster lists descriptions only).",
-  "The roster flags Jitter and Emerson's ultimates as copied from Uno, and Oathsmith/Howey duplicate Luminara/Bite Bite's text — kept as written pending designer clarification.",
-  "Ambrosia's basic attack is implemented as 5 damage to an enemy; the +2 HP ally-heal alternative is pending.",
+  "The 2026 roster expansion added 37 new heroes (46 in the pool) — every tactical and ultimate is now implemented, plus the playable passives. Simplifications made while the designer clarifies are listed below.",
+  "New-roster simplifications: summon stats (Blizzard Buddy, Attack Dog, War Elephant, Clone, Sentry 1.0/2.0, Celestial Guardian/Warden, Skeleton Pirate) are provisional; Oakley's poisonous aroma damages enemies only; Max Fenrir's Territorial banks a free move on his next turn instead of an instant reaction; the Lucky Roll (Uno/Jitter/Emerson) applies to die rolls made on their own team's turn; Water Wave pushes away from Krabulon (the card also allows pulling); Whirlpool pulls enemies up to 3 spaces toward Krabulon; Warp Beam always teleports the target next to Telly; Hex's Shared Vitality pools all teammate hero damage onto Hex herself; Traitor Joe's Quartermaster and Luminara/Oathsmith's Starlit Draw stay dormant until upgrade cards exist.",
+  "Blade Bind cannot be used while the enemy team has a single hero left (the card's minimum). Wither reduces a fixed basic attack by 3 (min 1); dice-based attacks lose 1 from their multiplier instead.",
+  "Apollo's Slip triggers automatically when he is basic attacked and puts his tactical on cooldown on a successful dodge. Uno/Jitter/Emerson's Event Cancel is offered automatically as a choice when an event card is drawn on another player's turn.",
+  "Henry's Big Game Hunter: +3 versus the highest-HP enemy hero and +3 versus the highest-basic-attack enemy hero; +5 total if the same hero is both.",
+  "Crazy Eyes' Frenzy lasts while any enemy is within 10 spaces at the start of his turn. Cursed Ground deals 3 damage per square of the cursed hero's own moves for 2 of their turns.",
+  "Captain Redfoot's Last Stand gives him 4 actions right after death; in hotseat those can interleave with the attacking player's remaining turn. Hex's Possession does not spend the victim's ability tokens.",
+  "Olaf's Rest Cycle grants +1 tactical token when he skips acting (or +1 ultimate token when the tactical is full).",
+  "The roster flags Jitter and Emerson's ultimates as copied from Uno, and Oathsmith/Howey duplicate Luminara/Bite Bite's text — implemented as written pending designer clarification.",
+  "Ambrosia's basic attack is 5 damage to an enemy; the +2 HP ally-heal alternative is the Heal Ally button.",
   "Buildings now spawn automatically each game: six 3×2 buildings and one 4×5 building at random locations with random orientation; they never overlap and never cover a numbered space."
 ];
 
@@ -42,8 +54,21 @@ function numberedSpaces() {
   });
 }
 
-function roll(sides) {
+function rawRoll(sides) {
   return 1 + Math.floor(Math.random() * (sides || 6));
+}
+
+// Die roll with the Lucky Roll passive: on the owner's own turn a 1 counts as a 6.
+function roll(s, sides) {
+  const r = rawRoll(sides);
+  if (r === 1 && s && s.turn) {
+    const player = s.players[s.turn.playerIndex];
+    const lucky = Object.values(s.heroes).some(
+      (h) => h.alive && h.playerId === player.id && ["uno", "jitter", "emerson"].includes(h.defId)
+    );
+    if (lucky) return 6;
+  }
+  return r;
 }
 
 function clone(o) {
@@ -104,12 +129,74 @@ function defOf(s, piece) {
   return piece.kind === "summon" ? null : s.catalog.heroes.find((d) => d.id === piece.defId);
 }
 
+function hasEffect(p, kind) {
+  return (p.effects || []).some((e) => e.kind === kind);
+}
+
+function addEffect(s, piece, eff) {
+  piece.effects = piece.effects || [];
+  piece.effects.push(eff);
+}
+
+// effective movement: auras + frenzy/slow multipliers
 function effMovement(s, piece) {
-  if (piece.kind === "summon") return piece.movement;
   let m = piece.movement;
-  const valk = Object.values(s.heroes).find((h) => h.alive && h.defId === "valkyrie" && h.playerId === piece.playerId && h.id !== piece.id);
-  if (valk) m += 1;
-  return Math.max(1, m);
+  if (piece.kind === "hero") {
+    const valk = Object.values(s.heroes).find((h) => h.alive && h.defId === "valkyrie" && h.playerId === piece.playerId && h.id !== piece.id);
+    if (valk) m += 1;
+  }
+  (piece.effects || []).forEach((e) => {
+    if (e.kind === "moveAdd") m += e.value;
+  });
+  (piece.effects || []).forEach((e) => {
+    if (e.kind === "moveMult") m = Math.ceil(m * e.value);
+  });
+  return Math.max(0, m);
+}
+
+// effective basic attack range: Swift Arrow aura + lanterns + effects
+function effRange(s, piece) {
+  if (piece.kind === "summon") return piece.range;
+  let r = piece.range;
+  const swift = Object.values(s.heroes).find((h) => h.alive && h.defId === "swift_arrow" && h.playerId === piece.playerId && h.id !== piece.id);
+  if (swift) r += 1;
+  (s.objects || []).forEach((o) => {
+    if (o.type === "lantern" && o.playerId === piece.playerId && cheb({ x: o.x, y: o.y }, piece.pos) <= 2) r += 3;
+  });
+  (piece.effects || []).forEach((e) => {
+    if (e.kind === "rangeInf") r = 999;
+    if (e.kind === "rangeAdd") r += e.value;
+  });
+  return r;
+}
+
+// effective armor: Turtinator aura + effects + C-137 plating vs distant basics
+function effArmor(s, piece, attackerRef, sourceType) {
+  let a = piece.armor || 0;
+  if (piece.kind !== "hero") return a;
+  Object.values(s.heroes).forEach((h) => {
+    if (h.alive && h.defId === "turtinator" && h.playerId === piece.playerId && h.id !== piece.id && cheb(h.pos, piece.pos) <= 2) a += 2;
+  });
+  const def = defOf(s, piece);
+  if (def && def.id === "c137" && sourceType === "basic" && attackerRef) {
+    const atk = getPiece(s, attackerRef.kind, attackerRef.id);
+    if (atk && cheb(atk.pos, piece.pos) > 3) a += 1;
+  }
+  (piece.effects || []).forEach((e) => {
+    if (e.kind === "armorAdd") a += e.value;
+  });
+  return a;
+}
+
+// ultimate token cost (The Inspector's Field Training reduces teammates' by 1)
+function ultCost(s, piece) {
+  const def = defOf(s, piece);
+  let cost = def.ultimate.cooldown;
+  const inspector = Object.values(s.heroes).some(
+    (h) => h.alive && h.defId === "the_inspector" && h.playerId === piece.playerId && h.id !== piece.id
+  );
+  if (inspector) cost = Math.max(1, cost - 1);
+  return cost;
 }
 
 function resolveBA(s, piece) {
@@ -117,7 +204,7 @@ function resolveBA(s, piece) {
   let v = 0;
   if (base.type === "dice") {
     let sum = 0;
-    for (let i = 0; i < base.count; i++) sum += roll();
+    for (let i = 0; i < base.count; i++) sum += roll(s);
     v = sum * (base.mult || 1);
   } else {
     v = base.value;
@@ -154,12 +241,96 @@ function losBlocked(s, from, to, ignoreTerrain) {
 
 function isAliveRef(s, ref) {
   if (!ref) return false;
-  if (ref.kind === "wall") {
-    const o = s.objects.find((w) => w.id === ref.id);
-    return !!o;
+  if (ref.kind === "wall" || ref.kind === "object") {
+    return !!s.objects.find((w) => w.id === ref.id);
   }
   const p = getPiece(s, ref.kind, ref.id);
   return !!(p && p.alive);
+}
+
+function heal(s, ref, amount) {
+  if (ref.kind !== "hero" && ref.kind !== "summon") return;
+  const p = getPiece(s, ref.kind, ref.id);
+  if (!p || !p.alive || amount <= 0) return;
+  const before = p.hp;
+  p.hp = Math.min(p.maxHp, p.hp + amount);
+  if (p.hp !== before) log(s, `${p.name} heals ${p.hp - before} HP (${p.hp}/${p.maxHp}).`);
+}
+
+function teleportTo(s, piece, pos) {
+  piece.pos = { x: pos.x, y: pos.y };
+  onEnterSquare(s, piece);
+}
+
+function randomFreeNear(s, pos, maxDist) {
+  for (let d = 1; d <= maxDist; d++) {
+    const spots = [];
+    for (let x = pos.x - d; x <= pos.x + d; x++) {
+      for (let y = pos.y - d; y <= pos.y + d; y++) {
+        if (Math.max(Math.abs(x - pos.x), Math.abs(y - pos.y)) !== d) continue;
+        if (inBounds(x, y) && !buildingAt(s, x, y) && !wallRecordAt(s, x, y)) spots.push({ x, y });
+      }
+    }
+    if (spots.length) return spots[Math.floor(Math.random() * spots.length)];
+  }
+  return null;
+}
+
+function randomFreeInZone(s, z) {
+  const squares = [];
+  for (let x = 0; x < BOARD_W; x++) {
+    for (let y = 0; y < BOARD_H; y++) {
+      if (zoneAt(x, y) !== z) continue;
+      if (!buildingAt(s, x, y) && !wallRecordAt(s, x, y)) squares.push({ x, y });
+    }
+  }
+  if (!squares.length) return null;
+  return squares[Math.floor(Math.random() * squares.length)];
+}
+
+function summonUnit(s, owner, defKey, pos) {
+  const d = SUMMONS[defKey];
+  const id = "s" + s.nextId++;
+  s.summons[id] = {
+    id,
+    kind: "summon",
+    alive: true,
+    name: d.name,
+    summonKey: defKey,
+    playerId: owner.playerId,
+    ownerId: owner.id,
+    pos: { x: pos.x, y: pos.y },
+    hp: d.hp,
+    maxHp: d.hp,
+    movement: d.movement,
+    range: d.range,
+    baDamage: clone(d.baDamage),
+    actionsLeft: 0,
+    movesUsed: 0,
+    basicAttackUsed: false,
+    zoeStreak: 0,
+    effects: [],
+    summonedThisTurn: true
+  };
+  return s.summons[id];
+}
+
+function pullToward(s, ref, dest, maxSteps) {
+  const p = getPiece(s, ref.kind, ref.id);
+  if (!p || !p.alive) return;
+  for (let i = 0; i < maxSteps; i++) {
+    if (cheb(p.pos, dest) <= 1) return;
+    const dx = dest.x - p.pos.x;
+    const dy = dest.y - p.pos.y;
+    let step;
+    if (Math.abs(dx) >= Math.abs(dy)) step = { x: p.pos.x + Math.sign(dx), y: p.pos.y };
+    else step = { x: p.pos.x, y: p.pos.y + Math.sign(dy) };
+    if (!inBounds(step.x, step.y) || buildingAt(s, step.x, step.y) || wallRecordAt(s, step.x, step.y)) return;
+    p.pos.x = step.x;
+    p.pos.y = step.y;
+    onEnterSquare(s, p);
+    if (!p.alive) return;
+  }
 }
 
 // ---------------------------------------------------------------- damage
@@ -179,11 +350,35 @@ function applyDamage(s, targetRef, amount, sourceType, attackerRef, note) {
     }
     return amount;
   }
+  if (targetRef.kind === "object") {
+    const o = s.objects.find((q) => q.id === targetRef.id);
+    if (!o) return 0;
+    o.hp -= amount;
+    if (o.hp <= 0) {
+      s.objects = s.objects.filter((q) => q.id !== o.id);
+      log(s, `The ${o.type} is destroyed!`);
+    } else {
+      log(s, `The ${o.type} takes ${amount} damage (${o.hp}hp left).`);
+    }
+    return amount;
+  }
   const p = getPiece(s, targetRef.kind, targetRef.id);
   if (!p || !p.alive) return 0;
   if (p.kind === "hero" && p.underground) {
     log(s, `${p.name} is underground and cannot be damaged.`);
     return 0;
+  }
+  if (p.kind === "hero" && hasEffect(p, "invuln")) {
+    log(s, `${p.name} is invulnerable — no damage.`);
+    return 0;
+  }
+  // Hex's Shared Vitality: the team shares one pool (Hex herself)
+  if (p.kind === "hero" && p.defId !== "hex") {
+    const pool = Object.values(s.heroes).find((h) => h.alive && h.playerId === p.playerId && h.defId === "hex");
+    if (pool) {
+      log(s, `${p.name}'s damage flows into ${pool.name}'s shared vitality pool.`);
+      return applyDamage(s, { kind: "hero", id: pool.id }, amount, sourceType, attackerRef, note);
+    }
   }
   let dmg = amount;
   const def = defOf(s, p);
@@ -191,12 +386,79 @@ function applyDamage(s, targetRef, amount, sourceType, attackerRef, note) {
     if (sourceType === "tactical") dmg -= 3;
     if (sourceType === "ultimate") dmg -= 5;
   }
-  if (sourceType === "basic" && p.armor) dmg -= p.armor;
+  if (def && def.id === "lord_of_extinction" && sourceType === "zoe") dmg = Math.floor(dmg / 2);
+  if (sourceType === "basic") {
+    dmg -= effArmor(s, p, attackerRef, sourceType);
+    // Major Dan's Split Shield: half to the target, half back to the attacker
+    if (p.kind === "hero" && hasEffect(p, "splitShield") && attackerRef && attackerRef.kind !== "wall" && attackerRef.kind !== "object") {
+      const toTarget = Math.max(0, Math.ceil(dmg / 2));
+      const toAttacker = Math.max(0, dmg - toTarget);
+      p.hp -= toTarget;
+      log(s, `${p.name} takes ${toTarget} damage (${sourceLabel(sourceType)}${note ? ", " + note : ""}) — Split Shield reflects ${toAttacker} back!`);
+      if (p.hp <= 0) killPiece(s, targetRef, attackerRef, sourceType);
+      else if (toTarget > 0) afterDamageTaken(s, p, toTarget, sourceType, attackerRef);
+      if (toAttacker > 0) applyDamage(s, attackerRef, toAttacker, "card", { kind: p.kind, id: p.id }, "Split Shield");
+      return toTarget;
+    }
+  }
   if (dmg < 0) dmg = 0;
   p.hp -= dmg;
   log(s, `${p.name} takes ${dmg} damage (${sourceLabel(sourceType)}${note ? ", " + note : ""}) — ${Math.max(0, p.hp)}hp left.`);
+  if (dmg > 0) afterDamageTaken(s, p, dmg, sourceType, attackerRef);
   if (p.hp <= 0) killPiece(s, targetRef, attackerRef, sourceType);
   return dmg;
+}
+
+function afterDamageTaken(s, p, dmg, sourceType, attackerRef) {
+  // Blood Moon's Vampiric passive
+  if (attackerRef && attackerRef.kind === "hero") {
+    const atk = s.heroes[attackerRef.id];
+    if (atk && atk.alive && atk.defId === "blood_moon") heal(s, attackerRef, Math.floor(dmg / 5));
+  }
+  // track damage sources for Retaliation
+  if (p.kind === "hero" && attackerRef && attackerRef.kind !== "wall" && attackerRef.kind !== "object") {
+    p.dmgFrom = p.dmgFrom || {};
+    p.dmgFrom[attackerRef.id] = (p.dmgFrom[attackerRef.id] || 0) + dmg;
+  }
+  if (!p.alive || p.hp <= 0) return;
+  if (p.kind !== "hero") return;
+  const def = defOf(s, p);
+  if (!def) return;
+  // Camo: a vanish charge per 12 HP lost
+  if (def.id === "camo") {
+    p.flags.invisDebt = (p.flags.invisDebt || 0) + dmg;
+    if (p.flags.invisDebt >= 12) {
+      p.flags.invisDebt = 0;
+      p.flags.invisCharges = (p.flags.invisCharges || 0) + 1;
+      log(s, `${p.name} has lost 12 more HP — he can now Vanish (invisible until his next turn).`);
+    }
+  }
+  // Telly's Emergency Warp
+  if (def.id === "telly") {
+    p.flags.warpDebt = (p.flags.warpDebt || 0) + dmg;
+    if (p.flags.warpDebt >= 12) {
+      p.flags.warpDebt = 0;
+      const spot = randomFreeNear(s, p.pos, 10);
+      if (spot) {
+        log(s, `${p.name}'s Emergency Warp triggers — he teleports to (${spot.x}, ${spot.y})!`);
+        teleportTo(s, p, spot);
+      }
+    }
+  }
+  // Insectus' Cocoon
+  if (def.id === "insectus" && !p.flags.cocoonUsed && p.hp < p.maxHp / 2) {
+    p.flags.cocoonUsed = true;
+    addEffect(s, p, { kind: "invuln", untilOwnTurnStartOf: s.turn ? s.players[s.turn.playerIndex].id : null });
+    log(s, `${p.name} spins a Cocoon — invulnerable until the start of the next turn!`);
+  }
+  // Olaf wakes up enraged
+  if (def.id === "olaf" && p.flags.sleeping) {
+    p.flags.sleeping = false;
+    p.effects = (p.effects || []).filter((e) => e.kind !== "stun");
+    addEffect(s, p, { kind: "ba", value: 5 });
+    p.movement += 2;
+    log(s, `${p.name} wakes up ENRAGED — permanently +5 basic attack damage and +2 movement!`);
+  }
 }
 
 function sourceLabel(t) {
@@ -209,27 +471,41 @@ function sourceLabel(t) {
     push: "push",
     coal: "hot coals",
     penalty: "forgot to draw cards",
-    card: "card effect"
+    card: "card or passive effect"
   }[t] || t;
 }
 
 function pieceName(s, ref) {
   if (ref.kind === "wall") return "stone wall";
+  if (ref.kind === "object") return "object";
   const p = getPiece(s, ref.kind, ref.id);
   return p ? p.name : "unknown";
 }
 
 function killPiece(s, ref, attackerRef, sourceType) {
-  if (ref.kind === "wall") return;
+  if (ref.kind === "wall" || ref.kind === "object") return;
   const p = getPiece(s, ref.kind, ref.id);
   if (!p || !p.alive) return;
+  const def = defOf(s, p);
+  // Captain Redfoot's Last Stand: 4 final actions before removal
+  if (p.kind === "hero" && def && def.id === "captain_redfoot" && !p.flags.lastStandUsed) {
+    p.flags.lastStandUsed = true;
+    p.flags.lastStand = 4;
+    p.hp = 1;
+    p.actionsLeft = 4;
+    p.basicAttackUsed = false;
+    p.punchUsed = false;
+    p.tacticalUsed = false;
+    p.ultimateUsed = false;
+    p.baTargets = [];
+    log(s, `${p.name} falls... but fights on with 4 FINAL ACTIONS before leaving the board!`);
+    return;
+  }
   p.alive = false;
   p.hp = 0;
   p.pos = null;
   log(s, `${p.name} has been eliminated!`);
-  if (p.kind === "summon") {
-    return;
-  }
+  if (p.kind === "summon") return;
   // hero death: upgrades discarded
   if (p.upgrades && p.upgrades.length) {
     p.upgrades.forEach((c) => s.discard.push(c));
@@ -243,8 +519,20 @@ function killPiece(s, ref, attackerRef, sourceType) {
       log(s, `${m.name} (summon) dies with its owner.`);
     }
   });
-  // death effects
-  const def = defOf(s, p);
+  // Oakley's death burst
+  if (def && def.id === "oakley") {
+    log(s, `${p.name} bursts — 15 damage to enemies within 4 spaces!`);
+    allPieces(s).forEach((q) => {
+      if (q.playerId !== p.playerId && q.pos && cheb(q.pos, p.pos) <= 4) {
+        applyDamage(s, { kind: q.kind, id: q.id }, 15, "card", { kind: "hero", id: p.id }, "Oakley's death burst");
+      }
+    });
+  }
+  // Frost's Cold Comfort: heal 4 when an enemy hero dies
+  Object.values(s.heroes).forEach((f) => {
+    if (f.alive && f.defId === "frost" && f.playerId !== p.playerId) heal(s, { kind: "hero", id: f.id }, 4);
+  });
+  // Valkyrie's death effect
   if (def && def.id === "valkyrie") {
     Object.values(s.heroes).forEach((h) => {
       if (h.alive && h.playerId === p.playerId && h.id !== p.id) {
@@ -253,14 +541,23 @@ function killPiece(s, ref, attackerRef, sourceType) {
     });
     log(s, `Valkyrie's death: her teammates' movement goes down by 1.`);
   }
-  // Shank's passive: zombie on enemy hero kill
-  if (attackerRef && attackerRef.kind !== "wall") {
+  // kill credit: Shank's zombies, Crazy Eyes' Bloodlust
+  if (attackerRef && attackerRef.kind !== "wall" && attackerRef.kind !== "object") {
     const attacker = getPiece(s, attackerRef.kind, attackerRef.id);
     if (attacker && attacker.playerId !== p.playerId) {
       const shank = Object.values(s.heroes).find(
         (h) => h.alive && h.defId === "shank" && h.playerId === attacker.playerId
       );
       if (shank) spawnZombie(s, shank);
+      const ce = Object.values(s.heroes).find((h) => h.alive && h.defId === "crazy_eyes" && h.playerId === attacker.playerId);
+      if (ce) {
+        const ceDef = defOf(s, ce);
+        ce.tacticalUsed = false;
+        ce.ultimateUsed = false;
+        ce.tacticalTokens = ceDef.tactical.cooldown;
+        if (ceDef.ultimate.cap !== null) ce.ultimateTokens = ceDef.ultimate.cooldown;
+        log(s, `Bloodlust! ${ce.name}'s tactical and ultimate are ready again.`);
+      }
     }
   }
   // player elimination + victory
@@ -283,34 +580,32 @@ function spawnZombie(s, shank) {
     log(s, `Shank's team is at the 4-controllable-character cap — no zombie is summoned.`);
     return;
   }
-  const spots = [];
-  for (let dx = -1; dx <= 1; dx++) {
-    for (let dy = -1; dy <= 1; dy++) {
-      if (!dx && !dy) continue;
-      const nx = shank.pos.x + dx;
-      const ny = shank.pos.y + dy;
-      if (inBounds(nx, ny) && !buildingAt(s, nx, ny) && !wallRecordAt(s, nx, ny)) spots.push({ x: nx, y: ny });
-    }
-  }
-  if (!spots.length) {
+  const spot = randomFreeNear(s, shank.pos, 1);
+  if (!spot) {
     log(s, `No free space next to Shank — no zombie is summoned.`);
     return;
   }
-  const spot = spots[Math.floor(Math.random() * spots.length)];
+  const m = summonLike(s, shank, "Zombie", "zombie", ZOMBIE_STATS.hp, ZOMBIE_STATS.movement, ZOMBIE_STATS.range, ZOMBIE_STATS.baDamage, spot);
+  log(s, `Shank summons a Zombie at (${spot.x}, ${spot.y}). (Provisional stats: ${ZOMBIE_STATS.hp}hp, move ${ZOMBIE_STATS.movement}, BA ${ZOMBIE_STATS.baDamage.value}.)`);
+  return m;
+}
+
+function summonLike(s, owner, name, key, hp, movement, range, baDamage, pos) {
   const id = "s" + s.nextId++;
   s.summons[id] = {
     id,
     kind: "summon",
     alive: true,
-    name: "Zombie",
-    playerId: shank.playerId,
-    ownerId: shank.id,
-    pos: { x: spot.x, y: spot.y },
-    hp: ZOMBIE_STATS.hp,
-    maxHp: ZOMBIE_STATS.hp,
-    movement: ZOMBIE_STATS.movement,
-    range: ZOMBIE_STATS.range,
-    baDamage: clone(ZOMBIE_STATS.baDamage),
+    name,
+    summonKey: key,
+    playerId: owner.playerId,
+    ownerId: owner.id,
+    pos: { x: pos.x, y: pos.y },
+    hp,
+    maxHp: hp,
+    movement,
+    range,
+    baDamage: clone(baDamage),
     actionsLeft: 0,
     movesUsed: 0,
     basicAttackUsed: false,
@@ -318,7 +613,7 @@ function spawnZombie(s, shank) {
     effects: [],
     summonedThisTurn: true
   };
-  log(s, `Shank summons a Zombie at (${spot.x}, ${spot.y}). (Provisional stats: ${ZOMBIE_STATS.hp}hp, move ${ZOMBIE_STATS.movement}, BA ${ZOMBIE_STATS.baDamage.value}.)`);
+  return s.summons[id];
 }
 
 function checkVictory(s) {
@@ -373,19 +668,12 @@ function onEnterSquare(s, piece) {
 }
 
 function respawn(s, piece) {
-  const z = roll();
-  const squares = [];
-  for (let x = 0; x < BOARD_W; x++) {
-    for (let y = 0; y < BOARD_H; y++) {
-      if (zoneAt(x, y) !== z) continue;
-      if (!buildingAt(s, x, y) && !wallRecordAt(s, x, y)) squares.push({ x, y });
-    }
-  }
-  if (!squares.length) {
+  const z = roll(s);
+  const spot = randomFreeInZone(s, z);
+  if (!spot) {
     log(s, `${piece.name} could not respawn in zone ${z} (no free square).`);
     return;
   }
-  const spot = squares[Math.floor(Math.random() * squares.length)];
   piece.pos = { x: spot.x, y: spot.y };
   log(s, `${piece.name} respawns at (${spot.x}, ${spot.y}) in zone ${z} (dice roll).`);
   onEnterSquare(s, piece);
@@ -413,6 +701,27 @@ function pushPiece(s, ref, dx, dy, distance) {
     onEnterSquare(s, p);
     if (!isAliveRef(s, ref)) return;
   }
+}
+
+// reactions to a completed move: Territorial + Shadow Step
+function moveHooks(s, piece, from) {
+  if (!piece.alive || !piece.pos) return;
+  Object.values(s.heroes).forEach((f) => {
+    if (!f.alive || !f.pos || f.playerId === piece.playerId) return;
+    const d = defOf(s, f);
+    if (!d) return;
+    if (d.id === "max_fenrir" && zoneAt(f.pos.x, f.pos.y) === zoneAt(piece.pos.x, piece.pos.y)) {
+      f.flags.freeMove = (f.flags.freeMove || 0) + 1;
+      log(s, `${f.name} is territorial — ${piece.name} entered his zone, so Fenrir banks a free move.`);
+    }
+    if ((d.id === "bite_bite" || d.id === "howey") && cheb(f.pos, from) <= 1 && cheb(f.pos, piece.pos) > 1) {
+      const spot = randomFreeNear(s, piece.pos, 1);
+      if (spot) {
+        teleportTo(s, f, spot);
+        log(s, `${f.name} shadow-steps after ${piece.name}!`);
+      }
+    }
+  });
 }
 
 // ---------------------------------------------------------------- game creation
@@ -494,7 +803,7 @@ function serpentineOrder(count, players) {
 function rollFirstDraft(s, action) {
   if (s.phase !== "draft") return "The draft already happened.";
   if (s.draft.order) return "The draft order is already set.";
-  const rolls = s.players.map((p) => ({ p, r: roll() }));
+  const rolls = s.players.map((p) => ({ p, r: roll(s) }));
   rolls.forEach((x) => log(s, `${x.p.name} rolls a ${x.r} for first draft pick.`));
   let best = null;
   rolls.forEach((x) => {
@@ -503,10 +812,9 @@ function rollFirstDraft(s, action) {
   const winners = rolls.filter((x) => x.r === best.r);
   if (winners.length > 1) {
     log(s, "Tie! Rolling again for the tied players.");
-    // deterministic retry: re-roll once for tied players
     let top = null;
     winners.forEach((x) => {
-      const r2 = roll();
+      const r2 = roll(s);
       log(s, `${x.p.name} rolls a ${r2} in the tiebreak.`);
       if (!top || r2 > top.r2) top = { p: x.p, r2 };
     });
@@ -582,6 +890,7 @@ function instantiateHero(s, def, playerId) {
     underground: false,
     upgrades: [],
     itemId: null,
+    dmgFrom: {},
     flags: {}
   };
   s.heroes[id] = hero;
@@ -597,6 +906,7 @@ function placeHero(s, action) {
   if (!inBounds(x, y)) return "That square is off the board.";
   if (buildingAt(s, x, y)) return "You cannot place a hero on a building.";
   hero.pos = { x, y };
+  hero.flags.startPos = { x, y };
   s.placement.index++;
   log(s, `${s.players.find((p) => p.id === hero.playerId).name} places ${hero.name} at (${x}, ${y}).`);
   if (s.placement.index >= s.placement.sequence.length) beginPlay(s);
@@ -618,6 +928,8 @@ function startTurn(s, playerIndex) {
   s.turnCount++;
   if (playerIndex === 0) s.round = Math.floor((s.turnCount - 1) / s.players.length) + 1;
   log(s, `— ${player.name}'s turn (round ${s.round}) —`, player.id);
+  // expiring objects (smoke)
+  s.objects = (s.objects || []).filter((o) => !(o.untilOwnTurnStartOf === player.id));
   Object.values(s.heroes).forEach((h) => {
     if (h.playerId !== player.id || !h.alive) return;
     const def = defOf(s, h);
@@ -633,6 +945,48 @@ function startTurn(s, playerIndex) {
     h.tacticalUsed = false;
     h.ultimateUsed = false;
     h.effects = (h.effects || []).filter((e) => !(e.untilOwnTurnStartOf === player.id));
+    h.flags.actedThisTurn = false;
+    h.flags.freeMove = 0; // unused territorial moves expire
+    h.dmgFrom = {};
+    // stunned (or sleeping) heroes miss the turn
+    if (hasEffect(h, "stun")) {
+      h.effects = (h.effects || []).filter((e) => e.kind !== "stun");
+      h.actionsLeft = 0;
+      h.basicAttackUsed = true;
+      h.punchUsed = true;
+      h.tacticalUsed = true;
+      h.ultimateUsed = true;
+      if (h.flags.sleeping) {
+        h.flags.sleeping = false;
+        log(s, `${h.name} finishes his Deep Sleep.`);
+      } else {
+        log(s, `${h.name} is stunned and misses their turn!`);
+      }
+    }
+    // Curse of Wasting
+    (h.effects || []).forEach((e) => {
+      if (e.kind === "curse") applyDamage(s, { kind: "hero", id: h.id }, e.dmg || 2, "card", null, "Curse of Wasting");
+    });
+    if (!h.alive) return;
+    // Major Dan's Field Medic
+    if (def.id === "major_dan") heal(s, { kind: "hero", id: h.id }, 2);
+    // Crazy Eyes' Frenzy persists while an enemy is within 10 spaces
+    if (def.id === "crazy_eyes" && h.flags.frenzy) {
+      const enemyNear = allPieces(s).some((p) => p.playerId !== h.playerId && cheb(p.pos, h.pos) <= 10);
+      if (!enemyNear) {
+        h.flags.frenzy = false;
+        h.effects = (h.effects || []).filter((e) => !e.fromFrenzy);
+        log(s, `${h.name}'s Frenzy subsides — no enemy within 10 spaces.`);
+      }
+    }
+    // Oakley's poisonous aroma
+    if (def.id === "oakley") {
+      allPieces(s).forEach((p) => {
+        if (p.playerId !== h.playerId && cheb(p.pos, h.pos) <= 3) {
+          applyDamage(s, { kind: p.kind, id: p.id }, 3, "card", { kind: "hero", id: h.id }, "Oakley's poisonous aroma");
+        }
+      });
+    }
   });
   Object.values(s.summons).forEach((m) => {
     if (m.playerId !== player.id || !m.alive) return;
@@ -642,6 +996,14 @@ function startTurn(s, playerIndex) {
     m.summonedThisTurn = false;
     m.effects = (m.effects || []).filter((e) => !(e.untilOwnTurnStartOf === player.id));
   });
+  // Oakley's flowers heal his team at the start of their turns
+  const flowers = (s.objects || []).filter((o) => o.type === "flower" && o.playerId === player.id);
+  if (flowers.length) {
+    Object.values(s.heroes).concat(Object.values(s.summons)).forEach((p) => {
+      if (p.alive && p.playerId === player.id) heal(s, { kind: p.kind, id: p.id }, flowers.length);
+    });
+    log(s, `${flowers.length} flower${flowers.length === 1 ? "" : "s"} bloom — the team heals ${flowers.length} HP.`);
+  }
   // hot coals: enemies standing in Fernando's coals take -4 at their turn start
   Object.values(s.heroes).concat(Object.values(s.summons)).forEach((p) => {
     if (!p.alive || p.playerId !== player.id || !p.pos) return;
@@ -655,6 +1017,8 @@ function startTurn(s, playerIndex) {
 
 function guardPlayingTurn(s, action) {
   if (s.phase !== "playing") return "The game is not in the playing phase.";
+  const actor = action.pieceKind === "hero" && action.pieceId ? s.heroes[action.pieceId] : null;
+  if (actor && actor.alive && actor.flags.lastStand > 0) return null; // Captain Redfoot's final actions
   if (s.turn.step !== "actions") return "Draw your cards (or skip) before taking actions.";
   const current = s.players[s.turn.playerIndex];
   if (action.playerId !== current.id) return `It is ${current.name}'s turn.`;
@@ -664,6 +1028,8 @@ function guardPlayingTurn(s, action) {
 function guardOwnPiece(s, action) {
   const piece = getPiece(s, action.pieceKind, action.pieceId);
   if (!piece || !piece.alive) return "That character is not on the board.";
+  const poss = s.turn && s.turn.possession;
+  if (poss && action.pieceKind === "hero" && action.pieceId === poss.heroId) return null; // possessed hero acts for the possessor
   if (piece.playerId !== action.playerId) return "That character is not on your team.";
   if (piece.kind === "summon" && piece.summonedThisTurn) return "Summons cannot act the turn they are summoned.";
   return null;
@@ -687,30 +1053,64 @@ function drawCardFromDeck(s) {
   return s.deck.pop();
 }
 
+function applyZoeEvent(s, cardId, contextText) {
+  const d = roll(s);
+  log(s, `${contextText} — the Zone of Extinction takes effect! (dice roll: ${d})`);
+  if (s.zoeZones.length >= 6) {
+    log(s, "All 6 zones are already Zones of Extinction.");
+  } else {
+    let z = d;
+    let guard = 0;
+    while (s.zoeZones.includes(z) && guard < 60) {
+      const r = roll(s);
+      log(s, `Zone ${z} is already a ZOE — rerolling... (${r})`);
+      z = r;
+      guard++;
+    }
+    if (!s.zoeZones.includes(z)) {
+      s.zoeZones.push(z);
+      log(s, `Zone ${z} becomes a ZONE OF EXTINCTION! Anyone entering it takes -5hp; ending consecutive turns in it takes -5, -10, -20...`);
+      checkTwoTeamZoe(s);
+    }
+  }
+  s.discard.push(cardId);
+}
+
+function findEventCanceler(s) {
+  const drawerId = s.turn ? s.players[s.turn.playerIndex].id : null;
+  for (const p of s.players) {
+    if (p.id === drawerId || p.eliminated) continue;
+    for (const h of Object.values(s.heroes)) {
+      if (!h.alive || h.playerId !== p.id) continue;
+      const def = defOf(s, h);
+      if (["uno", "jitter", "emerson"].includes(def.id) && !h.tacticalUsed && h.tacticalTokens >= def.tactical.cooldown) {
+        return { playerId: p.id, hero: h };
+      }
+    }
+  }
+  return null;
+}
+
 function resolveCard(s, cardId, contextText) {
   const card = s.catalog.cards[cardId];
   if (!card) return;
   if (card.type === "event" && card.id === "zoe") {
-    const d = roll();
-    log(s, `${contextText} draws "${card.name}" — it takes effect immediately! (dice roll: ${d})`);
-    if (s.zoeZones.length >= 6) {
-      log(s, "All 6 zones are already Zones of Extinction.");
-    } else {
-      let z = d;
-      let guard = 0;
-      while (s.zoeZones.includes(z) && guard < 60) {
-        const r = roll();
-        log(s, `Zone ${z} is already a ZOE — rerolling... (${r})`);
-        z = r;
-        guard++;
-      }
-      if (!s.zoeZones.includes(z)) {
-        s.zoeZones.push(z);
-        log(s, `Zone ${z} becomes a ZONE OF EXTINCTION! Anyone entering it takes -5hp; ending consecutive turns in it takes -5, -10, -20...`);
-        checkTwoTeamZoe(s);
-      }
+    log(s, `${contextText} draws "${card.name}"!`);
+    const canceler = findEventCanceler(s);
+    if (canceler) {
+      s.pendingChoice = {
+        type: "options",
+        playerId: canceler.playerId,
+        prompt: `A Zone of Extinction card was drawn! Let it happen, or use ${canceler.hero.name}'s Event Cancel?`,
+        options: [
+          { key: "allow", label: "Let it happen" },
+          { key: "cancel", label: `Cancel it — ${canceler.hero.name}'s tactical goes on cooldown` }
+        ],
+        meta: { about: "zoeCancel", heroId: canceler.hero.id, cardId, contextText }
+      };
+      return;
     }
-    s.discard.push(cardId);
+    applyZoeEvent(s, cardId, contextText);
     return;
   }
   log(s, `${contextText} draws "${card.name}" — its effect is pending the full deck definition from the designer.`);
@@ -766,6 +1166,13 @@ function doChooseDrawnCard(s, action) {
   return null;
 }
 
+function doChooseOption(s, action) {
+  const pc = s.pendingChoice;
+  if (!pc || pc.type !== "options") return "There is no choice pending.";
+  if (action.playerId !== pc.playerId) return "This choice belongs to another player.";
+  return applyChoice(TK, s, action);
+}
+
 // ---------------------------------------------------------------- movement
 
 function stepBlocked(s, x, y, underground) {
@@ -781,17 +1188,29 @@ function doMovePath(s, action) {
   const piece = getPiece(s, action.pieceKind, action.pieceId);
   const path = action.path || [];
   if (!path.length) return "No path given.";
-  if (piece.actionsLeft < 1) return "No action points left to move.";
+  const freeMove = (piece.flags.freeMove || 0) > 0;
+  if (piece.actionsLeft < 1 && !freeMove) return "No action points left to move.";
   const budget = effMovement(s, piece);
   if (path.length > budget) return `A move action covers up to ${budget} square${budget === 1 ? "" : "s"}.`;
   const underground = !!action.underground && piece.kind === "hero" && piece.defId === "grigri";
+  const isSenshi = piece.kind === "hero" && piece.defId === "senshi";
+  const zoneLock = (piece.effects || []).find((e) => e.kind === "zoneLock");
   let cx = piece.pos.x;
   let cy = piece.pos.y;
+  const from = { x: cx, y: cy };
   for (const step of path) {
-    const dx = step.x - cx;
-    const dy = step.y - cy;
+    let dx = step.x - cx;
+    let dy = step.y - cy;
+    if (isSenshi) {
+      // Edge Walker: moving off one edge continues on the opposite side
+      if (dx === -(BOARD_W - 1)) dx = 1;
+      else if (dx === BOARD_W - 1) dx = -1;
+      if (dy === -(BOARD_H - 1)) dy = 1;
+      else if (dy === BOARD_H - 1) dy = -1;
+    }
     if (Math.abs(dx) + Math.abs(dy) !== 1) return "Movement must be one orthogonal square at a time.";
     if (!inBounds(step.x, step.y)) return "That square is off the board.";
+    if (zoneLock && zoneAt(step.x, step.y) !== zoneLock.zone) return `${piece.name} is locked in Zone ${zoneLock.zone} and cannot leave this turn.`;
     if (stepBlocked(s, step.x, step.y, underground)) return "A building or wall blocks that square.";
     cx = step.x;
     cy = step.y;
@@ -804,12 +1223,21 @@ function doMovePath(s, action) {
     onEnterSquare(s, piece);
     if (!piece.alive) break;
   }
-  // one move action = one action point, repeatable while action points remain
-  piece.actionsLeft--;
-  piece.movesUsed = 0;
+  if (freeMove) {
+    piece.flags.freeMove--;
+    log(s, `${piece.name} uses a free territorial move.`);
+  } else {
+    piece.actionsLeft--;
+  }
   if (piece.alive) {
     const via = underground ? " (underground)" : "";
     log(s, `${piece.name} moves to (${piece.pos.x}, ${piece.pos.y})${via}.`);
+    // Blood Moon's Cursed Ground
+    const curse = (piece.effects || []).find((e) => e.kind === "cursedGround");
+    if (curse && path.length) {
+      applyDamage(s, { kind: piece.kind, id: piece.id }, 3 * path.length, "card", null, "Cursed Ground");
+    }
+    if (piece.alive) moveHooks(s, piece, from);
   }
   return null;
 }
@@ -822,9 +1250,55 @@ function enemyRef(s, action) {
     if (!wall) return { error: "No wall there." };
     return { ref: { kind: "wall", id: wall.id } };
   }
+  if (action.targetKind === "object") {
+    const o = (s.objects || []).find((q) => q.id === action.targetId && ["totem", "lantern", "flower"].includes(q.type));
+    if (!o) return { error: "That object is gone." };
+    return { ref: { kind: "object", id: o.id }, object: o, objPos: { x: o.x, y: o.y } };
+  }
   const target = getPiece(s, action.targetKind, action.targetId);
   if (!target || !target.alive) return { error: "That target is not on the board." };
   return { ref: { kind: action.targetKind, id: action.targetId }, target };
+}
+
+// target-specific basic attack bonus (marks, Big Game Hunter, Revealing Light)
+function baBonusVs(s, attacker, target) {
+  if (!target || target.kind !== "hero") return 0;
+  let bonus = 0;
+  const aDef = defOf(s, attacker);
+  if (attacker.kind === "hero" && aDef && aDef.id === "henry") {
+    const enemies = Object.values(s.heroes).filter((h) => h.alive && h.playerId !== attacker.playerId);
+    if (enemies.length) {
+      const topHp = Math.max(...enemies.map((e) => e.hp));
+      const baVal = (e) => (e.baDamage.type === "fixed" ? e.baDamage.value : Math.floor(e.baDamage.count * 3.5) * (e.baDamage.mult || 1));
+      const topBa = Math.max(...enemies.map(baVal));
+      let b = 0;
+      if (target.hp === topHp) b += 3;
+      if (baVal(target) === topBa) b += 3;
+      if (b === 6) b = 5;
+      bonus += b;
+    }
+  }
+  Object.values(s.heroes).forEach((h) => {
+    if (!h.alive || h.defId !== "henry" || h.playerId !== attacker.playerId) return;
+    if (h.flags.markedId === target.id) {
+      bonus += 2;
+      if (hasEffect(h, "focus")) bonus += 3;
+    }
+  });
+  Object.values(s.heroes).forEach((h) => {
+    if (!h.alive || h.defId !== "lantern_keeper" || h.playerId !== attacker.playerId) return;
+    if (cheb(h.pos, target.pos) <= effRange(s, h) && !losBlocked(s, h.pos, target.pos, false)) bonus += 2;
+  });
+  return bonus;
+}
+
+function applyBaMult(s, piece, dmg) {
+  let mult = 1;
+  (piece.effects || []).forEach((e) => {
+    if (e.kind === "baX2") mult *= 2;
+    if (e.kind === "baHalf") mult *= 0.5;
+  });
+  return Math.max(0, Math.floor(dmg * mult));
 }
 
 function doBasicAttack(s, action) {
@@ -833,31 +1307,95 @@ function doBasicAttack(s, action) {
   const gOwn = guardOwnPiece(s, action);
   if (gOwn) return gOwn;
   const piece = getPiece(s, action.pieceKind, action.pieceId);
-  const isRamses = piece.kind === "hero" && piece.defId === "ramses";
-  if (!isRamses) {
+  const def = defOf(s, piece);
+  const isRamses = piece.kind === "hero" && def && def.id === "ramses";
+  const isOakley = piece.kind === "hero" && def && def.id === "oakley";
+  const freeBA = isRamses || isOakley;
+  const usingExtra = !freeBA && piece.basicAttackUsed && (piece.flags.extraBA || 0) > 0;
+  if (!freeBA && !usingExtra) {
     if (piece.actionsLeft < 1) return "No actions left.";
     if (piece.basicAttackUsed) return "This character already used their basic attack this turn.";
   }
   const t = enemyRef(s, action);
   if (t.error) return t.error;
-  if (t.target && t.target.playerId === piece.playerId) return "You cannot attack your own team.";
-  if (t.target && t.target.kind === "hero" && t.target.underground) return "That target is underground and cannot be attacked.";
-  if (cheb(piece.pos, t.target ? t.target.pos : action.targetPos) > piece.range) return "Target is out of range.";
-  const moji = piece.kind === "hero" && piece.defId === "moji";
-  const losTarget = t.target ? t.target.pos : action.targetPos;
-  if (!moji && losBlocked(s, piece.pos, losTarget, false)) return "No line of sight to the target.";
-  const dmg = resolveBA(s, piece);
-  if (isRamses) {
-    const key = action.targetKind === "wall" ? "wall:" + action.targetPos.x + "," + action.targetPos.y : action.targetKind + ":" + action.targetId;
-    if (piece.baTargets.includes(key)) return "Ramses cannot damage the same target twice in one turn with basic attacks.";
-    piece.baTargets.push(key);
+  const target = t.target || null;
+  const tPos = target ? target.pos : t.objPos || action.targetPos;
+  if (target) {
+    const possessed = s.turn && s.turn.possession && s.turn.possession.heroId === piece.id;
+    if (!possessed && target.playerId === piece.playerId) return "You cannot attack your own team.";
+    if (target.kind === "hero" && target.underground) return "That target is underground and cannot be attacked.";
+    if (hasEffect(target, "invisible")) return `${target.name} is invisible and cannot be hit.`;
+    if (hasEffect(target, "baImmune")) return `${target.name} is shielded — basic attacks are blocked right now.`;
+    const ban = (target.effects || []).find((e) => e.kind === "banBA" && e.vsPlayerId === piece.playerId);
+    if (ban) return `${target.name}'s blade is bound — they cannot be basic attacked this turn.`;
+    if (target.kind === "hero" && target.defId === "hex" && target.playerId !== piece.playerId) {
+      const totem = (s.objects || []).find((o) => o.type === "totem" && o.playerId === target.playerId);
+      if (totem) return `${target.name}'s Totem must be destroyed first.`;
+    }
   }
-  if (!isRamses) {
+  if (cheb(piece.pos, tPos) > effRange(s, piece)) return "Target is out of range.";
+  const moji = piece.kind === "hero" && def && def.id === "moji";
+  if (!moji && losBlocked(s, piece.pos, tPos, false)) return "No line of sight to the target.";
+  // free basic attackers cannot hit the same target twice in one turn
+  if (freeBA) {
+    const key = action.targetKind === "wall" ? "wall:" + action.targetPos.x + "," + action.targetPos.y : action.targetKind + ":" + (action.targetId || "");
+    if (piece.baTargets.includes(key)) return `${piece.name} cannot damage the same target twice in one turn with basic attacks.`;
+    piece.baTargets.push(key);
+  } else if (usingExtra) {
+    piece.flags.extraBA--;
+  } else {
     piece.basicAttackUsed = true;
     piece.actionsLeft--;
   }
-  const dmgNote = piece.baDamage.type === "dice" ? ` (rolled)` : "";
+  // defensive reactions
+  if (target && target.kind === "hero") {
+    const tDef = defOf(s, target);
+    // Apollo's Slip
+    if (tDef && tDef.id === "apollo" && target.tacticalTokens >= tDef.tactical.cooldown && !target.tacticalUsed) {
+      const r = roll(s);
+      if (r >= 4) {
+        target.tacticalTokens = Math.max(0, target.tacticalTokens - tDef.tactical.cooldown);
+        target.tacticalUsed = true;
+        log(s, `${target.name} uses Slip — rolls a ${r} and dodges the attack!`);
+        return null;
+      }
+      log(s, `${target.name}'s Slip fails (rolled ${r}).`);
+    }
+    // Senshi's smoke
+    const smoke = (s.objects || []).find(
+      (o) => o.type === "smoke" && o.playerId !== target.playerId && Math.abs(o.x - target.pos.x) <= 1 && Math.abs(o.y - target.pos.y) <= 1
+    );
+    if (smoke) {
+      const r = roll(s);
+      if (r >= 4) {
+        log(s, `${target.name} vanishes into the smoke (rolled ${r}) — the attack misses!`);
+        return null;
+      }
+      log(s, `${target.name} fails the smoke dodge roll (${r}) — the attack connects!`);
+    }
+  }
+  // damage
+  let dmg;
+  if (isOakley) {
+    dmg = 3; // unmodifiable
+  } else {
+    dmg = resolveBA(s, piece);
+    if (target && target.kind === "hero") dmg += baBonusVs(s, piece, target);
+    dmg = applyBaMult(s, piece, dmg);
+  }
+  const dmgNote = !isOakley && piece.baDamage.type === "dice" ? " (rolled)" : "";
   applyDamage(s, t.ref, dmg, "basic", { kind: piece.kind, id: piece.id }, `${piece.name}'s basic attack${dmgNote}`);
+  // Machine Whisperer's drone support
+  if (piece.kind === "hero" && def && def.id === "machine_whisperer" && target && isAliveRef(s, t.ref)) {
+    const r = roll(s);
+    if (r >= 4) {
+      const d2 = Math.floor(resolveBA(s, piece) / 2);
+      if (d2 > 0) {
+        log(s, `The drone attacks too (rolled ${r})!`);
+        applyDamage(s, t.ref, d2, "basic", { kind: piece.kind, id: piece.id }, "drone attack");
+      }
+    }
+  }
   return null;
 }
 
@@ -868,16 +1406,37 @@ function doPunch(s, action) {
   const gOwn = guardOwnPiece(s, action);
   if (gOwn) return gOwn;
   const piece = getPiece(s, action.pieceKind, action.pieceId);
+  const def = defOf(s, piece);
   if (piece.actionsLeft < 1) return "No actions left.";
-  if (piece.punchUsed) return "This character already used their punch this turn.";
+  const usingExtra = piece.punchUsed && (piece.flags.extraPunch || 0) > 0;
+  if (!usingExtra && piece.punchUsed) return "This character already used their punch this turn.";
   const t = enemyRef(s, action);
   if (t.error) return t.error;
-  if (t.target && t.target.playerId === piece.playerId) return "You cannot punch your own team.";
-  if (t.target && cheb(piece.pos, t.target.pos) > 1) return "You must be within 1 space to punch (sharing a square is allowed).";
-  if (t.target && t.target.kind === "hero" && t.target.underground) return "That target is underground and cannot be punched.";
-  piece.punchUsed = true;
-  piece.actionsLeft--;
-  applyDamage(s, t.ref, 3, "punch", { kind: piece.kind, id: piece.id }, `${piece.name}'s punch`);
+  if (!t.target) return "You must punch a character.";
+  const target = t.target;
+  const possessed = s.turn && s.turn.possession && s.turn.possession.heroId === piece.id;
+  if (!possessed && target.playerId === piece.playerId) return "You cannot punch your own team.";
+  if (cheb(piece.pos, target.pos) > 1) return "You must be within 1 space to punch (sharing a square is allowed).";
+  if (target.kind === "hero" && target.underground) return "That target is underground and cannot be punched.";
+  if (hasEffect(target, "invisible")) return `${target.name} is invisible and cannot be hit.`;
+  const tDef = target.kind === "hero" ? defOf(s, target) : null;
+  if (tDef && tDef.id === "rudy") return "Rudy's stone frame cannot be punched.";
+  const dmg = def && def.id === "apollo" ? 5 : 3; // Apollo's Iron Fist
+  if (usingExtra) piece.flags.extraPunch--;
+  else {
+    piece.punchUsed = true;
+    piece.actionsLeft--;
+  }
+  log(s, `${piece.name} punches ${target.name}!`);
+  applyDamage(s, t.ref, dmg, "punch", { kind: piece.kind, id: piece.id }, `${piece.name}'s punch`);
+  // Ian's Shockwave Punch
+  if (def && def.id === "ian" && isAliveRef(s, t.ref)) {
+    allPieces(s).forEach((q) => {
+      if (q.playerId !== piece.playerId && q.id !== target.id && cheb(q.pos, target.pos) <= 2) {
+        applyDamage(s, { kind: q.kind, id: q.id }, 2, "punch", { kind: piece.kind, id: piece.id }, "Shockwave Punch");
+      }
+    });
+  }
   return null;
 }
 
@@ -892,12 +1451,13 @@ function guardAbility(s, action, kind) {
   const piece = getPiece(s, "hero", action.pieceId);
   const def = defOf(s, piece);
   const ab = kind === "tactical" ? def.tactical : def.ultimate;
+  if (hasEffect(piece, "abilityLock")) return `${piece.name} cannot use abilities this turn.`;
   if (piece.actionsLeft < 1) return "No actions left.";
   if (kind === "tactical" && piece.tacticalUsed) return "This character already used their tactical this turn.";
   if (kind === "ultimate" && piece.ultimateUsed) return "This character already used their ultimate this turn.";
   const tokens = kind === "tactical" ? piece.tacticalTokens : piece.ultimateTokens;
-  const cost = ab.cooldown;
   const isMaggieUlt = kind === "ultimate" && def.id === "maggie";
+  const cost = kind === "tactical" ? ab.cooldown : ultCost(s, piece);
   if (!isMaggieUlt && tokens < cost) return `Not enough tokens: needs ${cost}, has ${tokens}. (Cooldown ${cost}.)`;
   if (isMaggieUlt && tokens < 1) return "Maggie has no ultimate tokens yet.";
   return null;
@@ -906,13 +1466,17 @@ function guardAbility(s, action, kind) {
 function consumeAbility(s, action, kind) {
   const piece = getPiece(s, "hero", action.pieceId);
   const def = defOf(s, piece);
+  const possessed = s.turn && s.turn.possession && s.turn.possession.heroId === piece.id;
   if (kind === "tactical") {
-    piece.tacticalTokens -= def.tactical.cooldown;
+    if (!possessed) piece.tacticalTokens = Math.max(0, piece.tacticalTokens - def.tactical.cooldown);
+    piece.tacticalUsed = true;
   } else {
-    piece.ultimateTokens = def.ultimate.cap === null ? 0 : piece.ultimateTokens - def.ultimate.cooldown;
+    if (!possessed) {
+      if (def.ultimate.cap === null) piece.ultimateTokens = 0;
+      else piece.ultimateTokens = Math.max(0, piece.ultimateTokens - ultCost(s, piece));
+    }
+    piece.ultimateUsed = true;
   }
-  if (kind === "tactical") piece.tacticalUsed = true;
-  else piece.ultimateUsed = true;
   piece.actionsLeft--;
 }
 
@@ -922,10 +1486,36 @@ function validateTargetEnemy(s, piece, action, maxRange, kind) {
   if (!t.target) return { error: "You must target a character, not a wall." };
   if (t.target.playerId === piece.playerId) return { error: "You cannot target your own team." };
   if (t.target.kind === "hero" && t.target.underground) return { error: "That target is underground." };
+  if (t.target.kind === "hero" && hasEffect(t.target, "invisible")) return { error: "That target is invisible and cannot be hit." };
   if (cheb(piece.pos, t.target.pos) > maxRange) return { error: `Target is out of range (${maxRange}R).` };
-  const moji = piece.defId === "moji";
+  const moji = piece.kind === "hero" && piece.defId === "moji";
   if (!moji && losBlocked(s, piece.pos, t.target.pos, false)) return { error: "No line of sight to the target." };
   return t;
+}
+
+function validateTargetAlly(s, piece, action, maxRange, includeSelf) {
+  const target = getPiece(s, action.targetKind, action.targetId);
+  if (!target || !target.alive) return { error: "That ally is not on the board." };
+  if (target.kind !== "hero") return { error: "You must target a hero." };
+  if (target.playerId !== piece.playerId) return { error: "That hero is not on your team." };
+  if (!includeSelf && target.id === piece.id) return { error: "You cannot target yourself." };
+  if (cheb(piece.pos, target.pos) > maxRange) return { error: "That ally is out of range." };
+  return { ref: { kind: "hero", id: target.id }, target };
+}
+
+function validateTargetAny(s, piece, action, maxRange) {
+  const target = getPiece(s, action.targetKind, action.targetId);
+  if (!target || !target.alive) return { error: "That target is not on the board." };
+  if (target.kind === "hero" && target.underground && target.id !== piece.id) return { error: "That target is underground." };
+  if (cheb(piece.pos, target.pos) > maxRange) return { error: "Target is out of range." };
+  return { ref: { kind: target.kind, id: target.id }, target };
+}
+
+function runTacticalByDef(s, action, actorPiece, def) {
+  const fn = TACTICALS_9[def.id] || NEW_TACTICALS[def.id];
+  if (fn) return fn(TK, s, action, actorPiece, def);
+  if (def.tactical && def.tactical.effect) return applyDamageEffectFor(s, action, actorPiece, def, "tactical");
+  return "That hero's tactical cannot be copied yet.";
 }
 
 function doTactical(s, action) {
@@ -933,122 +1523,8 @@ function doTactical(s, action) {
   if (g) return g;
   const piece = getPiece(s, "hero", action.pieceId);
   const def = defOf(s, piece);
-  const ref = { kind: "hero", id: piece.id };
-
-  if (def.id === "upgrade_master") {
-    const drawn = [];
-    for (let i = 0; i < 3; i++) {
-      const c = drawCardFromDeck(s);
-      if (!c) break;
-      drawn.push(c);
-    }
-    if (!drawn.length) return "The deck is empty.";
-    consumeAbility(s, action, "tactical");
-    s.pendingChoice = { type: "umDraw", playerId: action.playerId, heroId: piece.id, cards: drawn };
-    log(s, `${piece.name} uses Gambler's Fortune and draws ${drawn.length} card(s) — choosing what to activate.`);
-    return null;
-  }
-  if (def.id === "monk_clazo") {
-    const t = validateTargetEnemy(s, piece, action, 8, "tactical");
-    if (t.error) return t.error;
-    const dx = Math.sign(t.target.pos.x - piece.pos.x);
-    const dy = Math.sign(t.target.pos.y - piece.pos.y);
-    consumeAbility(s, action, "tactical");
-    log(s, `${piece.name} uses Deep Breath on ${t.target.name}!`);
-    applyDamage(s, t.ref, 3, "tactical", ref, "Deep Breath");
-    if (isAliveRef(s, t.ref)) pushPiece(s, t.ref, dx, dy, 5);
-    return null;
-  }
-  if (def.id === "shank") {
-    const t = validateTargetEnemy(s, piece, action, 10, "tactical");
-    if (t.error) return t.error;
-    consumeAbility(s, action, "tactical");
-    log(s, `${piece.name} fires a Poison Dart at ${t.target.name}!`);
-    applyDamage(s, t.ref, 4, "tactical", ref, "Poison Dart");
-    if (isAliveRef(s, t.ref)) {
-      const r = roll();
-      log(s, `Poison roll: ${r}${r >= 4 ? " — the poison spreads!" : " — the poison fades."}`);
-      if (r >= 4) applyDamage(s, t.ref, 3, "tactical", ref, "lingering poison");
-    }
-    return null;
-  }
-  if (def.id === "ramses") {
-    consumeAbility(s, action, "tactical");
-    piece.baDamage.value += 2;
-    log(s, `${piece.name} uses Bucking Bronco — basic attack damage is now ${piece.baDamage.value}!`);
-    return null;
-  }
-  if (def.id === "valkyrie") {
-    if (!action.pos || !inBounds(action.pos.x, action.pos.y)) return "Choose a valid landing square.";
-    if (buildingAt(s, action.pos.x, action.pos.y)) return "You cannot land on a building.";
-    consumeAbility(s, action, "tactical");
-    const from = { x: piece.pos.x, y: piece.pos.y };
-    piece.pos = { x: action.pos.x, y: action.pos.y };
-    log(s, `${piece.name} uses Aerial Ascension and flies from (${from.x}, ${from.y}) to (${piece.pos.x}, ${piece.pos.y}).`);
-    onEnterSquare(s, piece);
-    return null;
-  }
-  if (def.id === "maggie") {
-    consumeAbility(s, action, "tactical");
-    Object.values(s.heroes).forEach((h) => {
-      if (h.alive && h.playerId === piece.playerId) {
-        h.effects = h.effects || [];
-        h.effects.push({ kind: "ba", value: 3, untilOwnTurnStartOf: piece.playerId });
-      }
-    });
-    log(s, `${piece.name} uses Titanium Blitz — her whole team does +3 basic attack damage this turn.`);
-    return null;
-  }
-  if (def.id === "fernando") {
-    const pos = action.pos;
-    if (!pos) return "Choose where to place the hot coals.";
-    if (pos.x < 0 || pos.y < 0 || pos.x + 5 > BOARD_W || pos.y + 5 > BOARD_H) return "The 5x5 coals must fit on the board.";
-    let nearest = 99;
-    for (let x = pos.x; x < pos.x + 5; x++) {
-      for (let y = pos.y; y < pos.y + 5; y++) {
-        nearest = Math.min(nearest, cheb({ x, y }, piece.pos));
-      }
-    }
-    if (nearest > 1) return "The coals must be placed within 1 square of Fernando.";
-    consumeAbility(s, action, "tactical");
-    s.objects = s.objects.filter((o) => !(o.type === "coals" && o.playerId === piece.playerId));
-    s.objects.push({ id: "o" + s.nextId++, type: "coals", playerId: piece.playerId, ownerId: piece.id, x: pos.x, y: pos.y, size: 5 });
-    log(s, `${piece.name} places a 5x5 bed of hot coals at (${pos.x}, ${pos.y})!`);
-    allPieces(s).forEach((p) => {
-      if (p.playerId !== piece.playerId && p.pos.x >= pos.x && p.pos.x < pos.x + 5 && p.pos.y >= pos.y && p.pos.y < pos.y + 5) {
-        applyDamage(s, { kind: p.kind, id: p.id }, 4, "tactical", ref, "caught in the new coals");
-      }
-    });
-    return null;
-  }
-  if (def.id === "moji") {
-    const t = validateTargetEnemy(s, piece, action, 12, "tactical");
-    if (t.error) return t.error;
-    consumeAbility(s, action, "tactical");
-    log(s, `${piece.name} uses Long Shot on ${t.target.name}!`);
-    applyDamage(s, t.ref, 12, "tactical", ref, "Long Shot");
-    return null;
-  }
-  if (def.id === "grigri") {
-    const pos = action.pos;
-    const orientation = action.orientation === "vertical" ? "vertical" : "horizontal";
-    if (!pos) return "Choose where to place the wall.";
-    const squares =
-      orientation === "horizontal"
-        ? [0, 1, 2].map((i) => ({ x: pos.x + i, y: pos.y }))
-        : [0, 1, 2].map((i) => ({ x: pos.x, y: pos.y + i }));
-    if (squares.some((q) => !inBounds(q.x, q.y))) return "The wall must fit on the board.";
-    if (squares.some((q) => buildingAt(s, q.x, q.y))) return "The wall cannot overlap a building.";
-    if (squares.some((q) => pieceAt(s, q.x, q.y))) return "The wall cannot overlap a character.";
-    if (squares.some((q) => wallRecordAt(s, q.x, q.y))) return "The wall cannot overlap another wall.";
-    if (squares.some((q) => cheb(q, piece.pos) > 10)) return "The wall must be placed within 10 spaces.";
-    const walls = s.objects.filter((o) => o.type === "wall" && o.playerId === piece.playerId);
-    if (walls.length >= 3) s.objects = s.objects.filter((o) => o.id !== walls[0].id);
-    consumeAbility(s, action, "tactical");
-    s.objects.push({ id: "o" + s.nextId++, type: "wall", playerId: piece.playerId, ownerId: piece.id, squares, hp: 10 });
-    log(s, `${piece.name} raises a stone wall at (${pos.x}, ${pos.y}) ${orientation}ly (10hp).`);
-    return null;
-  }
+  const fn = TACTICALS_9[def.id] || NEW_TACTICALS[def.id];
+  if (fn) return fn(TK, s, action, piece, def);
   return applyDamageEffect(s, action, "tactical");
 }
 
@@ -1057,125 +1533,46 @@ function doUltimate(s, action) {
   if (g) return g;
   const piece = getPiece(s, "hero", action.pieceId);
   const def = defOf(s, piece);
-  const ref = { kind: "hero", id: piece.id };
-
-  if (def.id === "upgrade_master") {
-    const starred = [...s.deck, ...s.discard].find((c) => {
-      const card = s.catalog.cards[c];
-      return card && card.type === "upgrade" && card.starred;
-    });
-    if (!starred) return "There are no starred upgrades in the deck yet (full deck pending from the designer).";
-    return "Starred upgrades are not implemented yet (full deck pending from the designer).";
-  }
-  if (def.id === "monk_clazo") {
-    consumeAbility(s, action, "ultimate");
-    log(s, `${piece.name} unleashes BAD KARMA! All enemy heroes take damage equal to their own basic attack.`);
-    Object.values(s.heroes).forEach((h) => {
-      if (h.alive && h.playerId !== piece.playerId) {
-        const dmg = resolveBA(s, h);
-        applyDamage(s, { kind: "hero", id: h.id }, dmg, "ultimate", ref, "Bad Karma");
-      }
-    });
-    return null;
-  }
-  if (def.id === "shank") {
-    const ally = getPiece(s, "hero", action.allyId);
-    if (!ally || !ally.alive || ally.playerId !== piece.playerId) return "Choose one of your own heroes to swap.";
-    const t = validateTargetEnemy(s, piece, action, 999, "ultimate");
-    if (t.error) return t.error;
-    if (!t.target || t.target.kind !== "hero") return "You must target an enemy hero.";
-    consumeAbility(s, action, "ultimate");
-    const a = ally.hp;
-    const b = t.target.hp;
-    ally.hp = b;
-    t.target.hp = a;
-    log(s, `${piece.name} uses LIFE EXCHANGE — ${ally.name} and ${t.target.name} swap health (${a}hp ⇄ ${b}hp)!`);
-    if (ally.hp <= 0) killPiece(s, { kind: "hero", id: ally.id }, ref, "ultimate");
-    if (t.target.hp <= 0) killPiece(s, { kind: "hero", id: t.target.id }, ref, "ultimate");
-    return null;
-  }
-  if (def.id === "ramses") {
-    consumeAbility(s, action, "ultimate");
-    piece.movement += 1;
-    log(s, `${piece.name} uses RAMping Up — movement permanently increased to ${piece.movement}!`);
-    return null;
-  }
-  if (def.id === "valkyrie") {
-    if (!action.pos || !inBounds(action.pos.x, action.pos.y)) return "Choose a valid landing square.";
-    if (buildingAt(s, action.pos.x, action.pos.y)) return "You cannot land on a building.";
-    const from = { x: piece.pos.x, y: piece.pos.y };
-    const allies = Object.values(s.heroes).filter(
-      (h) => h.alive && h.playerId === piece.playerId && h.id !== piece.id && cheb(h.pos, from) <= 3
-    );
-    consumeAbility(s, action, "ultimate");
-    piece.pos = { x: action.pos.x, y: action.pos.y };
-    log(s, `${piece.name} uses AIR TAXI — she flies to (${piece.pos.x}, ${piece.pos.y})${allies.length ? ` taking ${allies.length} teammate(s) within 3 spaces along!` : " (no allies were within 3 spaces)."}`);
-    onEnterSquare(s, piece);
-    allies.forEach((a) => {
-      const spots = [];
-      for (let dx = -1; dx <= 1; dx++) {
-        for (let dy = -1; dy <= 1; dy++) {
-          const nx = piece.pos.x + dx;
-          const ny = piece.pos.y + dy;
-          if ((dx || dy) && inBounds(nx, ny) && !buildingAt(s, nx, ny) && !wallRecordAt(s, nx, ny)) spots.push({ x: nx, y: ny });
-        }
-      }
-      if (!spots.length) {
-        log(s, `${a.name} has no free landing square and stays behind.`);
-        return;
-      }
-      const spot = spots[Math.floor(Math.random() * spots.length)];
-      a.pos = { x: spot.x, y: spot.y };
-      log(s, `${a.name} lands at (${spot.x}, ${spot.y}).`);
-      onEnterSquare(s, a);
-    });
-    return null;
-  }
-  if (def.id === "maggie") {
-    const t = validateTargetEnemy(s, piece, action, 10, "ultimate");
-    if (t.error) return t.error;
-    const tokens = piece.ultimateTokens;
-    consumeAbility(s, action, "ultimate");
-    const dmg = tokens * 4;
-    log(s, `${piece.name} uses METAL GAMBIT RETALIATION with ${tokens} ultimate token${tokens === 1 ? "" : "s"} — ${dmg} damage!`);
-    applyDamage(s, t.ref, dmg, "ultimate", ref, "Metal Gambit Retaliation");
-    return null;
-  }
-  if (def.id === "fernando") {
-    consumeAbility(s, action, "ultimate");
-    log(s, `${piece.name} unleashes a FIRESTORM — all enemies within 3 spaces take 15 damage!`);
-    allPieces(s).forEach((p) => {
-      if (p.playerId !== piece.playerId && cheb(p.pos, piece.pos) <= 3) {
-        applyDamage(s, { kind: p.kind, id: p.id }, 15, "ultimate", ref, "Firestorm");
-      }
-    });
-    return null;
-  }
-  if (def.id === "moji") {
-    consumeAbility(s, action, "ultimate");
-    log(s, `${piece.name} uses CHRONO COLLAPSE — all enemies' cooldowns reset to 0 tokens!`);
-    Object.values(s.heroes).forEach((h) => {
-      if (h.alive && h.playerId !== piece.playerId) {
-        h.tacticalTokens = 0;
-        h.ultimateTokens = 0;
-      }
-    });
-    return null;
-  }
-  if (def.id === "grigri") {
-    consumeAbility(s, action, "ultimate");
-    log(s, `${piece.name} sends a ripple of EARTHSHATTER 8 spaces in every direction!`);
-    allPieces(s).forEach((p) => {
-      if (p.playerId === piece.playerId) return;
-      if (cheb(p.pos, piece.pos) > 8) return;
-      const dx = Math.sign(p.pos.x - piece.pos.x);
-      const dy = Math.sign(p.pos.y - piece.pos.y);
-      applyDamage(s, { kind: p.kind, id: p.id }, 8, "ultimate", ref, "Earthshatter");
-      if (isAliveRef(s, { kind: p.kind, id: p.id })) pushPiece(s, { kind: p.kind, id: p.id }, dx, dy, 3);
-    });
-    return null;
-  }
+  const fn = ULTIMATES_9[def.id] || NEW_ULTIMATES[def.id];
+  if (fn) return fn(TK, s, action, piece, def);
   return applyDamageEffect(s, action, "ultimate");
+}
+
+// Generic data-driven effect: a pure damage ability (fixed amount, a multiple
+// of the user's basic attack, or a dice multiple), optional splash radius.
+
+function applyDamageEffectFor(s, action, piece, def, kind) {
+  const ab = kind === "tactical" ? def.tactical : def.ultimate;
+  const eff = ab && ab.effect;
+  if (!eff || eff.type !== "damage") {
+    return `This hero's ${kind} is not implemented.`;
+  }
+  const t = validateTargetEnemy(s, piece, action, eff.range, kind);
+  if (t.error) return t.error;
+  consumeAbility(s, action, kind);
+  let dmg;
+  if (eff.amount != null) dmg = eff.amount;
+  else if (eff.baMult) dmg = resolveBA(s, piece) * eff.baMult;
+  else if (eff.diceMult) dmg = eff.diceMult * roll(s);
+  else return "This ability is misconfigured.";
+  const ref = { kind: piece.kind, id: piece.id };
+  const center = { x: t.target.pos.x, y: t.target.pos.y };
+  log(s, `${piece.name} uses ${ab.name} on ${t.target.name}!`);
+  applyDamage(s, t.ref, dmg, kind, ref, ab.name);
+  if (eff.splash) {
+    allPieces(s).forEach((p) => {
+      if (p.playerId !== piece.playerId && p.id !== t.target.id && cheb(p.pos, center) <= eff.splash) {
+        applyDamage(s, { kind: p.kind, id: p.id }, dmg, kind, ref, ab.name + " splash");
+      }
+    });
+  }
+  return null;
+}
+
+function applyDamageEffect(s, action, kind) {
+  const piece = getPiece(s, "hero", action.pieceId);
+  const def = defOf(s, piece);
+  return applyDamageEffectFor(s, action, piece, def, kind);
 }
 
 function doFernandoBurn(s, action) {
@@ -1198,6 +1595,17 @@ function doFernandoBurn(s, action) {
   return null;
 }
 
+function doExtra(s, action) {
+  const gTurn = guardPlayingTurn(s, action);
+  if (gTurn) return gTurn;
+  const gOwn = guardOwnPiece(s, action);
+  if (gOwn) return gOwn;
+  const piece = getPiece(s, action.pieceKind, action.pieceId);
+  const fn = EXTRA_ACTIONS[action.key];
+  if (!fn) return "Unknown extra action.";
+  return fn(TK, s, action, piece);
+}
+
 function doEndTurn(s, action) {
   if (s.phase !== "playing") return "The game is not in the playing phase.";
   const player = s.players[s.turn.playerIndex];
@@ -1208,10 +1616,35 @@ function doEndTurn(s, action) {
       if (p.alive && p.playerId === player.id) applyDamage(s, { kind: p.kind, id: p.id }, 3, "penalty", null);
     });
   }
+  // possession ends with the turn
+  if (s.turn.possession) s.turn.possession = null;
+  // Cursed Ground duration ticks down for the cursed side
+  Object.values(s.heroes).concat(Object.values(s.summons)).forEach((p) => {
+    if (!p.alive || p.playerId !== player.id) return;
+    const curse = (p.effects || []).find((e) => e.kind === "cursedGround");
+    if (curse) {
+      curse.turns--;
+      if (curse.turns <= 0) p.effects = (p.effects || []).filter((e) => e !== curse);
+    }
+  });
+  // Olaf's Rest Cycle
+  const olaf = Object.values(s.heroes).find((h) => h.alive && h.playerId === player.id && h.defId === "olaf");
+  if (olaf && !olaf.flags.actedThisTurn && !olaf.flags.sleeping && !hasEffect(olaf, "stun")) {
+    const def = defOf(s, olaf);
+    if (olaf.tacticalTokens < def.tactical.cooldown) {
+      olaf.tacticalTokens++;
+      log(s, `${olaf.name} rested this turn — +1 tactical token.`);
+    } else if (def.ultimate.cap !== null && olaf.ultimateTokens < def.ultimate.cooldown) {
+      olaf.ultimateTokens++;
+      log(s, `${olaf.name} rested this turn — +1 ultimate token.`);
+    } else {
+      log(s, `${olaf.name} rests peacefully.`);
+    }
+  }
   // Grigri underground roll
   Object.values(s.heroes).forEach((h) => {
     if (h.alive && h.playerId === player.id && h.defId === "grigri" && h.underground) {
-      const r = roll();
+      const r = roll(s);
       if (r >= 5) {
         log(s, `${h.name} rolls a ${r} — she stays underground until her next turn and cannot be damaged.`);
       } else {
@@ -1243,49 +1676,85 @@ function doEndTurn(s, action) {
   return null;
 }
 
-// Generic data-driven effect: a pure damage ability (fixed amount, a multiple
-// of the user's basic attack, or a dice multiple), optional splash radius.
+// ---------------------------------------------------------------- toolkit (shared with the ability modules)
 
-function applyDamageEffect(s, action, kind) {
-  const piece = getPiece(s, "hero", action.pieceId);
-  const def = defOf(s, piece);
-  const ab = kind === "tactical" ? def.tactical : def.ultimate;
-  const eff = ab && ab.effect;
-  if (!eff || eff.type !== "damage") {
-    return `This hero's ${kind} is not implemented yet — the card text is live and the effect is coming in a step-by-step rollout.`;
-  }
-  const t = validateTargetEnemy(s, piece, action, eff.range, kind);
-  if (t.error) return t.error;
-  consumeAbility(s, action, kind);
-  let dmg;
-  if (eff.amount != null) dmg = eff.amount;
-  else if (eff.baMult) dmg = resolveBA(s, piece) * eff.baMult;
-  else if (eff.diceMult) dmg = eff.diceMult * roll();
-  else return "This ability is misconfigured.";
-  const ref = { kind: "hero", id: piece.id };
-  const center = { x: t.target.pos.x, y: t.target.pos.y };
-  log(s, `${piece.name} uses ${ab.name} on ${t.target.name}!`);
-  applyDamage(s, t.ref, dmg, kind, ref, ab.name);
-  if (eff.splash) {
-    allPieces(s).forEach((p) => {
-      if (p.playerId !== piece.playerId && p.id !== t.target.id && cheb(p.pos, center) <= eff.splash) {
-        applyDamage(s, { kind: p.kind, id: p.id }, dmg, kind, ref, ab.name + " splash");
-      }
-    });
-  }
-  return null;
-}
+const TK = {
+  log,
+  roll,
+  cheb,
+  inBounds,
+  zoneAt,
+  isZoeSquare,
+  buildingAt,
+  wallRecordAt,
+  coalsAt,
+  pieceAt,
+  allPieces,
+  getPiece,
+  defOf,
+  isAliveRef,
+  applyDamage,
+  heal,
+  pushPiece,
+  pullToward,
+  onEnter: onEnterSquare,
+  teleportTo,
+  consumeAbility,
+  validateTargetEnemy,
+  validateTargetAlly,
+  validateTargetAny,
+  summonUnit,
+  addEffect,
+  randomFreeNear,
+  randomFreeInZone,
+  drawFromDeck: drawCardFromDeck,
+  killPiece,
+  setOptions: (s, choice) => {
+    s.pendingChoice = choice;
+  },
+  runTactical: runTacticalByDef,
+  applyZoeEvent,
+  checkTwoTeamZoe,
+  resolveBA,
+  effMovement,
+  effRange,
+  losBlocked,
+  cloneState: clone,
+  BOARD_W,
+  BOARD_H
+};
 
 // ---------------------------------------------------------------- dispatch
 
-const PENDING_ALLOWED = { chooseDrawnCard: doChooseDrawnCard };
+const PENDING_ALLOWED = { chooseDrawnCard: doChooseDrawnCard, chooseOption: doChooseOption };
+
+function afterActionSuccess(s, action) {
+  const actor = action.pieceKind === "hero" && action.pieceId ? s.heroes[action.pieceId] : null;
+  if (actor && actor.alive) {
+    actor.flags.actedThisTurn = true;
+    if (actor.flags.lastStand > 0 && POSSESSION_TYPES.includes(action.type)) {
+      actor.flags.lastStand--;
+      if (actor.flags.lastStand <= 0) {
+        log(s, `${actor.name}'s Last Stand ends — he leaves the board.`);
+        killPiece(s, { kind: "hero", id: actor.id }, null, "card");
+      }
+    }
+  }
+  if (s.turn && s.turn.possession && action.pieceId === s.turn.possession.heroId && POSSESSION_TYPES.includes(action.type)) {
+    s.turn.possession.actionsLeft--;
+    if (s.turn.possession.actionsLeft <= 0) {
+      log(s, "The possession ends.");
+      s.turn.possession = null;
+    }
+  }
+}
 
 export function applyAction(state, action) {
   const s = clone(state);
   try {
     if (!action || !action.type) return { ok: false, error: "No action given.", state };
     if (s.pendingChoice && !PENDING_ALLOWED[action.type]) {
-      return { ok: false, error: "A card choice must be resolved first.", state };
+      return { ok: false, error: "A choice must be resolved first.", state };
     }
     let err = null;
     switch (action.type) {
@@ -1322,11 +1791,17 @@ export function applyAction(state, action) {
       case "fernandoBurn":
         err = doFernandoBurn(s, action);
         break;
+      case "extra":
+        err = doExtra(s, action);
+        break;
       case "endTurn":
         err = doEndTurn(s, action);
         break;
       case "chooseDrawnCard":
         err = doChooseDrawnCard(s, action);
+        break;
+      case "chooseOption":
+        err = doChooseOption(s, action);
         break;
       case "useItem":
         err = "No disposable items exist yet — the full deck is pending from the designer.";
@@ -1335,6 +1810,7 @@ export function applyAction(state, action) {
         err = "Unknown action type: " + action.type;
     }
     if (err) return { ok: false, error: err, state };
+    afterActionSuccess(s, action);
     return { ok: true, state: s };
   } catch (e) {
     return { ok: false, error: (e && e.message) || String(e), state };

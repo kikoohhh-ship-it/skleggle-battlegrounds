@@ -71,14 +71,49 @@ export function heroDef(state, piece) {
   return state.catalog.heroes.find((d) => d.id === piece.defId);
 }
 
+export function hasEff(piece, kind) {
+  return (piece.effects || []).some((e) => e.kind === kind);
+}
+
 export function effMovement(state, piece) {
-  if (piece.kind === "summon") return piece.movement;
   let m = piece.movement;
-  const valk = Object.values(state.heroes).find(
-    (h) => h.alive && h.defId === "valkyrie" && h.playerId === piece.playerId && h.id !== piece.id
+  if (piece.kind === "hero") {
+    const valk = Object.values(state.heroes).find(
+      (h) => h.alive && h.defId === "valkyrie" && h.playerId === piece.playerId && h.id !== piece.id
+    );
+    if (valk) m += 1;
+  }
+  (piece.effects || []).forEach((e) => {
+    if (e.kind === "moveMult") m = Math.ceil(m * e.value);
+  });
+  return Math.max(0, m);
+}
+
+export function effRange(state, piece) {
+  if (piece.kind === "summon") return piece.range;
+  let r = piece.range;
+  const swift = Object.values(state.heroes).find(
+    (h) => h.alive && h.defId === "swift_arrow" && h.playerId === piece.playerId && h.id !== piece.id
   );
-  if (valk) m += 1;
-  return Math.max(1, m);
+  if (swift) r += 1;
+  (state.objects || []).forEach((o) => {
+    if (o.type === "lantern" && o.playerId === piece.playerId && cheb({ x: o.x, y: o.y }, piece.pos) <= 2) r += 3;
+  });
+  (piece.effects || []).forEach((e) => {
+    if (e.kind === "rangeInf") r = 999;
+    if (e.kind === "rangeAdd") r += e.value;
+  });
+  return r;
+}
+
+export function ultCost(state, piece) {
+  const def = heroDef(state, piece);
+  let cost = def.ultimate.cooldown;
+  const insp = Object.values(state.heroes).some(
+    (h) => h.alive && h.defId === "the_inspector" && h.playerId === piece.playerId && h.id !== piece.id
+  );
+  if (insp) cost = Math.max(1, cost - 1);
+  return cost;
 }
 
 export function buildingAt(state, x, y) {
@@ -92,6 +127,13 @@ export function wallAt(state, x, y) {
 export function coalsAt(state, x, y) {
   return (
     (state.objects || []).find((o) => o.type === "coals" && x >= o.x && x < o.x + 5 && y >= o.y && y < o.y + 5) || null
+  );
+}
+
+// destructible placed objects (totems, lanterns, flowers)
+export function objAt(state, x, y) {
+  return (
+    (state.objects || []).find((o) => ["totem", "lantern", "flower"].includes(o.type) && o.x === x && o.y === y) || null
   );
 }
 
@@ -122,13 +164,13 @@ export function losBlocked(state, from, to, ignoreTerrain) {
 }
 
 // BFS of legal single-step movement (orthogonal, passes through characters,
-// blocked by buildings/walls unless underground).
+// blocked by buildings/walls unless underground; Senshi wraps across edges).
 export function reachable(state, piece, underground) {
-  // a move action costs 1 action point and covers up to the character's movement
-  const budget = piece.actionsLeft >= 1 ? effMovement(state, piece) : 0;
+  const budget = piece.actionsLeft >= 1 || (piece.flags && piece.flags.freeMove > 0) ? effMovement(state, piece) : 0;
   const startKey = k(piece.pos.x, piece.pos.y);
   const map = { [startKey]: { x: piece.pos.x, y: piece.pos.y, parentKey: null } };
   if (budget < 1) return { budget: 0, map };
+  const senshi = piece.kind === "hero" && piece.defId === "senshi";
   const dist = { [startKey]: 0 };
   const queue = [{ x: piece.pos.x, y: piece.pos.y }];
   while (queue.length) {
@@ -136,8 +178,12 @@ export function reachable(state, piece, underground) {
     const d = dist[k(cur.x, cur.y)];
     if (d >= budget) continue;
     [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dy]) => {
-      const nx = cur.x + dx;
-      const ny = cur.y + dy;
+      let nx = cur.x + dx;
+      let ny = cur.y + dy;
+      if (senshi) {
+        nx = (nx + BOARD_W) % BOARD_W;
+        ny = (ny + BOARD_H) % BOARD_H;
+      }
       const nk = k(nx, ny);
       if (dist[nk] !== undefined) return;
       if (!inB(nx, ny)) return;
@@ -164,11 +210,14 @@ export function buildPath(map, destKey) {
 export function attackTargets(state, piece) {
   const def = heroDef(state, piece);
   const moji = def && def.id === "moji";
+  const range = effRange(state, piece);
   const out = [];
   allPieces(state).forEach((t) => {
     if (t.playerId === piece.playerId) return;
     if (t.kind === "hero" && t.underground) return;
-    if (cheb(piece.pos, t.pos) > piece.range) return;
+    if (hasEff(t, "invisible")) return;
+    if (hasEff(t, "baImmune")) return;
+    if (cheb(piece.pos, t.pos) > range) return;
     if (!moji && losBlocked(state, piece.pos, t.pos, false)) return;
     out.push(t);
   });
@@ -176,17 +225,31 @@ export function attackTargets(state, piece) {
   (state.objects || []).forEach((o) => {
     if (o.type !== "wall") return;
     const center = o.squares[0];
-    if (cheb(piece.pos, center) <= piece.range && (!moji ? !losBlocked(state, piece.pos, center, false) : true)) {
+    if (cheb(piece.pos, center) <= range && (!moji ? !losBlocked(state, piece.pos, center, false) : true)) {
       o.squares.forEach((q) => wallKeys.push(q));
     }
   });
-  return { targets: out, wallKeys };
+  const objects = [];
+  (state.objects || []).forEach((o) => {
+    if (!["totem", "lantern", "flower"].includes(o.type)) return;
+    if (cheb(piece.pos, { x: o.x, y: o.y }) <= range && (moji || !losBlocked(state, piece.pos, { x: o.x, y: o.y }, false))) {
+      objects.push(o);
+    }
+  });
+  return { targets: out, wallKeys, objects };
 }
 
 export function punchTargets(state, piece) {
-  return allPieces(state).filter(
-    (t) => t.playerId !== piece.playerId && cheb(piece.pos, t.pos) <= 1 && !(t.kind === "hero" && t.underground)
-  );
+  return allPieces(state).filter((t) => {
+    if (t.playerId === piece.playerId && false) return false;
+    if (t.playerId === piece.playerId) return false;
+    if (cheb(piece.pos, t.pos) > 1) return false;
+    if (t.kind === "hero" && t.underground) return false;
+    if (hasEff(t, "invisible")) return false;
+    const d = t.kind === "hero" ? heroDef(state, t) : null;
+    if (d && d.id === "rudy") return false; // cannot be punched
+    return true;
+  });
 }
 
 export function initials(name) {
@@ -201,3 +264,178 @@ export function baLabel(piece) {
   if (b.type === "dice") return b.count > 1 ? `${b.count} dice${b.mult && b.mult > 1 ? " x" + b.mult : ""}` : `dice x${b.mult || 1}`;
   return String(b.value + ((piece.effects || []).filter((e) => e.kind === "ba").reduce((a, e) => a + e.value, 0)));
 }
+
+// ---------------------------------------------------------------- status badges
+
+const STATUS = {
+  invisible: { label: "Invisible", cls: "bg-slate-700 text-white" },
+  invuln: { label: "Invulnerable", cls: "bg-amber-500 text-black" },
+  baImmune: { label: "Shielded", cls: "bg-blue-600 text-white" },
+  splitShield: { label: "Split Shield", cls: "bg-sky-500 text-white" },
+  abilityLock: { label: "Silenced", cls: "bg-purple-700 text-white" },
+  stun: { label: "Stunned", cls: "bg-yellow-500 text-black" },
+  curse: { label: "Cursed", cls: "bg-green-800 text-white" },
+  cursedGround: { label: "Cursed Ground", cls: "bg-green-900 text-white" },
+  zoneLock: { label: "Zone-Locked", cls: "bg-red-800 text-white" },
+  banBA: { label: "Blade Bound", cls: "bg-rose-700 text-white" },
+  focus: { label: "Focus Fire", cls: "bg-orange-600 text-white" },
+  baX2: { label: "2× BA", cls: "bg-emerald-600 text-white" },
+  baHalf: { label: "½ Damage", cls: "bg-stone-500 text-white" }
+};
+
+export function statuses(piece) {
+  const out = [];
+  const seen = new Set();
+  (piece.effects || []).forEach((e) => {
+    const s = STATUS[e.kind];
+    if (s && !seen.has(e.kind)) {
+      seen.add(e.kind);
+      out.push(s);
+    }
+  });
+  const flags = piece.flags || {};
+  if (flags.frenzy) out.push({ label: "Frenzy", cls: "bg-red-600 text-white" });
+  if (flags.sleeping) out.push({ label: "Deep Sleep", cls: "bg-indigo-500 text-white" });
+  if (flags.freeMove > 0) out.push({ label: "Free Move", cls: "bg-teal-600 text-white" });
+  if (flags.lastStand > 0) out.push({ label: "Last Stand ×" + flags.lastStand, cls: "bg-red-700 text-white" });
+  return out;
+}
+
+// ---------------------------------------------------------------- ability targeting config for the 2026 roster
+// t/u = tactical/ultimate targeting; null = fires immediately (no target),
+// "hidden" = no button (reactive/passive-only).
+
+export const ABILITY_UI = {
+  camo: {
+    t: { mode: "enemy", range: 10, label: "Tongue Grab: pull an enemy next to you (10R)" },
+    u: { mode: "ally", range: 999, label: "Cloak Ally: pick an ally to turn invisible" }
+  },
+  ian: {
+    t: { mode: "sprint", label: "Sprint: click a square up to 10 spaces away in a straight line" },
+    u: { mode: "enemy", range: 10, label: "Stunning Blow: pick a target (10R)" }
+  },
+  crazy_eyes: {
+    t: { mode: "enemy", range: 1, label: "Curse of Wasting: pick a target (1R)" },
+    u: null
+  },
+  rudy: {
+    t: { mode: "ally", range: 999, includeSelf: true, label: "Bulwark: shield yourself or an ally" },
+    u: null
+  },
+  the_inspector: {
+    t: null,
+    u: { mode: "pos", range: 8, label: "Flashbang: pick the impact square (8R)" }
+  },
+  major_dan: {
+    t: { mode: "ally", range: 999, includeSelf: true, label: "Split Shield: shield yourself or an ally" },
+    u: null
+  },
+  frost: { t: null, u: null },
+  irina: { t: null, u: null },
+  swift_arrow: {
+    t: { mode: "enemy", range: 10, label: "Triple Shot: pick a target (10R)" },
+    u: { mode: "pos", range: 999, label: "Campfire: pick where to build it — teammates can teleport to it for 1 AP" }
+  },
+  old_man_jenkins: {
+    t: { mode: "ally", range: 999, includeSelf: true, label: "Fresh Vegetable: heal yourself or a teammate +4" },
+    u: null
+  },
+  doppelganger: { t: null, u: null },
+  apollo: { t: "hidden", u: { mode: "enemy", range: 1, label: "Wrestling Takedown: pick an adjacent hero" } },
+  telly: {
+    t: { mode: "pos", range: 7, label: "Short Hop: click a square within 7" },
+    u: { mode: "any", range: 11, label: "Warp Beam: pick any character (11R) to damage/teleport" }
+  },
+  krabulon: {
+    t: { mode: "pos", range: 10, label: "Water Wave: pick the center of the 3×3 wave (10R)" },
+    u: null
+  },
+  c137: {
+    t: { mode: "enemy", range: 4, label: "Grenade: pick a target (4R), splash 2" },
+    u: { mode: "enemy", range: 10, label: "Dice Cannon: pick a target (10R)" }
+  },
+  machine_whisperer: { t: null, u: null },
+  oakley: { t: null, u: null },
+  hex: {
+    t: { mode: "pos", range: 1, label: "Totem: place it within 1 space of Hex" },
+    u: { mode: "enemy", range: 6, label: "Possession: pick an enemy hero (6R) and act 4 times as them" }
+  },
+  senshi: {
+    t: { mode: "pos", range: 5, label: "Smoke Bomb: pick the center square (5R)" },
+    u: "hidden"
+  },
+  ambrosia: {
+    t: { mode: "enemy", range: 999, label: "Blade Bind: pick an enemy hero" },
+    u: { mode: "enemy", range: 999, label: "Wither: pick an enemy hero" }
+  },
+  insectus: { t: null, u: null },
+  henry: {
+    t: { mode: "enemy", range: 999, label: "Mark Target: pick an enemy hero" },
+    u: null
+  },
+  captain_redfoot: {
+    t: { mode: "enemy", range: 8, label: "Cutlass Slash: pick a target (8R)" },
+    u: null
+  },
+  lord_of_extinction: { t: null, u: null },
+  turtinator: {
+    t: { mode: "enemy", range: 20, label: "Snipe: pick a target (20R)" },
+    u: null
+  },
+  luminara: { t: null, u: null },
+  oathsmith: { t: null, u: null },
+  max_fenrir: { t: null, u: null },
+  bite_bite: { t: null, u: null },
+  howey: { t: null, u: null },
+  uno: { t: "hidden", u: null },
+  jitter: { t: "hidden", u: null },
+  emerson: { t: "hidden", u: null },
+  traitor_joe: { t: null, u: null },
+  lantern_keeper: {
+    t: { mode: "pos", range: 1, label: "Place Lantern: pick a square within 1" },
+    u: null
+  },
+  olaf: {
+    t: { mode: "throw", label: "Throw: pick a character within 1 space" },
+    u: null
+  },
+  blood_moon: {
+    t: { mode: "enemy", range: 10, label: "Grave Pull: drag an enemy 4 spaces toward you (10R)" },
+    u: { mode: "enemy", range: 999, label: "Cursed Ground: pick an enemy hero" }
+  }
+};
+
+// hero-specific extra action buttons (passive-powered).
+// target = null fires immediately; otherwise a targeting mode is entered.
+export const EXTRAS = {
+  camo: {
+    key: "camoVanish",
+    label: (p) => `Vanish (${(p.flags && p.flags.invisCharges) || 0})`,
+    enabled: (p) => ((p.flags && p.flags.invisCharges) || 0) > 0,
+    target: null
+  },
+  doppelganger: {
+    key: "mirrorDie",
+    label: (p) => `Mirror Die (${2 - ((p.flags && p.flags.mirrorUses) || 0)} left)`,
+    enabled: (p) => ((p.flags && p.flags.mirrorUses) || 0) < 2,
+    target: null
+  },
+  irina: {
+    key: "irinaSteal",
+    label: () => "Pickpocket",
+    enabled: (p) => !(p.flags && p.flags.stealUsed),
+    target: { mode: "enemy", range: 10, label: "Pickpocket: pick an enemy hero with an upgrade (10R)" }
+  },
+  ambrosia: {
+    key: "ambrosiaHeal",
+    label: () => "Heal Ally +2",
+    enabled: (p) => !p.basicAttackUsed && p.actionsLeft > 0,
+    target: { mode: "ally", range: 999, includeSelf: false, label: "Versatile Strike: pick a teammate to heal +2" }
+  },
+  senshi: {
+    key: "senshiReturn",
+    label: () => "Shadow Return",
+    enabled: (p, state) => p.actionsLeft === 0 && p.ultimateTokens >= heroDef(state, p).ultimate.cooldown && !p.ultimateUsed,
+    target: null
+  }
+};
