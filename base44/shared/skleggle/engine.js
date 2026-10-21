@@ -388,12 +388,22 @@ function applyDamage(s, targetRef, amount, sourceType, attackerRef, note) {
     log(s, `${p.name} is invulnerable — no damage.`);
     return 0;
   }
+  // target-specific damage modifiers (Major Dan / Maggie / Lord of Extinction) must
+  // apply BEFORE Hex's shared-pool redirect, or the pool silently bypasses them
+  let modAmount = amount;
+  const tDef = defOf(s, p);
+  if (tDef && tDef.id === "major_dan" && sourceType === "basic") modAmount = Math.floor(modAmount / 2);
+  if (tDef && tDef.id === "maggie" && p.kind === "hero") {
+    if (sourceType === "tactical") modAmount -= 3;
+    if (sourceType === "ultimate") modAmount -= 5;
+  }
+  if (tDef && tDef.id === "lord_of_extinction" && sourceType === "zoe") modAmount = Math.floor(modAmount / 2);
   // Hex's Shared Vitality: the team shares one pool (Hex herself)
   if (p.kind === "hero" && p.defId !== "hex") {
     const pool = Object.values(s.heroes).find((h) => h.alive && h.playerId === p.playerId && h.defId === "hex");
     if (pool) {
       log(s, `${p.name}'s damage flows into ${pool.name}'s shared vitality pool.`);
-      return applyDamage(s, { kind: "hero", id: pool.id }, amount, sourceType, attackerRef, note);
+      return applyDamage(s, { kind: "hero", id: pool.id }, modAmount, sourceType, attackerRef, note);
     }
   }
   // Luminara's Celestial Guardian absorbs the damage first
@@ -436,14 +446,8 @@ function applyDamage(s, targetRef, amount, sourceType, attackerRef, note) {
     }
     return amount;
   }
-  let dmg = amount;
+  let dmg = modAmount;
   const def = defOf(s, p);
-  if (def && def.id === "major_dan" && sourceType === "basic") dmg = Math.floor(dmg / 2);
-  if (def && def.id === "maggie" && p.kind === "hero") {
-    if (sourceType === "tactical") dmg -= 3;
-    if (sourceType === "ultimate") dmg -= 5;
-  }
-  if (def && def.id === "lord_of_extinction" && sourceType === "zoe") dmg = Math.floor(dmg / 2);
   if (sourceType === "basic") {
     dmg -= effArmor(s, p, attackerRef, sourceType);
     // Major Dan's Split Shield: half to the target, half back to the attacker
@@ -1096,6 +1100,13 @@ function startTurn(s, playerIndex) {
   log(s, `— ${player.name}'s turn (round ${s.round}) —`, player.id);
   // expiring objects (smoke)
   s.objects = (s.objects || []).filter((o) => !(o.untilOwnTurnStartOf === player.id));
+  // expire timed effects on ANY piece keyed to this player's turn start (e.g.
+  // Ambrosia's Blade Bind sits on an enemy hero and must lapse when HER next
+  // turn begins — the per-hero loop below only touches the turn player's pieces)
+  Object.values(s.heroes).concat(Object.values(s.summons)).forEach((q) => {
+    if (!q.effects || !q.effects.length) return;
+    q.effects = q.effects.filter((e) => !(e.untilOwnTurnStartOf === player.id));
+  });
   Object.values(s.heroes).forEach((h) => {
     if (h.playerId !== player.id || !h.alive) return;
     const def = defOf(s, h);

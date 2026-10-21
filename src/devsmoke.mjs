@@ -91,23 +91,26 @@ ok("major_dan BA 6 -> ramses 64 (krabulon +5 start)", H("ramses").hp === 64);
 step({ type: "endTurn", playerId: "p0" });
 step({ type: "drawCards", playerId: cur() });
 // walk ramses onto major_dan's square — Running of the Bulls auto-attacks on contact
-let rp = bfs(H("ramses").pos, H("major_dan").pos);
 let g2 = 0;
-while (rp && g2++ < 10) {
+while (g2++ < 10) {
+  const r0 = H("ramses").pos;
+  const md = H("major_dan").pos;
+  if (r0.x === md.x && r0.y === md.y) break;
+  let rp = bfs(r0, md);
+  if (!rp || !rp.length) break;
   rp = rp.slice(0, Math.min(rp.length, H("ramses").movement));
   step({ type: "movePath", playerId: "p1", pieceKind: "hero", pieceId: H("ramses").id, path: rp });
-  rp = bfs(H("ramses").pos, H("major_dan").pos);
-  if (!rp) break;
 }
 ok("ramses auto-attacked on contact, BA grew 1 -> 2", H("ramses").baDamage.value === 2);
-ok("major_dan halved the 1 dmg to 0, pool stays 150", H("major_dan").hp === 50 && hex.hp === 150);
+ok("major_dan halved the 1 dmg to 0, pool stays 150", H("major_dan").hp === 50 && H("hex").hp === 150);
 step({ type: "basicAttack", playerId: "p1", pieceKind: "hero", pieceId: H("krabulon").id, targetKind: "hero", targetId: H("major_dan").id });
-ok("krabulon 6 dmg drains pool 150->144", hex.hp === 144);
+ok("krabulon 6 halved by major_dan passive -> pool 150->147", H("hex").hp === 147);
 // grind camo down over turns until shank's team lands the killing blow
 let g = 0;
 while (!H("camo").flags.zombified && g++ < 40) {
   if (s.phase !== "playing") break;
   if (cur() === "p0") {
+    if (s.turn.step === "draw") step({ type: "drawCards", playerId: "p0" });
     ["shank", "major_dan"].forEach((id) => {
       const h = H(id);
       if (!h.alive || h.basicAttackUsed || h.actionsLeft < 1) return;
@@ -141,6 +144,15 @@ step({ type: "endTurn", playerId: "p0" });
 step({ type: "drawCards", playerId: cur() });
 if (cur() === "p1") {
   const insp = H("the_inspector");
+  // blade-bound: swift cannot basic attack ambrosia's team this turn
+  expectFail({ type: "basicAttack", playerId: "p1", pieceKind: "hero", pieceId: H("swift_arrow").id, targetKind: "hero", targetId: insp.id });
+  ok("swift blocked by blade bind, no shots spent, full AP", (H("swift_arrow").flags.baShots || 0) === 0 && H("swift_arrow").actionsLeft === 4);
+  step({ type: "endTurn", playerId: "p1" });
+  // bind expires at ambrosia's (p0's) next turn start
+  step({ type: "drawCards", playerId: cur() });
+  ok("blade bind expired on binder's next turn", !H("swift_arrow").effects.some((e) => e.kind === "banBA"));
+  step({ type: "endTurn", playerId: "p0" });
+  step({ type: "drawCards", playerId: cur() });
   step({ type: "basicAttack", playerId: "p1", pieceKind: "hero", pieceId: H("swift_arrow").id, targetKind: "hero", targetId: insp.id });
   expectFail({ type: "basicAttack", playerId: "p1", pieceKind: "hero", pieceId: H("swift_arrow").id, targetKind: "hero", targetId: insp.id });
   step({ type: "basicAttack", playerId: "p1", pieceKind: "hero", pieceId: H("swift_arrow").id, targetKind: "hero", targetId: H("ambrosia").id });
@@ -152,6 +164,8 @@ if (cur() === "p1") {
 
 console.log("=== TEST 3: fenrir popup + free move ===");
 setup(["max_fenrir", "olaf", "blood_moon"], ["telly", "ian", "apollo"]);
+step({ type: "endTurn", playerId: "p0" });
+step({ type: "drawCards", playerId: cur() });
 const fen = H("max_fenrir");
 const ian = H("ian");
 const fenZoneStart = { x: fen.pos.x, y: fen.pos.y };
