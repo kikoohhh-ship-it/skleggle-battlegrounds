@@ -40,6 +40,7 @@ export default function GamePage() {
   const [busy, setBusy] = useState(false);
   const [sel, setSel] = useState(null);
   const [mode, setMode] = useState(null);
+  const [hover, setHover] = useState(null);
 
   useEffect(() => {
     let live = true;
@@ -95,6 +96,27 @@ export default function GamePage() {
           if (!buildingAt(state, x, y)) h[k(x, y)] = "place";
       return h;
     }
+    if (state.pendingPos) {
+      const pp = state.pendingPos;
+      if (pp.type === "fenrirMove") {
+        const hero = state.heroes[pp.heroId];
+        if (hero && hero.pos) {
+          for (let x = 0; x < 24; x++)
+            for (let y = 0; y < 16; y++) {
+              if (buildingAt(state, x, y) || wallAt(state, x, y)) continue;
+              if (cheb({ x, y }, hero.pos) <= pp.budget) h[k(x, y)] = "move";
+            }
+        }
+      } else {
+        const range = pp.type === "tellyWarpDest" ? 7 : 10;
+        for (let x = 0; x < 24; x++)
+          for (let y = 0; y < 16; y++) {
+            if (buildingAt(state, x, y) || wallAt(state, x, y)) continue;
+            if (cheb({ x, y }, pp.origin) <= range) h[k(x, y)] = "fly";
+          }
+      }
+      return h;
+    }
     if (!selPiece || !mode || state.phase !== "playing") return h;
     const p = selPiece;
     if (mode.type === "move") {
@@ -117,14 +139,23 @@ export default function GamePage() {
           if (mode.type === "posTarget" && cheb({ x, y }, p.pos) > range) continue;
           h[k(x, y)] = "fly";
         }
+      // Fernando / C-137 / Krabulon: outline the area a hovered square would cover
+      if (mode.type === "posTarget" && mode.previewSplash && hover && cheb(hover, p.pos) <= range && !buildingAt(state, hover.x, hover.y)) {
+        const r = mode.previewSplash;
+        for (let x = hover.x - r; x <= hover.x + r; x++)
+          for (let y = hover.y - r; y <= hover.y + r; y++) if (inB(x, y)) h[k(x, y)] = "preview";
+      }
     } else if (mode.type === "sprint") {
-      [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dy]) => {
+      [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(([dx, dy]) => {
+        let clear = true;
         for (let i = 1; i <= 10; i++) {
           const q = { x: p.pos.x + dx * i, y: p.pos.y + dy * i };
-          if (!inB(q.x, q.y)) break;
-          if (buildingAt(state, q.x, q.y) || wallAt(state, q.x, q.y)) break;
-          h[k(q.x, q.y)] = "fly";
+          if (!inB(q.x, q.y) || buildingAt(state, q.x, q.y) || wallAt(state, q.x, q.y)) {
+            clear = false;
+            break;
+          }
         }
+        if (clear) h[k(p.pos.x + dx * 10, p.pos.y + dy * 10)] = "fly";
       });
     } else if (mode.type === "coals") {
       for (let x = 0; x < 20; x++)
@@ -134,16 +165,21 @@ export default function GamePage() {
             for (let dy = 0; dy < 5; dy++) near = Math.min(near, cheb({ x: x + dx, y: y + dy }, p.pos));
           if (near <= 1) h[k(x, y)] = "coals";
         }
-    } else if (mode.type === "wall") {
-      const horiz = mode.orientation !== "vertical";
-      for (let x = 0; x < (horiz ? 22 : 24); x++)
-        for (let y = 0; y < (horiz ? 16 : 14); y++) {
-          const squares = horiz
-            ? [0, 1, 2].map((i) => ({ x: x + i, y }))
-            : [0, 1, 2].map((i) => ({ x, y: y + i }));
-          if (squares.some((q) => buildingAt(state, q.x, q.y) || wallAt(state, q.x, q.y) || pieceAt(state, q.x, q.y))) continue;
-          if (squares.some((q) => cheb(q, p.pos) > 10)) continue;
-          h[k(x, y)] = "wall";
+      if (hover && hover.x >= 0 && hover.x < 20 && hover.y >= 0 && hover.y < 12) {
+        let near = 99;
+        for (let dx = 0; dx < 5; dx++)
+          for (let dy = 0; dy < 5; dy++) near = Math.min(near, cheb({ x: hover.x + dx, y: hover.y + dy }, p.pos));
+        if (near <= 1) {
+          for (let x = hover.x; x < hover.x + 5; x++)
+            for (let y = hover.y; y < hover.y + 5; y++) h[k(x, y)] = "preview";
+        }
+      }
+    } else if (mode.type === "wallPick") {
+      for (let x = 0; x < 24; x++)
+        for (let y = 0; y < 16; y++) {
+          if (buildingAt(state, x, y) || wallAt(state, x, y) || pieceAt(state, x, y)) continue;
+          if (cheb({ x, y }, p.pos) > 10) continue;
+          h[k(x, y)] = mode.squares.some((q) => q.x === x && q.y === y) ? "place" : "wall";
         }
     } else if (mode.type === "burn") {
       state.buildings.forEach((b) => {
@@ -156,6 +192,16 @@ export default function GamePage() {
         if (cheb(p.pos, t.pos) > mode.range) return;
         h[k(t.pos.x, t.pos.y)] = "target";
       });
+      // Monk Clazo: preview where the pushed enemy would land
+      if (mode.previewPush && hover) {
+        const t = piecesAt(state, hover.x, hover.y).find((q) => q.playerId !== p.playerId) || null;
+        if (t) {
+          const dx = Math.sign(t.pos.x - p.pos.x) || 1;
+          const dy = Math.sign(t.pos.y - p.pos.y);
+          const dest = { x: Math.min(23, Math.max(0, t.pos.x + dx * 5)), y: Math.min(15, Math.max(0, t.pos.y + dy * 5)) };
+          h[k(dest.x, dest.y)] = "preview";
+        }
+      }
     } else if (mode.type === "allyTarget" || (mode.type === "extraTarget" && mode.tmode === "ally")) {
       allPieces(state).forEach((t) => {
         if (t.kind !== "hero" || t.playerId !== p.playerId) return;
@@ -177,8 +223,8 @@ export default function GamePage() {
     } else if (mode.type === "throwDest") {
       for (let x = 0; x < 24; x++)
         for (let y = 0; y < 16; y++) {
-          if (buildingAt(state, x, y) || wallAt(state, x, y)) continue;
-          if (cheb({ x, y }, p.pos) <= 10) h[k(x, y)] = "fly";
+          if (cheb({ x, y }, p.pos) > 10) continue;
+          h[k(x, y)] = buildingAt(state, x, y) || wallAt(state, x, y) ? "burn" : "fly";
         }
     } else if (mode.type === "shankAlly") {
       allPieces(state).forEach((t) => {
@@ -202,7 +248,7 @@ export default function GamePage() {
       }
     }
     return h;
-  }, [state, selPiece, mode]);
+  }, [state, selPiece, mode, hover]);
 
   // ---------------------------------------------------------------- cell clicks
   const onCell = async (x, y) => {
@@ -215,6 +261,10 @@ export default function GamePage() {
       return;
     }
     if (state.phase !== "playing" || state.pendingChoice) return;
+    if (state.pendingPos) {
+      await act({ type: "resolvePos", playerId: state.pendingPos.playerId, pos: { x, y } });
+      return;
+    }
     if (!mode) {
       const here = piecesAt(state, x, y);
       if (here.length) {
@@ -228,6 +278,30 @@ export default function GamePage() {
     }
     const p = selPiece;
     const key = k(x, y);
+    if (mode.type === "wallPick") {
+      if (buildingAt(state, x, y) || wallAt(state, x, y) || pieceAt(state, x, y) || cheb({ x, y }, p.pos) > 10) return;
+      const exists = mode.squares.some((q) => q.x === x && q.y === y);
+      if (exists) {
+        setMode({ ...mode, squares: mode.squares.filter((q) => q.x !== x || q.y !== y) });
+        return;
+      }
+      if (mode.squares.length >= 3) return;
+      if (mode.squares.length === 0) {
+        const ownWalls = (state.objects || []).filter((o) => o.type === "wall" && o.playerId === p.playerId);
+        if (ownWalls.length) {
+          const touches = ownWalls.some((o) => o.squares.some((q) => Math.abs(q.x - x) + Math.abs(q.y - y) === 1));
+          if (!touches) {
+            toast({ title: "Stonewall", description: "The first new piece must connect to an existing wall." });
+            return;
+          }
+        }
+      } else if (!mode.squares.some((q) => Math.abs(q.x - x) + Math.abs(q.y - y) === 1)) {
+        toast({ title: "Stonewall", description: "Wall pieces must connect to each other." });
+        return;
+      }
+      setMode({ ...mode, squares: [...mode.squares, { x, y }] });
+      return;
+    }
     if (mode.type === "move") {
       const { map } = reachable(state, p, !!mode.underground);
       if (map[key]) {
@@ -377,7 +451,7 @@ export default function GamePage() {
     if (cfg.mode === "enemy") return setMode({ type: "abilityTarget", ability, range: cfg.range, label: cfg.label }), true;
     if (cfg.mode === "ally") return setMode({ type: "allyTarget", ability, range: cfg.range || 999, includeSelf: !!cfg.includeSelf, label: cfg.label }), true;
     if (cfg.mode === "any") return setMode({ type: "anyTarget", ability, range: cfg.range, label: cfg.label }), true;
-    if (cfg.mode === "pos") return setMode({ type: "posTarget", ability, range: cfg.range, label: cfg.label }), true;
+    if (cfg.mode === "pos") return setMode({ type: "posTarget", ability, range: cfg.range, previewSplash: cfg.previewSplash, label: cfg.label }), true;
     if (cfg.mode === "sprint") return setMode({ type: "sprint", label: cfg.label }), true;
     if (cfg.mode === "throw") return setMode({ type: "throwTarget", label: cfg.label }), true;
     return false;
@@ -407,12 +481,12 @@ export default function GamePage() {
     if (m === "tactical") {
       const id = def.id;
       // original nine with bespoke board modes
-      if (id === "monk_clazo") return setMode({ type: "abilityTarget", ability: "tactical", range: 8, label: "Deep Breath: pick a target to push 5 spaces" });
+      if (id === "monk_clazo") return setMode({ type: "abilityTarget", ability: "tactical", range: 8, previewPush: true, label: "Deep Breath: pick a target — the blue outline shows where they get pushed" });
       if (id === "shank") return setMode({ type: "abilityTarget", ability: "tactical", range: 10, label: "Poison Dart: pick a target (10R)" });
       if (id === "moji") return setMode({ type: "abilityTarget", ability: "tactical", range: 12, label: "Long Shot: pick a target (12R)" });
       if (id === "valkyrie") return setMode({ type: "fly", label: "Aerial Ascension: pick any square to fly to" });
       if (id === "fernando") return setMode({ type: "coals", label: "Ember Snare: pick the top-left corner of the 5x5 coals" });
-      if (id === "grigri") return setMode({ type: "wall", orientation: "horizontal", label: "Stonewall: pick the first square of the 3-square wall" });
+      if (id === "grigri") return setMode({ type: "wallPick", squares: [], label: "Stonewall: click 1–3 connecting wall squares, then press Place Wall" });
       const ui = ABILITY_UI[id] || {};
       if (ui.t === "hidden") return;
       if (ui.t && startUiMode(ui.t, "tactical")) return;
@@ -458,6 +532,36 @@ export default function GamePage() {
           </span>
         )}
         {mode && mode.label && <span className="text-sm font-semibold text-[#3C5885]">{mode.label}</span>}
+        {state.pendingPos && (
+          <span className="text-sm font-bold text-purple-700 bg-purple-100 border border-purple-300 rounded-full px-3 py-0.5">
+            {state.players.find((pl) => pl.id === state.pendingPos.playerId)?.name}: {state.pendingPos.prompt}
+          </span>
+        )}
+        {mode && mode.type === "wallPick" && selPiece && (
+          <Button
+            size="sm"
+            disabled={mode.squares.length === 0 || busy}
+            onClick={() => {
+              act({ type: "tactical", playerId: selPiece.playerId, pieceKind: "hero", pieceId: selPiece.id, squares: mode.squares });
+              setMode(null);
+            }}
+          >
+            Place Wall ({mode.squares.length})
+          </Button>
+        )}
+        {mode && mode.type === "throwDest" && selPiece && (
+          <Button
+            size="sm"
+            variant="destructive"
+            disabled={busy}
+            onClick={() => {
+              act({ type: "tactical", playerId: selPiece.playerId, pieceKind: "hero", pieceId: selPiece.id, targetKind: mode.targetKind, targetId: mode.targetId, offBoard: true });
+              setMode(null);
+            }}
+          >
+            Throw off the board (-5)
+          </Button>
+        )}
         <div className="ml-auto flex gap-2 items-center">
           {busy && <span className="text-xs text-muted-foreground animate-pulse">working…</span>}
           {state.phase === "playing" && state.turn.step === "actions" && (
@@ -525,6 +629,7 @@ export default function GamePage() {
                 state={state}
                 highlights={highlights}
                 onCell={onCell}
+                onHover={setHover}
                 selectedId={sel && selPiece ? selPiece.id : null}
               />
             </div>
@@ -640,8 +745,9 @@ function h_OK_for_pos(mode, p, state, x, y) {
   if (mode.type === "sprint") {
     const dx = x - p.pos.x;
     const dy = y - p.pos.y;
-    const straight = (dx === 0) !== (dy === 0);
-    if (!straight || Math.max(Math.abs(dx), Math.abs(dy)) > 10) return false;
+    const straight = dx === 0 || dy === 0;
+    const diag = Math.abs(dx) === Math.abs(dy);
+    if ((!straight && !diag) || Math.max(Math.abs(dx), Math.abs(dy)) !== 10) return false;
   }
   return true;
 }

@@ -96,23 +96,35 @@ export const TACTICALS_9 = {
     return null;
   },
   grigri: (tk, s, action, piece) => {
-    const pos = action.pos;
-    const orientation = action.orientation === "vertical" ? "vertical" : "horizontal";
-    if (!pos) return "Choose where to place the wall.";
-    const squares =
-      orientation === "horizontal"
-        ? [0, 1, 2].map((i) => ({ x: pos.x + i, y: pos.y }))
-        : [0, 1, 2].map((i) => ({ x: pos.x, y: pos.y + i }));
+    const picked = action.squares || (action.pos ? [action.pos] : []);
+    const squares = [];
+    picked.slice(0, 3).forEach((q) => {
+      if (!squares.some((r) => r.x === q.x && r.y === q.y)) squares.push({ x: q.x, y: q.y });
+    });
+    if (!squares.length) return "Pick 1-3 connecting wall squares.";
     if (squares.some((q) => !tk.inBounds(q.x, q.y))) return "The wall must fit on the board.";
     if (squares.some((q) => tk.buildingAt(s, q.x, q.y))) return "The wall cannot overlap a building.";
     if (squares.some((q) => tk.pieceAt(s, q.x, q.y))) return "The wall cannot overlap a character.";
     if (squares.some((q) => tk.wallRecordAt(s, q.x, q.y))) return "The wall cannot overlap another wall.";
     if (squares.some((q) => tk.cheb(q, piece.pos) > 10)) return "The wall must be placed within 10 spaces.";
+    // every piece after the first must connect to the chain or to an existing own wall
+    const touchesOwnWall = (x, y) =>
+      (s.objects || []).some(
+        (o) => o.type === "wall" && o.playerId === piece.playerId && o.squares.some((q) => Math.abs(q.x - x) + Math.abs(q.y - y) === 1)
+      );
+    for (let i = 0; i < squares.length; i++) {
+      const q = squares[i];
+      const chainOk =
+        i === 0
+          ? (s.objects || []).every((o) => o.type !== "wall" || o.playerId !== piece.playerId) || touchesOwnWall(q.x, q.y)
+          : Math.abs(squares[i - 1].x - q.x) + Math.abs(squares[i - 1].y - q.y) === 1;
+      if (!chainOk) return "The wall pieces must connect to each other or to an existing wall.";
+    }
     const walls = s.objects.filter((o) => o.type === "wall" && o.playerId === piece.playerId);
     if (walls.length >= 3) s.objects = s.objects.filter((o) => o.id !== walls[0].id);
     tk.consumeAbility(s, action, "tactical");
-    s.objects.push({ id: "o" + s.nextId++, type: "wall", playerId: piece.playerId, ownerId: piece.id, squares, hp: 10 });
-    tk.log(s, `${piece.name} raises a stone wall at (${pos.x}, ${pos.y}) ${orientation}ly (10hp).`);
+    s.objects.push({ id: "o" + s.nextId++, type: "wall", playerId: piece.playerId, ownerId: piece.id, squares, hp: 10 * squares.length });
+    tk.log(s, `${piece.name} raises a stone wall covering ${squares.map((q) => `(${q.x},${q.y})`).join(", ")} — ${10 * squares.length} HP total.`);
     return null;
   }
 };
@@ -157,13 +169,13 @@ export const ULTIMATES_9 = {
     if (!action.pos || !tk.inBounds(action.pos.x, action.pos.y)) return "Choose a valid landing square.";
     if (tk.buildingAt(s, action.pos.x, action.pos.y)) return "You cannot land on a building.";
     const from = { x: piece.pos.x, y: piece.pos.y };
-    const allies = Object.values(s.heroes).filter(
-      (h) => h.alive && h.playerId === piece.playerId && h.id !== piece.id && tk.cheb(h.pos, from) <= 3
+    const riders = Object.values(s.heroes).filter(
+      (h) => h.alive && h.id !== piece.id && tk.cheb(h.pos, from) <= 3
     );
     tk.consumeAbility(s, action, "ultimate");
     tk.teleportTo(s, piece, action.pos);
-    tk.log(s, `${piece.name} uses AIR TAXI — she flies to (${piece.pos.x}, ${piece.pos.y})${allies.length ? ` taking ${allies.length} teammate(s) within 3 spaces along!` : " (no allies were within 3 spaces)."}`);
-    allies.forEach((a) => {
+    tk.log(s, `${piece.name} uses AIR TAXI — she flies to (${piece.pos.x}, ${piece.pos.y})${riders.length ? ` taking ${riders.length} hero(es) within 3 spaces along — teammates AND enemies!` : " (no heroes were within 3 spaces)."}`);
+    riders.forEach((a) => {
       const spot = tk.randomFreeNear(s, piece.pos, 1);
       if (!spot) {
         tk.log(s, `${a.name} has no free landing square and stays behind.`);

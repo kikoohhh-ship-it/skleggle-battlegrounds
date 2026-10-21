@@ -64,7 +64,7 @@ export const HEROES = [
     armor: 0,
     passive: {
       name: "Undying Allegiance",
-      text: "Summon a zombie every time your team kills an enemy hero. Max 4 controllable characters on his team at a time."
+      text: "Every enemy hero your team kills rises as a zombie on your team: 10 HP, 4 actions per turn, keeping their abilities and tokens. Upgrades and items are discarded and new ones cannot be equipped. Max 4 controllable characters at a time."
     },
     tactical: {
       name: "Poison Dart",
@@ -88,7 +88,7 @@ export const HEROES = [
     armor: 0,
     passive: {
       name: "Running of the Bulls",
-      text: "Basic attacks do not cost an action. You can basic attack multiple times a turn. Cannot damage the same enemy multiple times a turn with basic attacks. His basic attack range cannot be increased."
+      text: "Basic attacks do not cost an action. You can basic attack multiple times a turn. Cannot damage the same enemy multiple times a turn with basic attacks. His basic attack range cannot be increased. Every basic attack automatically raises his basic attack damage by 1, and he automatically basic attacks any enemy sharing his square."
     },
     tactical: {
       name: "Bucking Bronco",
@@ -122,7 +122,7 @@ export const HEROES = [
     ultimate: {
       name: "Air Taxi",
       cooldown: 6,
-      text: "Fly all heroes within 3 spaces of Valkyrie anywhere on the board. They land within 1 space of Valkyrie."
+      text: "Fly ALL heroes within 3 spaces of Valkyrie — teammates AND enemies — anywhere on the board. They land within 1 space of Valkyrie."
     }
   },
   {
@@ -209,12 +209,12 @@ export const HEROES = [
     armor: 0,
     passive: {
       name: "Burrow",
-      text: "Can move underground, passing through walls, buildings, and other board terrain. After each turn, roll a die. On a 5 or 6, she stays underground until her next turn. While underground, she can't be damaged."
+      text: "Can move underground, passing through walls, buildings, and other board terrain. After each turn, roll a die. On a 5 or 6, she stays underground until her next turn. While underground, she can't be damaged. If she surfaces while under a building, she is pushed to the nearest free square."
     },
     tactical: {
       name: "Stonewall",
       cooldown: 2,
-      text: "10R. Create a stone wall that covers 3 squares. Max 3 at a time. Walls have 10hp."
+      text: "10R. Place wall pieces one square at a time (up to 3 per use) wherever they connect to each other or to your existing walls. Max 3 walls at a time. Each piece has 10 HP."
     },
     ultimate: {
       name: "Earthshatter",
@@ -237,7 +237,7 @@ export const HEROES = [
     range: 5,
     baDamage: { type: "dice", count: 1, mult: 2 },
     armor: 0,
-    passive: { name: "Chameleon Skin", text: "For every 12 HP lost, can turn invisible until next turn (cannot be hit)." },
+    passive: { name: "Chameleon Skin", text: "Automatically turns invisible until his next turn every time he loses 12 HP — even outside his turn. No button needed." },
     tactical: { name: "Tongue Grab", cooldown: 2, text: "10R; use tongue to bring an enemy within 1 space." },
     ultimate: { name: "Cloak Ally", cooldown: 4, text: "Make an ally invisible until next turn." }
   },
@@ -251,7 +251,7 @@ export const HEROES = [
     baDamage: { type: "fixed", value: 10 },
     armor: 0,
     passive: { name: "Shockwave Punch", text: "When you punch an enemy, characters within 2 spaces of them take 2 damage." },
-    tactical: { name: "Sprint", cooldown: 2, text: "Run 10 spaces in 1 direction." },
+    tactical: { name: "Sprint", cooldown: 2, text: "Sprint exactly 10 spaces in one straight line — straight or diagonal." },
     ultimate: { name: "Stunning Blow", cooldown: 5, text: "Deal 17 damage; enemy hit misses their next turn; 10R." }
   },
   {
@@ -290,7 +290,7 @@ export const HEROES = [
     baDamage: { type: "fixed", value: 8 },
     armor: 0,
     passive: { name: "Field Training", text: "Teammates' ultimate cooldowns are reduced by 1." },
-    tactical: { name: "Copycat", cooldown: 2, text: "Use the tactical of whoever you last attacked." },
+    tactical: { name: "Copycat", cooldown: 2, text: "Repeat the tactical of the enemy you last basic attacked — the last target is shown under your action buttons." },
     ultimate: { name: "Flashbang", cooldown: 4, text: "8R grenade; characters within 6 squares cannot use abilities for 1 turn." }
   },
   {
@@ -302,7 +302,7 @@ export const HEROES = [
     range: 14,
     baDamage: { type: "fixed", value: 6 },
     armor: 0,
-    passive: { name: "Field Medic", text: "Heal 2 HP at the start of his turn." },
+    passive: { name: "Field Medic & Triage", text: "Heal 2 HP at the start of his turn. Takes only half damage from basic attacks (punches are unaffected)." },
     tactical: { name: "Split Shield", cooldown: 3, text: "Shield self or ally; while shielded, takes half basic attack damage and attacker receives the other half." },
     ultimate: { name: "Rally Cry", cooldown: 5, text: "Heal entire team for 7 HP and remove all negative afflictions." }
   },
@@ -330,7 +330,7 @@ export const HEROES = [
     armor: 0,
     passive: { name: "Pickpocket", text: "Each turn, may attempt to steal an enemy upgrade by rolling 6. Rolling 4 or 5 deals 2 damage to target; target must have an upgrade." },
     tactical: { name: "Summon Attack Dog", cooldown: 3, text: "Summon an attack dog; maximum 2." },
-    ultimate: { name: "Summon War Elephant", cooldown: 5, text: "Summon a war elephant for Irina to ride." }
+    ultimate: { name: "Summon War Elephant", cooldown: 5, text: "Summon a war elephant and ride it: +1 movement and +1 basic attack damage while it lives; she tramples enemies she moves through (6 damage, once per turn). It collapses after she takes 20 HP of damage." }
   },
   {
     id: "swift_arrow",
@@ -341,7 +341,7 @@ export const HEROES = [
     range: 10,
     baDamage: { type: "fixed", value: 4 },
     armor: 0,
-    passive: { name: "Volley Training", text: "Team gains +1 basic attack range." },
+    passive: { name: "Volley Training", text: "Team gains +1 basic attack range. Swift Arrow can basic attack 3 separate times each turn (no action cost), never the same target twice." },
     tactical: {
       name: "Triple Shot",
       cooldown: 3,
@@ -360,7 +360,7 @@ export const HEROES = [
     baDamage: { type: "fixed", value: 8 },
     armor: 0,
     passive: { name: "Frugal Gear", text: "Team can use items twice before discarding; second use has half efficacy." },
-    tactical: { name: "Fresh Vegetable", cooldown: 2, text: "Give yourself or teammate a vegetable item that heals 4 HP." },
+    tactical: { name: "Fresh Vegetable", cooldown: 2, text: "Give yourself or a teammate a vegetable item (+4 HP) — it fills an item slot and they choose when to eat it." },
     ultimate: { name: "Demolition Shockwave", cooldown: 5, text: "Enemies within 2 spaces of a building take 7 damage; can be damaged by multiple buildings." }
   },
   {
@@ -398,9 +398,9 @@ export const HEROES = [
     range: 11,
     baDamage: { type: "fixed", value: 9 },
     armor: 0,
-    passive: { name: "Emergency Warp", text: "When he loses 12 HP, immediately teleport anywhere within 10 spaces." },
+    passive: { name: "Emergency Warp", text: "When he loses 12 HP, he immediately teleports — you pick the square, anywhere within 10 spaces of where he stood." },
     tactical: { name: "Short Hop", cooldown: 2, text: "Teleport anywhere within 7 spaces." },
-    ultimate: { name: "Warp Beam", cooldown: 4, text: "Deal 5 damage; 11R. Teleport an enemy or ally next to Telly or within 7 spaces of original location. Teleporting off-board deals 5 damage." }
+    ultimate: { name: "Warp Beam", cooldown: 4, text: "Deal 5 damage; 11R. Then choose: teleport the target right next to Telly, anywhere within 7 spaces of where they stood, or off the board (-5 HP and they respawn)." }
   },
   {
     id: "krabulon",
@@ -448,8 +448,8 @@ export const HEROES = [
     baDamage: { type: "fixed", value: 6 },
     armor: 0,
     passive: { name: "Drone Support", text: "Each basic attack, roll a die; on 4, 5, or 6 the drone attacks for half basic attack damage after buffs." },
-    tactical: { name: "Deploy Sentry", cooldown: 3, text: "Summon a sentry gun within 1 space." },
-    ultimate: { name: "Sentry 2.0", cooldown: 5, text: "Upgrade Sentry 1.0 to Sentry 2.0." }
+    tactical: { name: "Deploy Sentry", cooldown: 3, text: "Summon a Sentry 1.0 within 1 space: 15 HP, attacks once a turn for 7 at range 10, max 1 active." },
+    ultimate: { name: "Sentry 2.0", cooldown: 5, text: "Upgrade Sentry 1.0 into a sentient robot: +20 HP, moves 4, attacks every turn for 14 at range 7. With no Sentry 1.0 active, summon a Sentry 2.0 with 20 HP." }
   },
   {
     id: "oakley",
@@ -473,7 +473,7 @@ export const HEROES = [
     range: 3,
     baDamage: { type: "fixed", value: 7 },
     armor: 0,
-    passive: { name: "Shared Vitality", text: "All characters on your team share one health pool." },
+    passive: { name: "Shared Vitality", text: "The whole team shares ONE health pool: the sum of everyone's max HP. Damage and healing drain and fill the pool; the team falls together only when it empties." },
     tactical: { name: "Totem", cooldown: 3, text: "Place a 10-HP totem within 1 space. Enemies must destroy it before basic attacking Hex." },
     ultimate: { name: "Possession", cooldown: 6, text: "Possess an enemy hero and perform 4 actions as them; can use their tactical/ultimate if they have tokens, which are not discarded." }
   },
@@ -500,7 +500,7 @@ export const HEROES = [
     baDamage: { type: "fixed", value: 5 },
     armor: 0,
     passive: { name: "Versatile Strike", text: "Each turn, choose to basic attack an enemy (5 damage) or heal a teammate for +2 HP (use the Heal Ally button)." },
-    tactical: { name: "Blade Bind", cooldown: 2, text: "Choose enemy hero who cannot basic attack your team until after your next turn. Does not work if only one enemy hero remains on a team; minimum one basic attack." },
+    tactical: { name: "Blade Bind", cooldown: 2, text: "Choose an enemy hero who cannot basic attack your team until after your next turn — they can still be attacked normally. Does not work if only one enemy hero remains on a team." },
     ultimate: { name: "Wither", cooldown: 4, text: "Permanently reduce an enemy's basic attack damage by 3; minimum 1." }
   },
   {
@@ -545,7 +545,7 @@ export const HEROES = [
       text: "Deal 6 damage; 8R.",
       effect: { type: "damage", amount: 6, range: 8 }
     },
-    ultimate: { name: "Summon Skeleton Crew", cooldown: 5, text: "Summon a skeleton pirate crew in a zone of your choosing." }
+    ultimate: { name: "Summon Skeleton Crew", cooldown: 5, text: "Summon 5 Skeleton Pirates anywhere in a zone of your choosing. They share one 25 HP pool, move 5 spaces, and attack for 5 every turn." }
   },
   {
     id: "lord_of_extinction",
@@ -588,8 +588,8 @@ export const HEROES = [
     baDamage: { type: "fixed", value: 5 },
     armor: 0,
     passive: { name: "Starlit Draw", text: "Whenever a starred upgrade is drawn, basic attack damage increases by 2 for the rest of the game." },
-    tactical: { name: "Summon Celestial Guardian", cooldown: 3, text: "Summon a Celestial Guardian; maximum 3." },
-    ultimate: { name: "Summon Celestial Warden", cooldown: 5, text: "Summon a Celestial Warden." }
+    tactical: { name: "Summon Celestial Guardian", cooldown: 3, text: "Summon a Celestial Guardian and assign it to a hero (max 3). It takes their damage first — destroyed after absorbing 8 (overflow hits its ward) — and attacks for 4 within 6 spaces each turn." },
+    ultimate: { name: "Summon Celestial Warden", cooldown: 5, text: "Summon a Celestial Warden: 20 HP, 15 damage, range 2, moves 10." }
   },
   {
     id: "max_fenrir",
@@ -627,7 +627,7 @@ export const HEROES = [
     baDamage: { type: "dice", count: 2, mult: 1 },
     armor: 0,
     passive: { name: "Lucky Roll", text: "When your team rolls a 1, it may count as a 6." },
-    tactical: { name: "Event Cancel", cooldown: 3, text: "Prevent an event card from activating, including during another player's turn; does not work on Zones of Extinction." },
+    tactical: { name: "Event Cancel", cooldown: 3, text: "Prevent an event card from activating, including during another player's turn; does not work on Zones of Extinction. When it's ready and an event is drawn, you are asked automatically — the button only shows readiness." },
     ultimate: { name: "Retaliation", cooldown: 4, text: "Deal 1.5× damage back to whoever dealt the most damage to Uno since last turn." }
   },
   {
@@ -666,7 +666,7 @@ export const HEROES = [
     baDamage: { type: "fixed", value: 8 },
     armor: 0,
     passive: { name: "Rest Cycle", text: "If he does nothing on his turn, collect an extra tactical or ultimate token." },
-    tactical: { name: "Throw", cooldown: 3, text: "Pick up enemy or ally within 1 space and throw up to 10 spaces. If thrown into enemy/object, all enemies hit take 10 damage." },
+    tactical: { name: "Throw", cooldown: 3, text: "Pick up an enemy or ally within 1 space and throw up to 10 spaces — into a character (both take 10), a building (10 to the thrown), or off the board (-5 and they respawn)." },
     ultimate: { name: "Deep Sleep", cooldown: 4, text: "Sleep and take no actions until after next turn; heal 10 HP and allies gain +5 armor until then. If attacked before next turn, gain +5 basic attack damage and +2 movement permanently." }
   },
   {
@@ -737,24 +737,24 @@ export const HEROES = [
 ];
 
 export const ZOMBIE_STATS = {
-  hp: 15,
+  hp: 10,
   movement: 2,
   range: 1,
   baDamage: { type: "fixed", value: 3 },
-  actions: 2,
-  note: "Zombie stats are provisional — the rulebook says zombies cannot use items or upgrades and cannot act the turn they are summoned, but does not give their stats. Awaiting designer confirmation."
+  actions: 4,
+  note: "When Shank's team kills an enemy hero, that hero rises as a zombie on Shank's team: 10 HP and 4 actions per turn, keeping their abilities and tokens; all upgrades and items are discarded and new ones cannot be equipped."
 };
 
 // Summon stats for the 2026 roster's summon abilities. All provisional — the
 // roster gives no stats for summoned units. Awaiting designer confirmation.
 export const SUMMONS = {
-  blizzard_buddy: { name: "Blizzard Buddy", hp: 12, movement: 3, range: 2, baDamage: { type: "fixed", value: 4 } },
-  attack_dog: { name: "Attack Dog", hp: 15, movement: 5, range: 1, baDamage: { type: "fixed", value: 5 } },
+  blizzard_buddy: { name: "Blizzard Buddy", hp: 7, movement: 5, range: 1, baDamage: { type: "fixed", value: 4 } },
+  attack_dog: { name: "Attack Dog", hp: 15, movement: 9, range: 1, baDamage: { type: "fixed", value: 7 } },
   war_elephant: { name: "War Elephant", hp: 30, movement: 4, range: 1, baDamage: { type: "fixed", value: 8 } },
   clone: { name: "Clone", hp: 12, movement: 3, range: 5, baDamage: { type: "fixed", value: 3 } },
-  sentry_1: { name: "Sentry 1.0", hp: 12, movement: 0, range: 8, baDamage: { type: "fixed", value: 5 } },
-  sentry_2: { name: "Sentry 2.0", hp: 20, movement: 0, range: 10, baDamage: { type: "fixed", value: 8 } },
-  celestial_guardian: { name: "Celestial Guardian", hp: 15, movement: 3, range: 4, baDamage: { type: "fixed", value: 5 } },
-  celestial_warden: { name: "Celestial Warden", hp: 25, movement: 3, range: 6, baDamage: { type: "fixed", value: 8 } },
-  skeleton_pirate: { name: "Skeleton Pirate", hp: 12, movement: 3, range: 2, baDamage: { type: "fixed", value: 4 } }
+  sentry_1: { name: "Sentry 1.0", hp: 15, movement: 0, range: 10, baDamage: { type: "fixed", value: 7 }, actions: 1 },
+  sentry_2: { name: "Sentry 2.0", hp: 20, movement: 4, range: 7, baDamage: { type: "fixed", value: 14 }, actions: 2 },
+  celestial_guardian: { name: "Celestial Guardian", hp: 8, movement: 3, range: 6, baDamage: { type: "fixed", value: 4 } },
+  celestial_warden: { name: "Celestial Warden", hp: 20, movement: 10, range: 2, baDamage: { type: "fixed", value: 15 } },
+  skeleton_pirate: { name: "Skeleton Pirate", hp: 25, movement: 5, range: 1, baDamage: { type: "fixed", value: 5 } }
 };

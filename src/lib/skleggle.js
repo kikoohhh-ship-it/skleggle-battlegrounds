@@ -84,6 +84,9 @@ export function effMovement(state, piece) {
     if (valk) m += 1;
   }
   (piece.effects || []).forEach((e) => {
+    if (e.kind === "moveAdd") m += e.value;
+  });
+  (piece.effects || []).forEach((e) => {
     if (e.kind === "moveMult") m = Math.ceil(m * e.value);
   });
   return Math.max(0, m);
@@ -232,6 +235,7 @@ export function attackTargets(state, piece) {
   const objects = [];
   (state.objects || []).forEach((o) => {
     if (!["totem", "lantern", "flower"].includes(o.type)) return;
+    if (o.playerId === piece.playerId) return; // you cannot attack your own placed objects
     if (cheb(piece.pos, { x: o.x, y: o.y }) <= range && (moji || !losBlocked(state, piece.pos, { x: o.x, y: o.y }, false))) {
       objects.push(o);
     }
@@ -282,7 +286,7 @@ const STATUS = {
   baHalf: { label: "½ Damage", cls: "bg-stone-500 text-white" }
 };
 
-export function statuses(piece) {
+export function statuses(piece, state) {
   const out = [];
   const seen = new Set();
   (piece.effects || []).forEach((e) => {
@@ -293,6 +297,10 @@ export function statuses(piece) {
     }
   });
   const flags = piece.flags || {};
+  if (state && piece.kind === "hero") {
+    const marked = Object.values(state.heroes).some((h) => h.alive && h.defId === "henry" && h.flags && h.flags.markedId === piece.id);
+    if (marked && !seen.has("marked")) out.push({ label: "Marked", cls: "bg-orange-700 text-white" });
+  }
   if (flags.frenzy) out.push({ label: "Frenzy", cls: "bg-red-600 text-white" });
   if (flags.sleeping) out.push({ label: "Deep Sleep", cls: "bg-indigo-500 text-white" });
   if (flags.freeMove > 0) out.push({ label: "Free Move", cls: "bg-teal-600 text-white" });
@@ -310,7 +318,7 @@ export const ABILITY_UI = {
     u: { mode: "ally", range: 999, label: "Cloak Ally: pick an ally to turn invisible" }
   },
   ian: {
-    t: { mode: "sprint", label: "Sprint: click a square up to 10 spaces away in a straight line" },
+    t: { mode: "sprint", label: "Sprint: click a square EXACTLY 10 spaces away (straight or diagonal)" },
     u: { mode: "enemy", range: 10, label: "Stunning Blow: pick a target (10R)" }
   },
   crazy_eyes: {
@@ -332,25 +340,25 @@ export const ABILITY_UI = {
   frost: { t: null, u: null },
   irina: { t: null, u: null },
   swift_arrow: {
-    t: { mode: "enemy", range: 10, label: "Triple Shot: pick a target (10R)" },
-    u: { mode: "pos", range: 999, label: "Campfire: pick where to build it — teammates can teleport to it for 1 AP" }
+    t: { mode: "enemy", range: 10, label: "Triple Shot: pick a target (10R) — triple basic attack damage" },
+    u: { mode: "pos", range: 1, label: "Campfire: build it within 1 square of Swift Arrow — teammates teleport to it for 1 AP" }
   },
   old_man_jenkins: {
-    t: { mode: "ally", range: 999, includeSelf: true, label: "Fresh Vegetable: heal yourself or a teammate +4" },
+    t: { mode: "ally", range: 999, includeSelf: true, label: "Fresh Vegetable: give a vegetable item (+4 HP when they choose to eat it)" },
     u: null
   },
   doppelganger: { t: null, u: null },
   apollo: { t: "hidden", u: { mode: "enemy", range: 1, label: "Wrestling Takedown: pick an adjacent hero" } },
   telly: {
     t: { mode: "pos", range: 7, label: "Short Hop: click a square within 7" },
-    u: { mode: "any", range: 11, label: "Warp Beam: pick any character (11R) to damage/teleport" }
+    u: { mode: "any", range: 11, label: "Warp Beam: pick any character (11R) — then choose where they reappear" }
   },
   krabulon: {
-    t: { mode: "pos", range: 10, label: "Water Wave: pick the center of the 3×3 wave (10R)" },
-    u: null
+    t: { mode: "pos", range: 10, previewSplash: 1, label: "Water Wave: pick the center of the 3×3 wave (10R), then choose the direction" },
+    u: { mode: "pos", range: 8, previewSplash: 1, label: "Whirlpool: pick where it spawns (8R) — enemies within 5 take 5 and are pulled in" }
   },
   c137: {
-    t: { mode: "enemy", range: 4, label: "Grenade: pick a target (4R), splash 2" },
+    t: { mode: "pos", range: 4, previewSplash: 2, label: "Grenade: pick where it lands (4R) — 13 damage to everyone within 2 spaces" },
     u: { mode: "enemy", range: 10, label: "Dice Cannon: pick a target (10R)" }
   },
   machine_whisperer: { t: null, u: null },
@@ -381,14 +389,17 @@ export const ABILITY_UI = {
     t: { mode: "enemy", range: 20, label: "Snipe: pick a target (20R)" },
     u: null
   },
-  luminara: { t: null, u: null },
+  luminara: {
+    t: { mode: "ally", range: 999, includeSelf: true, label: "Celestial Guardian: pick the hero it protects — it absorbs their damage (8 HP)" },
+    u: null
+  },
   oathsmith: { t: null, u: null },
   max_fenrir: { t: null, u: null },
   bite_bite: { t: null, u: null },
   howey: { t: null, u: null },
-  uno: { t: "hidden", u: null },
-  jitter: { t: "hidden", u: null },
-  emerson: { t: "hidden", u: null },
+  uno: { t: null, u: null },
+  jitter: { t: null, u: null },
+  emerson: { t: null, u: null },
   traitor_joe: { t: null, u: null },
   lantern_keeper: {
     t: { mode: "pos", range: 1, label: "Place Lantern: pick a square within 1" },
@@ -407,10 +418,10 @@ export const ABILITY_UI = {
 // hero-specific extra action buttons (passive-powered).
 // target = null fires immediately; otherwise a targeting mode is entered.
 export const EXTRAS = {
-  camo: {
-    key: "camoVanish",
-    label: (p) => `Vanish (${(p.flags && p.flags.invisCharges) || 0})`,
-    enabled: (p) => ((p.flags && p.flags.invisCharges) || 0) > 0,
+  old_man_jenkins: {
+    key: "eatVegetable",
+    label: (p) => `Eat Vegetable +4 (${(p.flags && p.flags.vegetable) || 0})`,
+    enabled: (p) => (p.flags && p.flags.vegetable) > 0,
     target: null
   },
   doppelganger: {

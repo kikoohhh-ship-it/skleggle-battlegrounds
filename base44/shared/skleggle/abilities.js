@@ -1,7 +1,7 @@
-// Skleggle — abilities for the 37 heroes of the 2026 roster expansion.
-// Every handler receives (tk, s, action, piece, def) where tk is the engine
-// toolkit, and returns an error string on failure or null on success.
-// Handlers validate their own inputs before consuming the ability.
+// Skleggle — abilities for the 2026 roster expansion, updated per the
+// designer's 2026-10 feedback. Every handler receives (tk, s, action, piece,
+// def) where tk is the engine toolkit, and returns an error string on failure
+// or null on success. Handlers validate their own inputs before consuming.
 
 import { SUMMONS } from "./heroes.js";
 
@@ -24,15 +24,16 @@ function zoneOptions() {
 
 // ---------------------------------------------------------------- tacticals
 
-const summonGuardian = (tk, s, action, piece) => {
+const assignGuardian = (tk, s, action, piece) => {
   if (countNamedSummons(s, piece.id, "Celestial Guardian") >= 3) return "There are already 3 Celestial Guardians.";
+  const t = tk.validateTargetAlly(s, piece, action, 999, true);
+  if (t.error) return t.error;
+  const spot = tk.randomFreeNear(s, t.target.pos, 1);
+  if (!spot) return "No free square next to that hero.";
   tk.consumeAbility(s, action, "tactical");
-  const m = summonAdj(tk, s, piece, "celestial_guardian");
-  if (!m) {
-    tk.log(s, "No free square next to him — no guardian appears.");
-    return null;
-  }
-  tk.log(s, `${piece.name} summons a Celestial Guardian at (${m.pos.x}, ${m.pos.y}). (Provisional stats.)`);
+  const m = tk.summonUnit(s, piece, "celestial_guardian", spot);
+  t.target.flags.guardianId = m.id;
+  tk.log(s, `${piece.name} summons a Celestial Guardian at (${spot.x}, ${spot.y}) and assigns it to ${t.target.name} — it absorbs their damage (8 HP) and attacks for 4 within 6 spaces.`);
   return null;
 };
 
@@ -46,6 +47,9 @@ const flail = (tk, s, action, piece) => {
   return null;
 };
 
+const eventCancelInfo = () =>
+  "Event Cancel is reactive: when an event card is drawn during another team's turn and this hero's tactical is ready, you will be asked automatically whether to cancel it.";
+
 export const NEW_TACTICALS = {
   camo: (tk, s, action, piece) => {
     const t = tk.validateTargetEnemy(s, piece, action, 10, "tactical");
@@ -57,27 +61,29 @@ export const NEW_TACTICALS = {
   },
   ian: (tk, s, action, piece) => {
     const pos = action.pos;
-    if (!pos) return "Pick a square to sprint to.";
+    if (!pos) return "Pick a square exactly 10 spaces away (straight or diagonal).";
     const dx = pos.x - piece.pos.x;
     const dy = pos.y - piece.pos.y;
-    const straight = (dx === 0) !== (dy === 0);
-    const dist = Math.max(Math.abs(dx), Math.abs(dy));
-    if (!straight || dist < 1 || dist > 10) return "Sprint runs up to 10 spaces in a straight orthogonal line.";
+    const straight = dx === 0 || dy === 0;
+    const diag = Math.abs(dx) === Math.abs(dy);
+    if ((!straight && !diag) || Math.max(Math.abs(dx), Math.abs(dy)) !== 10) {
+      return "Sprint runs exactly 10 spaces in one straight or diagonal line — no more, no less.";
+    }
     const sx = Math.sign(dx);
     const sy = Math.sign(dy);
-    for (let i = 1; i <= dist; i++) {
+    for (let i = 1; i <= 10; i++) {
       const q = { x: piece.pos.x + sx * i, y: piece.pos.y + sy * i };
       if (!tk.inBounds(q.x, q.y)) return "That square is off the board.";
       if (tk.buildingAt(s, q.x, q.y) || tk.wallRecordAt(s, q.x, q.y)) return "A building or wall blocks the sprint.";
     }
     tk.consumeAbility(s, action, "tactical");
-    for (let i = 1; i <= dist; i++) {
+    for (let i = 1; i <= 10; i++) {
       piece.pos.x += sx;
       piece.pos.y += sy;
       tk.onEnter(s, piece);
       if (!piece.alive) break;
     }
-    if (piece.alive) tk.log(s, `${piece.name} sprints ${dist} spaces to (${piece.pos.x}, ${piece.pos.y})!`);
+    if (piece.alive) tk.log(s, `${piece.name} sprints the full 10 spaces to (${piece.pos.x}, ${piece.pos.y})!`);
     return null;
   },
   crazy_eyes: (tk, s, action, piece) => {
@@ -105,10 +111,10 @@ export const NEW_TACTICALS = {
     if (!last) return "Copycat needs a previous attack — basic attack someone first.";
     const copiedDef = s.catalog.heroes.find((d) => d.id === last.defId);
     if (!copiedDef) return "The copied hero is unknown.";
-    const act2 = { ...action, targetKind: last.targetKind, targetId: last.targetId, pieceKind: "hero", pieceId: piece.id };
+    const act2 = { ...action, targetKind: "hero", targetId: last.targetId, pieceKind: "hero", pieceId: piece.id };
     const err = tk.runTactical(s, act2, piece, copiedDef);
     if (err) return err;
-    tk.log(s, `${piece.name} uses Copycat — repeating ${copiedDef.name}'s ${copiedDef.tactical.name}!`);
+    tk.log(s, `${piece.name} uses Copycat — repeating ${last.name}'s ${copiedDef.tactical.name}!`);
     return null;
   },
   major_dan: (tk, s, action, piece) => {
@@ -127,7 +133,7 @@ export const NEW_TACTICALS = {
       tk.log(s, "No free square next to Frost — no buddy appears.");
       return null;
     }
-    tk.log(s, `${piece.name} summons a Blizzard Buddy at (${m.pos.x}, ${m.pos.y}). (Provisional stats.)`);
+    tk.log(s, `${piece.name} summons a Blizzard Buddy at (${m.pos.x}, ${m.pos.y}) — 7 HP, moves 5, attacks for 4 within 1 space.`);
     return null;
   },
   irina: (tk, s, action, piece) => {
@@ -138,15 +144,24 @@ export const NEW_TACTICALS = {
       tk.log(s, "No free square next to Irina — no dog appears.");
       return null;
     }
-    tk.log(s, `${piece.name} summons an Attack Dog at (${m.pos.x}, ${m.pos.y}). (Provisional stats.)`);
+    tk.log(s, `${piece.name} summons an Attack Dog at (${m.pos.x}, ${m.pos.y}) — 15 HP, moves 9, attacks for 7 within 1 space.`);
+    return null;
+  },
+  swift_arrow: (tk, s, action, piece) => {
+    const t = tk.validateTargetEnemy(s, piece, action, 10, "tactical");
+    if (t.error) return t.error;
+    tk.consumeAbility(s, action, "tactical");
+    const dmg = tk.resolveBA(s, piece) * 3;
+    tk.log(s, `${piece.name} fires a TRIPLE SHOT at ${t.target.name} — ${dmg} damage!`);
+    tk.applyDamage(s, t.ref, dmg, "tactical", self(piece), "Triple Shot");
     return null;
   },
   old_man_jenkins: (tk, s, action, piece) => {
     const t = tk.validateTargetAlly(s, piece, action, 999, true);
     if (t.error) return t.error;
     tk.consumeAbility(s, action, "tactical");
-    tk.heal(s, t.ref, 4);
-    tk.log(s, `${piece.name} hands ${t.target.name} a Fresh Vegetable — +4 HP.`);
+    t.target.flags.vegetable = (t.target.flags.vegetable || 0) + 1;
+    tk.log(s, `${piece.name} hands ${t.target.name} a Fresh Vegetable — it fills an item slot; use "Eat Vegetable" to heal 4 HP whenever they choose.`);
     return null;
   },
   doppelganger: (tk, s, action, piece) => {
@@ -157,7 +172,7 @@ export const NEW_TACTICALS = {
       tk.log(s, "No free square next to her — no clone appears.");
       return null;
     }
-    tk.log(s, `${piece.name} summons a Clone at (${m.pos.x}, ${m.pos.y}). (Provisional stats.)`);
+    tk.log(s, `${piece.name} summons a Clone at (${m.pos.x}, ${m.pos.y}).`);
     return null;
   },
   telly: (tk, s, action, piece) => {
@@ -172,18 +187,34 @@ export const NEW_TACTICALS = {
   },
   krabulon: (tk, s, action, piece) => {
     const pos = action.pos;
-    if (!pos) return "Pick the center square of the water wave.";
+    if (!pos) return "Pick the center square of the 3×3 water wave (within 10 spaces).";
     if (tk.cheb(pos, piece.pos) > 10) return "Water Wave reaches up to 10 spaces.";
     tk.consumeAbility(s, action, "tactical");
     tk.log(s, `${piece.name} sends a Water Wave crashing at (${pos.x}, ${pos.y})!`);
+    tk.setOptions(s, {
+      type: "options",
+      playerId: piece.playerId,
+      prompt: "Water Wave: which way does it shove everyone inside?",
+      options: [
+        { key: "pushN", label: "Push North (↑)" },
+        { key: "pushS", label: "Push South (↓)" },
+        { key: "pushE", label: "Push East (→)" },
+        { key: "pushW", label: "Push West (←)" },
+        { key: "pull", label: "Pull toward Krabulon" }
+      ],
+      meta: { about: "krabWave", heroId: piece.id, pos: { x: pos.x, y: pos.y } }
+    });
+    return null;
+  },
+  c137: (tk, s, action, piece) => {
+    const pos = action.pos;
+    if (!pos) return "Pick the square the grenade lands on (4R).";
+    if (tk.cheb(pos, piece.pos) > 4) return "The grenade reaches up to 4 spaces.";
+    tk.consumeAbility(s, action, "tactical");
+    tk.log(s, `${piece.name} lobs a Grenade at (${pos.x}, ${pos.y}) — 13 damage to everyone within 2 spaces!`);
     tk.allPieces(s).forEach((p) => {
-      if (p.playerId === piece.playerId) return;
-      if (Math.abs(p.pos.x - pos.x) > 1 || Math.abs(p.pos.y - pos.y) > 1) return;
-      tk.applyDamage(s, self(p), 5, "tactical", self(piece), "Water Wave");
-      if (tk.isAliveRef(s, self(p))) {
-        const dx = Math.sign(p.pos.x - piece.pos.x);
-        const dy = Math.sign(p.pos.y - piece.pos.y);
-        tk.pushPiece(s, self(p), dx || 1, dy, 3);
+      if (p.playerId !== piece.playerId && tk.cheb(p.pos, pos) <= 2) {
+        tk.applyDamage(s, self(p), 13, "tactical", self(piece), "Grenade");
       }
     });
     return null;
@@ -201,7 +232,7 @@ export const NEW_TACTICALS = {
       tk.log(s, "No free square next to the Machine Whisperer — no sentry appears.");
       return null;
     }
-    tk.log(s, `${piece.name} deploys a Sentry 1.0 at (${m.pos.x}, ${m.pos.y}). (Provisional stats.)`);
+    tk.log(s, `${piece.name} deploys a Sentry 1.0 at (${m.pos.x}, ${m.pos.y}) — 15 HP, one attack a turn for 7 at range 10.`);
     return null;
   },
   oakley: (tk, s, action, piece) => {
@@ -222,7 +253,7 @@ export const NEW_TACTICALS = {
     if (tk.buildingAt(s, pos.x, pos.y) || tk.wallRecordAt(s, pos.x, pos.y)) return "You cannot place the totem on a building or wall.";
     tk.consumeAbility(s, action, "tactical");
     s.objects.push({ id: "o" + s.nextId++, type: "totem", playerId: piece.playerId, ownerId: piece.id, x: pos.x, y: pos.y, hp: 10 });
-    tk.log(s, `${piece.name} places a Totem at (${pos.x}, ${pos.y}) — enemies must destroy it before basic attacking Hex.`);
+    tk.log(s, `${piece.name} places a Totem at (${pos.x}, ${pos.y}) — enemies must destroy it before basic attacking Hex. Neither team can attack their own totem.`);
     return null;
   },
   senshi: (tk, s, action, piece) => {
@@ -242,7 +273,7 @@ export const NEW_TACTICALS = {
     if (enemyHeroes.length <= 1) return "Blade Bind does not work while the enemy team has only one hero left.";
     tk.consumeAbility(s, action, "tactical");
     tk.addEffect(s, t.target, { kind: "banBA", vsPlayerId: piece.playerId, untilOwnTurnStartOf: piece.playerId });
-    tk.log(s, `${piece.name} binds ${t.target.name}'s blade — they cannot basic attack her team until after her next turn.`);
+    tk.log(s, `${piece.name} binds ${t.target.name}'s blade — they cannot basic attack her team until after her next turn (they can still be attacked normally).`);
     return null;
   },
   insectus: (tk, s, action, piece) => {
@@ -266,21 +297,21 @@ export const NEW_TACTICALS = {
     if (t.target.kind !== "hero") return "Mark Target needs an enemy hero.";
     tk.consumeAbility(s, action, "tactical");
     piece.flags.markedId = t.target.id;
-    tk.log(s, `${piece.name} marks ${t.target.name} — his team's basic attacks deal +2 damage to them until the mark changes.`);
+    tk.log(s, `${piece.name} marks ${t.target.name} — they now carry the MARK badge, and his team's basic attacks deal +2 damage to them until the mark changes.`);
     return null;
   },
   lord_of_extinction: (tk, s, action, piece) => {
     tk.setOptions(s, {
       type: "options",
       playerId: piece.playerId,
-      prompt: "Zone Lock: choose a zone — enemy heroes there cannot leave for 1 turn",
+      prompt: "Zone Lock: choose a zone — enemy heroes there cannot leave for 1 turn (not even with abilities)",
       options: zoneOptions(),
       meta: { about: "zoneLock", kind: "tactical", heroId: piece.id }
     });
     return null;
   },
-  luminara: summonGuardian,
-  oathsmith: summonGuardian,
+  luminara: assignGuardian,
+  oathsmith: assignGuardian,
   max_fenrir: (tk, s, action, piece) => {
     const enemies = tk.allPieces(s).filter((p) => p.playerId !== piece.playerId);
     if (!enemies.length) return "No enemy to dash to.";
@@ -302,21 +333,26 @@ export const NEW_TACTICALS = {
   bite_bite: flail,
   howey: flail,
   traitor_joe: (tk, s, action, piece) => {
-    const allies = teamHeroes(s, piece.playerId, piece.id);
-    if (!allies.length) return "No teammates to siphon from.";
+    const allies = teamHeroes(s, piece.playerId, piece.id).filter((a) => a.hp > 1);
     tk.consumeAbility(s, action, "tactical");
-    let stolen = 0;
-    allies.forEach((a) => {
-      const take = Math.min(3, a.hp - 1);
-      if (take > 0) {
-        a.hp -= take;
-        stolen += take;
-        tk.log(s, `${a.name} gives ${take} HP to the Siphon.`);
-      }
+    if (!allies.length) {
+      tk.log(s, "No teammate has HP to spare — the Siphon fizzles.");
+      return null;
+    }
+    const options = [];
+    allies.forEach((x) =>
+      [1, 2, 3].forEach((n) => {
+        if (x.hp - 1 >= n) options.push({ key: x.id + ":" + n, label: `${x.name} — ${n} HP` });
+      })
+    );
+    options.push({ key: "done", label: "Done siphoning" });
+    tk.setOptions(s, {
+      type: "options",
+      playerId: piece.playerId,
+      prompt: "Siphon: steal HP from teammates (you heal double what you steal). Pick as many times as you like.",
+      options,
+      meta: { about: "siphon", heroId: piece.id }
     });
-    const healAmt = stolen * 2;
-    if (healAmt > 0) tk.heal(s, self(piece), healAmt);
-    tk.log(s, `${piece.name} siphons ${stolen} HP total and heals ${healAmt}.`);
     return null;
   },
   lantern_keeper: (tk, s, action, piece) => {
@@ -326,25 +362,42 @@ export const NEW_TACTICALS = {
     if (tk.buildingAt(s, pos.x, pos.y) || tk.wallRecordAt(s, pos.x, pos.y)) return "You cannot place the lantern on a building or wall.";
     tk.consumeAbility(s, action, "tactical");
     s.objects.push({ id: "o" + s.nextId++, type: "lantern", playerId: piece.playerId, ownerId: piece.id, x: pos.x, y: pos.y, hp: 7 });
-    tk.log(s, `${piece.name} places a Lantern at (${pos.x}, ${pos.y}) — allies within 2 spaces gain +3 basic attack range.`);
+    tk.log(s, `${piece.name} places a Lantern at (${pos.x}, ${pos.y}) — allies within 2 spaces gain +3 basic attack range (the amber ring shows who is buffed).`);
     return null;
   },
   olaf: (tk, s, action, piece) => {
     const t = tk.validateTargetAny(s, piece, action, 1);
     if (t.error) return t.error;
+    if (action.offBoard) {
+      tk.consumeAbility(s, action, "tactical");
+      tk.log(s, `${piece.name} hurls ${t.target.name} clean off the board!`);
+      tk.applyDamage(s, t.ref, 5, "tactical", self(piece), "thrown off the board");
+      if (tk.isAliveRef(s, t.ref)) tk.respawn(s, t.target);
+      return null;
+    }
     const pos = action.pos;
-    if (!pos) return "Pick where to throw them (up to 10 spaces).";
+    if (!pos) return "Pick where to throw them (up to 10 spaces) — or use the off-board throw.";
     if (tk.cheb(pos, piece.pos) > 10) return "Throw reaches up to 10 spaces.";
-    if (!tk.inBounds(pos.x, pos.y)) return "That square is off the board.";
-    if (tk.buildingAt(s, pos.x, pos.y) || tk.wallRecordAt(s, pos.x, pos.y)) return "You cannot throw them into a building or wall.";
+    if (!tk.inBounds(pos.x, pos.y)) return "That square is off the board (use the off-board throw).";
     tk.consumeAbility(s, action, "tactical");
+    const blockedLanding = tk.buildingAt(s, pos.x, pos.y) || tk.wallRecordAt(s, pos.x, pos.y);
+    if (blockedLanding) {
+      tk.log(s, `${piece.name} hurls ${t.target.name} into an obstacle at (${pos.x}, ${pos.y}) — 10 damage!`);
+      tk.applyDamage(s, t.ref, 10, "tactical", self(piece), "thrown into an obstacle");
+      if (tk.isAliveRef(s, t.ref)) {
+        const spot = tk.randomFreeNear(s, pos, 3);
+        if (spot) tk.teleportTo(s, t.target, spot);
+      }
+      return null;
+    }
+    const victims = tk.allPieces(s).filter((v) => v.id !== t.target.id && v.playerId !== piece.playerId && v.pos.x === pos.x && v.pos.y === pos.y);
     tk.log(s, `${piece.name} hurls ${t.target.name} to (${pos.x}, ${pos.y})!`);
     tk.teleportTo(s, t.target, pos);
-    tk.allPieces(s).forEach((v) => {
-      if (v.id !== t.target.id && v.playerId !== piece.playerId && v.pos.x === pos.x && v.pos.y === pos.y) {
-        tk.applyDamage(s, self(v), 10, "tactical", self(piece), "hit by a thrown character");
-      }
-    });
+    if (victims.length) {
+      tk.log(s, `${t.target.name} crashes into ${victims.map((v) => v.name).join(", ")} — 10 damage to everyone involved!`);
+      victims.forEach((v) => tk.applyDamage(s, self(v), 10, "tactical", self(piece), "hit by a thrown character"));
+      if (tk.isAliveRef(s, t.ref)) tk.applyDamage(s, t.ref, 10, "tactical", self(piece), "thrown into an enemy");
+    }
     return null;
   },
   blood_moon: (tk, s, action, piece) => {
@@ -354,7 +407,10 @@ export const NEW_TACTICALS = {
     tk.log(s, `${piece.name} drags ${t.target.name} closer with Grave Pull!`);
     tk.pullToward(s, t.ref, piece.pos, 4);
     return null;
-  }
+  },
+  uno: eventCancelInfo,
+  jitter: eventCancelInfo,
+  emerson: eventCancelInfo
 };
 
 // ---------------------------------------------------------------- ultimates
@@ -425,7 +481,7 @@ export const NEW_ULTIMATES = {
     piece.flags.frenzy = true;
     tk.addEffect(s, piece, { kind: "ba", value: 3, fromFrenzy: true });
     tk.addEffect(s, piece, { kind: "moveMult", value: 2, fromFrenzy: true });
-    tk.log(s, `${piece.name} enters a FRENZY — +3 basic attack damage and double movement while an enemy stays within 10 spaces!`);
+    tk.log(s, `${piece.name} enters a FRENZY — +3 basic attack damage and double movement! It persists while an enemy stays within 10 spaces at the end of his turns.`);
     return null;
   },
   rudy: (tk, s, action, piece) => {
@@ -476,12 +532,17 @@ export const NEW_ULTIMATES = {
       tk.log(s, "No free square next to Irina — no elephant appears.");
       return null;
     }
-    tk.log(s, `${piece.name} summons a War Elephant at (${m.pos.x}, ${m.pos.y}). (Provisional stats.)`);
+    tk.addEffect(s, piece, { kind: "moveAdd", value: 1, elephant: true });
+    tk.addEffect(s, piece, { kind: "ba", value: 1, elephant: true });
+    piece.flags.elephantDebt = 0;
+    piece.flags.trampleUsed = false;
+    tk.log(s, `${piece.name} mounts her War Elephant at (${m.pos.x}, ${m.pos.y}) — +1 movement and +1 basic attack damage while it lives, trampling enemies she moves through (6 damage, once per turn). It collapses after she takes 20 HP.`);
     return null;
   },
   swift_arrow: (tk, s, action, piece) => {
     const pos = action.pos;
     if (!pos) return "Pick where to build the campfire.";
+    if (tk.cheb(pos, piece.pos) > 1) return "The campfire must be built within 1 square of Swift Arrow.";
     if (!tk.inBounds(pos.x, pos.y)) return "That square is off the board.";
     if (tk.buildingAt(s, pos.x, pos.y) || tk.wallRecordAt(s, pos.x, pos.y)) return "You cannot build it on a building or wall.";
     tk.consumeAbility(s, action, "ultimate");
@@ -527,39 +588,56 @@ export const NEW_ULTIMATES = {
     tk.consumeAbility(s, action, "ultimate");
     tk.log(s, `${piece.name} fires his Warp Beam at ${t.target.name}!`);
     if (t.target.playerId !== piece.playerId) tk.applyDamage(s, t.ref, 5, "ultimate", self(piece), "Warp Beam");
-    if (tk.isAliveRef(s, t.ref)) {
-      const spot = tk.randomFreeNear(s, piece.pos, 1);
-      if (spot) {
-        tk.teleportTo(s, t.target, spot);
-        tk.log(s, `${t.target.name} reappears next to Telly at (${spot.x}, ${spot.y}).`);
-      } else {
-        tk.log(s, "No free square next to Telly — the teleport fizzles.");
-      }
-    }
+    if (!tk.isAliveRef(s, t.ref)) return null;
+    tk.setOptions(s, {
+      type: "options",
+      playerId: piece.playerId,
+      prompt: `Warp Beam: where does ${t.target.name} reappear?`,
+      options: [
+        { key: "beside", label: "Right next to Telly" },
+        { key: "nearOrigin", label: "Within 7 spaces of where they stood" },
+        { key: "offBoard", label: "Off the board (-5, they respawn)" }
+      ],
+      meta: { about: "tellyWarp", heroId: piece.id, targetKind: t.target.kind, targetId: t.target.id, origin: { x: t.target.pos.x, y: t.target.pos.y } }
+    });
     return null;
   },
   krabulon: (tk, s, action, piece) => {
+    const pos = action.pos;
+    if (!pos) return "Pick where the whirlpool spawns (within 8 spaces of Krabulon).";
+    if (tk.cheb(pos, piece.pos) > 8) return "The whirlpool must spawn within 8 spaces of Krabulon.";
     tk.consumeAbility(s, action, "ultimate");
-    tk.log(s, `${piece.name} opens a WHIRLPOOL!`);
+    tk.log(s, `${piece.name} opens a WHIRLPOOL at (${pos.x}, ${pos.y}) — everything within 5 spaces is dragged in!`);
     tk.allPieces(s).forEach((p) => {
-      if (p.playerId === piece.playerId || tk.cheb(p.pos, piece.pos) > 8) return;
+      if (p.playerId === piece.playerId) return;
+      if (tk.cheb(p.pos, pos) > 5) return;
       tk.applyDamage(s, self(p), 5, "ultimate", self(piece), "Whirlpool");
-      if (tk.isAliveRef(s, self(p))) tk.pullToward(s, self(p), piece.pos, 3);
+      if (tk.isAliveRef(s, self(p))) tk.pullToward(s, self(p), pos, 3);
     });
     return null;
   },
   machine_whisperer: (tk, s, action, piece) => {
     const sentry = Object.values(s.summons).find((m) => m.alive && m.ownerId === piece.id && m.summonKey === "sentry_1");
-    if (!sentry) return "Deploy a Sentry 1.0 first.";
     tk.consumeAbility(s, action, "ultimate");
+    if (!sentry) {
+      const m = summonAdj(tk, s, piece, "sentry_2");
+      if (!m) {
+        tk.log(s, "No free square next to the Machine Whisperer — no robot appears.");
+        return null;
+      }
+      tk.log(s, `${piece.name} builds a SENTRY 2.0 from scratch — 20 HP, moves 4, attacks every turn for 14 at range 7.`);
+      return null;
+    }
     const d = SUMMONS.sentry_2;
     sentry.summonKey = "sentry_2";
     sentry.name = d.name;
-    sentry.maxHp = d.hp;
-    sentry.hp = d.hp;
+    sentry.maxHp += 20;
+    sentry.hp += 20;
+    sentry.movement = d.movement;
+    sentry.actions = d.actions;
     sentry.range = d.range;
     sentry.baDamage = JSON.parse(JSON.stringify(d.baDamage));
-    tk.log(s, `${piece.name} upgrades the sentry to SENTRY 2.0 — ${d.hp}hp, range ${d.range}, BA ${d.baDamage.value}!`);
+    tk.log(s, `${piece.name} upgrades the sentry to SENTRY 2.0 — it stands up with +20 HP, moves 4, attacks every turn for 14 at range 7!`);
     return null;
   },
   oakley: (tk, s, action, piece) => {
@@ -590,7 +668,7 @@ export const NEW_ULTIMATES = {
     victim.tacticalUsed = false;
     victim.ultimateUsed = false;
     s.turn.possession = { heroId: victim.id, actionsLeft: 4 };
-    tk.log(s, `${piece.name} POSSESSES ${victim.name} — perform up to 4 actions as them (their ability tokens are not spent). Click them on the board!`);
+    tk.log(s, `${piece.name} POSSESSES ${victim.name} — perform up to 4 actions as them, including attacking their own teammates (their ability tokens are not spent). Click them on the board!`);
     return null;
   },
   ambrosia: (tk, s, action, piece) => {
@@ -632,7 +710,7 @@ export const NEW_ULTIMATES = {
     tk.setOptions(s, {
       type: "options",
       playerId: piece.playerId,
-      prompt: "Summon Skeleton Crew: choose a zone to summon 2 Skeleton Pirates in",
+      prompt: "Summon Skeleton Crew: choose a zone — 5 Skeleton Pirates rise there, sharing one 25 HP pool",
       options: zoneOptions(),
       meta: { about: "skeletons", kind: "ultimate", heroId: piece.id }
     });
@@ -654,7 +732,7 @@ export const NEW_ULTIMATES = {
     teamHeroes(s, piece.playerId).forEach((a) => {
       if (tk.cheb(a.pos, piece.pos) <= 3) tk.addEffect(s, a, { kind: "baImmune", untilOwnTurnStartOf: piece.playerId });
     });
-    tk.log(s, `${piece.name} extends his Shell Shelter — he and allies within 3 spaces cannot take basic attack damage until after his next turn.`);
+    tk.log(s, `${piece.name} extends his Shell Shelter — he and allies within 3 spaces (see the circle) cannot take basic attack damage until after his next turn.`);
     return null;
   },
   luminara: (tk, s, action, piece) => {
@@ -664,7 +742,7 @@ export const NEW_ULTIMATES = {
       tk.log(s, "No free square next to her — no warden appears.");
       return null;
     }
-    tk.log(s, `${piece.name} summons a Celestial Warden at (${m.pos.x}, ${m.pos.y}). (Provisional stats.)`);
+    tk.log(s, `${piece.name} summons a Celestial Warden at (${m.pos.x}, ${m.pos.y}) — 20 HP, 15 damage, range 2, moves 10.`);
     return null;
   },
   oathsmith: (tk, s, action, piece) => {
@@ -674,7 +752,7 @@ export const NEW_ULTIMATES = {
       tk.log(s, "No free square next to him — no warden appears.");
       return null;
     }
-    tk.log(s, `${piece.name} summons a Celestial Warden at (${m.pos.x}, ${m.pos.y}). (Provisional stats.)`);
+    tk.log(s, `${piece.name} summons a Celestial Warden at (${m.pos.x}, ${m.pos.y}).`);
     return null;
   },
   max_fenrir: (tk, s, action, piece) => {
@@ -737,7 +815,7 @@ export const NEW_ULTIMATES = {
     if (t.target.kind !== "hero") return "Cursed Ground needs an enemy hero.";
     tk.consumeAbility(s, action, "ultimate");
     tk.addEffect(s, t.target, { kind: "cursedGround", turns: 2 });
-    tk.log(s, `${piece.name} lays Cursed Ground under ${t.target.name} — every space they move costs 3 HP for 2 of their turns.`);
+    tk.log(s, `${piece.name} lays Cursed Ground under ${t.target.name} — every space they move, for ANY reason, costs 3 HP for 2 of their turns.`);
     return null;
   }
 };
@@ -746,13 +824,6 @@ export const NEW_ULTIMATES = {
 // Hero-specific passive actions surfaced as buttons. Each takes (tk, s, action, piece).
 
 export const EXTRA_ACTIONS = {
-  camoVanish: (tk, s, action, piece) => {
-    if (!(piece.flags.invisCharges > 0)) return "No vanish charges yet — lose 12 more HP first.";
-    piece.flags.invisCharges--;
-    tk.addEffect(s, piece, { kind: "invisible", untilOwnTurnStartOf: piece.playerId });
-    tk.log(s, `${piece.name} vanishes — untouchable until his next turn!`);
-    return null;
-  },
   mirrorDie: (tk, s, action, piece) => {
     if ((piece.flags.mirrorUses || 0) >= 2) return "Mirror Die can only be used twice per game.";
     piece.flags.mirrorUses = (piece.flags.mirrorUses || 0) + 1;
@@ -811,6 +882,13 @@ export const EXTRA_ACTIONS = {
     piece.ultimateUsed = true;
     tk.teleportTo(s, piece, dest);
     tk.log(s, `${piece.name} uses Shadow Return — back to his starting square, no action spent!`);
+    return null;
+  },
+  eatVegetable: (tk, s, action, piece) => {
+    if (!(piece.flags.vegetable > 0)) return "No vegetable in the item slot.";
+    piece.flags.vegetable--;
+    tk.heal(s, self(piece), 4);
+    tk.log(s, `${piece.name} eats their Fresh Vegetable — +4 HP.`);
     return null;
   },
   campfireTeleport: (tk, s, action, piece) => {
@@ -879,6 +957,156 @@ export function applyChoice(tk, s, action) {
     return null;
   }
 
+  // Apollo's Slip: take the hit or roll to dodge
+  if (meta.about === "apolloSlip") {
+    const t = s.heroes[meta.targetId];
+    s.pendingChoice = null;
+    if (!t || !t.alive) return null;
+    const atk = { kind: meta.attackerKind, id: meta.attackerId };
+    if (opt.key === "dodge") {
+      const d = tk.defOf(s, t);
+      const r = tk.roll(s);
+      if (r >= 4) {
+        t.tacticalTokens = Math.max(0, t.tacticalTokens - d.tactical.cooldown);
+        t.tacticalUsed = true;
+        tk.log(s, `${t.name} uses Slip — rolls a ${r} and dodges the attack!`);
+      } else {
+        tk.log(s, `${t.name}'s Slip fails (rolled ${r}) — the attack connects!`);
+        tk.applyDamage(s, { kind: "hero", id: t.id }, meta.dmg, "basic", atk, meta.note);
+      }
+    } else {
+      tk.log(s, `${t.name} accepts the hit.`);
+      tk.applyDamage(s, { kind: "hero", id: t.id }, meta.dmg, "basic", atk, meta.note);
+    }
+    return null;
+  }
+
+  // Telly's Warp Beam destination
+  if (meta.about === "tellyWarp") {
+    const victim = tk.getPiece(s, meta.targetKind, meta.targetId);
+    const telly = s.heroes[meta.heroId];
+    s.pendingChoice = null;
+    if (!victim || !victim.alive) return null;
+    if (opt.key === "beside") {
+      const spot = tk.randomFreeNear(s, telly.pos, 1);
+      if (spot) {
+        tk.teleportTo(s, victim, spot);
+        tk.log(s, `${victim.name} reappears next to Telly at (${spot.x}, ${spot.y}).`);
+      } else {
+        tk.log(s, "No free square next to Telly — the teleport fizzles.");
+      }
+    } else if (opt.key === "offBoard") {
+      tk.applyDamage(s, self(victim), 5, "ultimate", self(telly), "warped off the board");
+      if (tk.isAliveRef(s, self(victim))) tk.respawn(s, victim);
+    } else {
+      s.pendingPos = {
+        type: "tellyWarpDest",
+        playerId: pc.playerId,
+        heroId: meta.heroId,
+        targetKind: meta.targetKind,
+        targetId: meta.targetId,
+        origin: meta.origin,
+        prompt: `Warp Beam: pick ${victim.name}'s new square (within 7 spaces of where they stood).`
+      };
+      tk.log(s, `Pick ${victim.name}'s warp destination.`);
+    }
+    return null;
+  }
+
+  // Krabulon's Water Wave direction
+  if (meta.about === "krabWave") {
+    const pos = meta.pos;
+    const krab = s.heroes[meta.heroId];
+    s.pendingChoice = null;
+    const dir = { pushN: [0, -1], pushS: [0, 1], pushE: [1, 0], pushW: [-1, 0] }[opt.key];
+    tk.log(s, `The water wave crashes ${opt.key === "pull" ? "and drags everyone toward Krabulon" : "in the chosen direction"}!`);
+    tk.allPieces(s).forEach((p) => {
+      if (p.playerId === pc.playerId) return;
+      if (Math.abs(p.pos.x - pos.x) > 1 || Math.abs(p.pos.y - pos.y) > 1) return;
+      tk.applyDamage(s, self(p), 5, "tactical", self(krab), "Water Wave");
+      if (tk.isAliveRef(s, self(p))) {
+        if (dir) tk.pushPiece(s, self(p), dir[0], dir[1], 3);
+        else tk.pullToward(s, self(p), krab.pos, 3);
+      }
+    });
+    return null;
+  }
+
+  // Traitor Joe's Siphon: keep picking until Done
+  if (meta.about === "siphon") {
+    if (!hero || !hero.alive) {
+      s.pendingChoice = null;
+      return null;
+    }
+    if (opt.key === "done") {
+      s.pendingChoice = null;
+      tk.log(s, `${hero.name} finishes the Siphon.`);
+      return null;
+    }
+    const [hid, amtStr] = opt.key.split(":");
+    const a = s.heroes[hid];
+    const amt = Number(amtStr);
+    if (a && a.alive && amt > 0 && a.hp > 1) {
+      const take = Math.min(amt, a.hp - 1);
+      a.hp -= take;
+      tk.heal(s, self(hero), take * 2);
+      tk.log(s, `${hero.name} siphons ${take} HP from ${a.name} and heals ${take * 2}.`);
+    }
+    const rest = Object.values(s.heroes).filter((x) => x.alive && x.playerId === hero.playerId && x.id !== hero.id && x.hp > 1);
+    if (!rest.length) {
+      s.pendingChoice = null;
+      return null;
+    }
+    const options = [];
+    rest.forEach((x) =>
+      [1, 2, 3].forEach((n) => {
+        if (x.hp - 1 >= n) options.push({ key: x.id + ":" + n, label: `${x.name} — ${n} HP` });
+      })
+    );
+    options.push({ key: "done", label: "Done siphoning" });
+    s.pendingChoice = { type: "options", playerId: pc.playerId, prompt: "Siphon: steal more HP?", options, meta: { about: "siphon", heroId: hero.id } };
+    return null;
+  }
+
+  // Max Fenrir's Territorial reaction
+  if (meta.about === "fenrir") {
+    s.pendingChoice = null;
+    if (!hero || !hero.alive) return null;
+    if (opt.key === "move") {
+      const budget = tk.effMovement(s, hero);
+      s.pendingPos = {
+        type: "fenrirMove",
+        playerId: pc.playerId,
+        heroId: hero.id,
+        budget,
+        prompt: `Territorial: pick where ${hero.name} moves (up to ${budget} spaces — free, no action spent).`
+      };
+      tk.log(s, `${hero.name} gets a free Territorial move.`);
+    } else {
+      tk.log(s, `${hero.name} stays put.`);
+    }
+    return null;
+  }
+
+  // Bite Bite's Shadow Step choice
+  if (meta.about === "biteFollow") {
+    s.pendingChoice = null;
+    if (!hero || !hero.alive) return null;
+    if (opt.key === "follow") {
+      const target = tk.getPiece(s, meta.targetKind, meta.targetId);
+      if (target && target.alive) {
+        const spot = tk.randomFreeNear(s, target.pos, 1);
+        if (spot) {
+          tk.teleportTo(s, hero, spot);
+          tk.log(s, `${hero.name} shadow-steps after ${target.name}!`);
+        }
+      }
+    } else {
+      tk.log(s, `${hero.name} lets them go.`);
+    }
+    return null;
+  }
+
   if (!hero || !hero.alive) return "That hero is gone.";
   const z = Number(String(opt.key).slice(1));
   if (![1, 2, 3, 4, 5, 6].includes(z)) return "Unknown zone.";
@@ -890,7 +1118,7 @@ export function applyChoice(tk, s, action) {
         tk.addEffect(s, p, { kind: "zoneLock", zone: z, untilOwnTurnStartOf: pc.playerId });
       }
     });
-    tk.log(s, `${hero.name} locks Zone ${z} — enemy heroes inside cannot leave for 1 turn.`);
+    tk.log(s, `${hero.name} locks Zone ${z} — enemy heroes inside cannot leave for 1 turn, by any means.`);
     s.pendingChoice = null;
     return null;
   }
@@ -914,13 +1142,18 @@ export function applyChoice(tk, s, action) {
 
   if (meta.about === "skeletons") {
     let summoned = 0;
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < 5; i++) {
       const spot = tk.randomFreeInZone(s, z);
       if (!spot) break;
       tk.summonUnit(s, hero, "skeleton_pirate", spot);
       summoned++;
     }
-    tk.log(s, `${hero.name} summons ${summoned} Skeleton Pirate${summoned === 1 ? "" : "s"} in Zone ${z}. (Provisional stats.)`);
+    s.skelPools = s.skelPools || {};
+    s.skelPools[hero.id] = 25;
+    Object.values(s.summons).forEach((m) => {
+      if (m.alive && m.ownerId === hero.id && m.summonKey === "skeleton_pirate") m.hp = 25;
+    });
+    tk.log(s, `${hero.name} summons ${summoned} Skeleton Pirate${summoned === 1 ? "" : "s"} in Zone ${z} — they share one 25 HP pool, move 5, and attack for 5 every turn.`);
     s.pendingChoice = null;
     return null;
   }

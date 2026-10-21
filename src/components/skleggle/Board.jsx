@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Skull, Flame, Plus, Minus, Maximize } from "lucide-react";
-import { BOARD_W, BOARD_H, CELL, ZONE_COLORS, zoneAt, k, initials, statuses } from "@/lib/skleggle";
+import { BOARD_W, BOARD_H, CELL, ZONE_COLORS, zoneAt, k, initials, statuses, losBlocked } from "@/lib/skleggle";
 import { cn } from "@/lib/utils";
 
 const ZONE_LIST = [
@@ -20,10 +20,11 @@ const HL_STYLE = {
   coals: { dot: true, color: "rgba(249,115,22,.9)" },
   wall: { dot: true, color: "rgba(120,113,108,.95)" },
   burn: { ring: true, color: "rgba(249,115,22,.95)" },
-  ally: { ring: true, color: "rgba(124,58,237,.95)" }
+  ally: { ring: true, color: "rgba(124,58,237,.95)" },
+  preview: { ring: true, color: "rgba(14,165,233,.9)" }
 };
 
-export default function Board({ state, highlights, onCell, selectedId }) {
+export default function Board({ state, highlights, onCell, onHover, selectedId }) {
   const wrapRef = useRef(null);
   const dragRef = useRef(null);
   const tapHandledRef = useRef(false);
@@ -82,12 +83,19 @@ export default function Board({ state, highlights, onCell, selectedId }) {
   };
   const onPointerMove = (e) => {
     const d = dragRef.current;
+    if (d && !d.moved && onHover && wrapRef.current) {
+      const rect = wrapRef.current.getBoundingClientRect();
+      const hx = Math.floor((e.clientX - rect.left - view.x) / (CELL * view.scale));
+      const hy = Math.floor((e.clientY - rect.top - view.y) / (CELL * view.scale));
+      onHover(hx >= 0 && hx < BOARD_W && hy >= 0 && hy < BOARD_H ? { x: hx, y: hy } : null);
+    }
     if (!d) return;
     const dx = e.clientX - d.sx;
     const dy = e.clientY - d.sy;
     if (Math.abs(dx) + Math.abs(dy) > 6) {
       d.moved = true;
       lastDraggedRef.current = true;
+      if (onHover) onHover(null);
     }
     if (d.moved) setView((v) => ({ ...v, x: d.vx + dx, y: d.vy + dy }));
   };
@@ -271,6 +279,38 @@ export default function Board({ state, highlights, onCell, selectedId }) {
               }}
             />
           ))}
+          {/* aura overlays: Turtinator's shell circle + lantern buff radius */}
+          {pieces.filter((q) => q.kind === "hero" && q.defId === "turtinator").map((q) => {
+            const r = (q.effects || []).some((e) => e.kind === "baImmune") ? 3 : 2;
+            return (
+              <div
+                key={"shell" + q.id}
+                className="absolute pointer-events-none rounded-full"
+                style={{
+                  left: q.pos.x * CELL + CELL / 2 - ((2 * r + 1) * CELL) / 2,
+                  top: q.pos.y * CELL + CELL / 2 - ((2 * r + 1) * CELL) / 2,
+                  width: (2 * r + 1) * CELL,
+                  height: (2 * r + 1) * CELL,
+                  border: "2px dashed rgba(13,148,136,.75)",
+                  background: "rgba(13,148,136,.07)"
+                }}
+              />
+            );
+          })}
+          {state.objects.filter((o) => o.type === "lantern").map((o) => (
+            <div
+              key={"lring" + o.id}
+              className="absolute pointer-events-none rounded-full"
+              style={{
+                left: o.x * CELL + CELL / 2 - (5 * CELL) / 2,
+                top: o.y * CELL + CELL / 2 - (5 * CELL) / 2,
+                width: 5 * CELL,
+                height: 5 * CELL,
+                border: "2px dashed rgba(245,158,11,.7)",
+                background: "rgba(245,158,11,.06)"
+              }}
+            />
+          ))}
           {/* totems, lanterns, flowers, campfires */}
           {state.objects.filter((o) => ["totem", "lantern", "flower", "campfire"].includes(o.type)).map((o) => (
             <div
@@ -327,7 +367,11 @@ export default function Board({ state, highlights, onCell, selectedId }) {
               style={{
                 left: p.pos.x * CELL + 4 + (p._si - (stackInfo[k(p.pos.x, p.pos.y)].total - 1) / 2) * 9,
                 top: p.pos.y * CELL + 2,
-                width: CELL - 8
+                width: CELL - 8,
+                borderRadius: 999,
+                boxShadow: pieces.some((l) => l.kind === "hero" && l.defId === "lantern_keeper" && l.playerId !== p.playerId && !losBlocked(state, l.pos, p.pos, false))
+                  ? "0 0 0 3px rgba(234,179,8,.85), 0 0 12px rgba(234,179,8,.8)"
+                  : undefined
               }}
             >
               <div
@@ -355,7 +399,7 @@ export default function Board({ state, highlights, onCell, selectedId }) {
                   }}
                 />
               </div>
-              {statuses(p).slice(0, 3).map((s, i) => (
+              {statuses(p, state).slice(0, 3).map((s, i) => (
                 <span
                   key={i}
                   className={cn("absolute -top-1 left-0 text-[7px] font-bold px-1 rounded-sm whitespace-nowrap", s.cls)}
