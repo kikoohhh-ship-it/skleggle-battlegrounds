@@ -38,6 +38,12 @@ export default function Home() {
       } else {
         navigate("/game/" + res.gameId);
       }
+    } catch (e) {
+      toast({
+        title: "Could not create the game",
+        description: e.message || "The game server is unavailable right now.",
+        variant: "destructive"
+      });
     } finally {
       setBusy(false);
     }
