@@ -187,7 +187,8 @@ ok("fenrir pendingPos", s.pendingPos && s.pendingPos.type === "fenrirMove");
 const dest = { x: fen.pos.x, y: fen.pos.y + 1 };
 if (!blocked(dest.x, dest.y)) {
   step({ type: "resolvePos", playerId: "p0", pos: dest });
-  ok("fenrir moved for free, AP untouched", fen.pos.x === dest.x && fen.pos.y === dest.y && fen.actionsLeft === 4);
+  const fen2 = H("max_fenrir");
+  ok("fenrir moved for free, AP untouched", fen2.pos.x === dest.x && fen2.pos.y === dest.y && fen2.actionsLeft === 4);
 }
 step({ type: "endTurn", playerId: cur() });
 console.log("ALL SMOKE CHECKS PASSED");

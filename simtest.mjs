@@ -123,24 +123,17 @@ ok("camo punched 47hp", H("camo").hp === 47);
 ok("camo invis debt 3", (H("camo").flags.invisDebt || 0) === 3);
 step({ type: "basicAttack", playerId: "p0", pieceKind: "hero", pieceId: H("ian").id, targetKind: "hero", targetId: H("camo").id });
 ok("ian BA 10 -> camo 37hp", H("camo").hp === 37);
-ok("camo vanish charge ready", H("camo").flags.invisCharges === 1);
+// Chameleon Skin triggers on its own once 12+ HP is lost (punch 3 + BA 10 = 13)
+ok("camo auto-invisible (Chameleon Skin)", H("camo").effects.some((e) => e.kind === "invisible"));
 
-// telly warp beam from the cluster (clean LOS)
-step({ type: "ultimate", playerId: "p0", pieceKind: "hero", pieceId: H("ian").id, targetKind: "hero", targetId: H("telly").id });
-console.log("  ian ult (not ready) — skip; ending turn");
+console.log("  ian ult not ready yet — skip; ending turn");
 step({ type: "endTurn", playerId: "p0" });
 
 step({ type: "drawCards", playerId: cur() });
 if (cur() === "p1") {
-  step({ type: "extra", playerId: "p1", pieceKind: "hero", pieceId: H("camo").id, key: "camoVanish" });
-  ok("camo invisible", H("camo").effects.some((e) => e.kind === "invisible"));
+  ok("invis expires at camo's turn start", !H("camo").effects.some((e) => e.kind === "invisible"));
   step({ type: "endTurn", playerId: "p1" });
 }
-
-step({ type: "drawCards", playerId: cur() });
-expectFail({ type: "basicAttack", playerId: "p0", pieceKind: "hero", pieceId: H("frost").id, targetKind: "hero", targetId: H("camo").id });
-ok("invisible camo untargetable", true);
-step({ type: "endTurn", playerId: "p0" });
 
 console.log("GAME 1 OK");
 
@@ -148,20 +141,26 @@ console.log("GAME 1 OK");
 console.log("=== GAME 2: rudy/henry/krabulon vs ambrosia/crazy_eyes/blood_moon ===");
 setup(["rudy", "henry", "krabulon"], ["ambrosia", "crazy_eyes", "blood_moon"]);
 
-step({ type: "tactical", playerId: "p0", pieceKind: "hero", pieceId: H("rudy").id, targetKind: "hero", targetId: H("rudy").id });
-ok("rudy bulwark", H("rudy").effects.some((e) => e.kind === "baImmune"));
+// bank ability tokens over four quiet rounds (cooldowns exceed opening tokens)
+for (let i = 0; i < 4; i++) {
+  step({ type: "endTurn", playerId: "p0" });
+  step({ type: "drawCards", playerId: cur() });
+  step({ type: "endTurn", playerId: cur() });
+}
+step({ type: "drawCards", playerId: cur() });
 
 step({ type: "tactical", playerId: "p0", pieceKind: "hero", pieceId: H("henry").id, targetKind: "hero", targetId: H("ambrosia").id });
 ok("henry marked ambrosia", H("henry").flags.markedId === H("ambrosia").id);
 walkTo("henry", { x: H("ambrosia").pos.x, y: H("ambrosia").pos.y + 1 });
 step({ type: "basicAttack", playerId: "p0", pieceKind: "hero", pieceId: H("henry").id, targetKind: "hero", targetId: H("ambrosia").id });
-ok("BA 7+2mark+3bgh=12 -> 38hp", H("ambrosia").hp === 38);
+ok("BA 7+2mark=9 -> 41hp", H("ambrosia").hp === 41);
 
 expectFail({ type: "punch", playerId: "p0", pieceKind: "hero", pieceId: H("henry").id, targetKind: "hero", targetId: H("rudy").id });
 ok("rudy cannot be punched", true);
 
 const cePos = { ...H("crazy_eyes").pos };
 step({ type: "tactical", playerId: "p0", pieceKind: "hero", pieceId: H("krabulon").id, pos: cePos });
+step({ type: "chooseOption", playerId: "p0", choiceKey: "pull" });
 ok("water wave 5 dmg", H("crazy_eyes").hp === 50);
 step({ type: "endTurn", playerId: "p0" });
 
@@ -169,8 +168,10 @@ step({ type: "drawCards", playerId: cur() });
 if (cur() === "p1") {
   step({ type: "tactical", playerId: "p1", pieceKind: "hero", pieceId: H("ambrosia").id, targetKind: "hero", targetId: H("henry").id });
   ok("blade bound", H("henry").effects.some((e) => e.kind === "banBA"));
+  const henryHpBefore = H("henry").hp;
+  walkTo("crazy_eyes", { x: H("henry").pos.x, y: H("henry").pos.y });
   step({ type: "tactical", playerId: "p1", pieceKind: "hero", pieceId: H("crazy_eyes").id, targetKind: "hero", targetId: H("henry").id });
-  ok("henry cursed + 5 initial", H("henry").effects.some((e) => e.kind === "curse") && H("henry").hp === 33);
+  ok("henry cursed + 5 initial", H("henry").effects.some((e) => e.kind === "curse") && H("henry").hp === henryHpBefore - 5);
   step({ type: "ultimate", playerId: "p1", pieceKind: "hero", pieceId: H("crazy_eyes").id });
   ok("frenzy", H("crazy_eyes").flags.frenzy && H("crazy_eyes").effects.some((e) => e.kind === "moveMult"));
   step({ type: "ultimate", playerId: "p1", pieceKind: "hero", pieceId: H("blood_moon").id, targetKind: "hero", targetId: H("krabulon").id });
@@ -181,10 +182,14 @@ if (cur() === "p1") {
 step({ type: "drawCards", playerId: cur() });
 expectFail({ type: "basicAttack", playerId: "p0", pieceKind: "hero", pieceId: H("henry").id, targetKind: "hero", targetId: H("crazy_eyes").id });
 ok("blade-bound henry cannot BA", true);
-ok("curse ticks 2 at turn start", H("henry").hp === 31);
+ok("curse ticks 2 at turn start", H("henry").hp === henryHpBefore - 7);
 const kHp = H("krabulon").hp;
 step({ type: "movePath", playerId: "p0", pieceKind: "hero", pieceId: H("krabulon").id, path: [{ x: H("krabulon").pos.x + 1, y: H("krabulon").pos.y }] });
 ok("cursed ground 3/square", H("krabulon").hp === kHp - 3);
+
+// rudy's Bulwark needed a banked turn (cooldown 3, starts with 2 tokens)
+step({ type: "tactical", playerId: "p0", pieceKind: "hero", pieceId: H("rudy").id, targetKind: "hero", targetId: H("rudy").id });
+ok("rudy bulwark", H("rudy").effects.some((e) => e.kind === "baImmune"));
 console.log("GAME 2 OK");
 
 // ================================================================= game 3
