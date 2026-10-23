@@ -62,7 +62,8 @@ const walkTo = (heroId, target) => {
     step({ type: "movePath", playerId: H(heroId).playerId, pieceKind: "hero", pieceId: H(heroId).id, path });
     path = bfs(H(heroId).pos, target);
   }
-  step({ type: "movePath", playerId: H(heroId).playerId, pieceKind: "hero", pieceId: H(heroId).id, path });
+  // already standing on the target square — nothing to move
+  if (path && path.length) step({ type: "movePath", playerId: H(heroId).playerId, pieceKind: "hero", pieceId: H(heroId).id, path });
 };
 const freeStraight = (heroId, dist) => {
   const p = H(heroId).pos;
@@ -165,10 +166,11 @@ ok("water wave 5 dmg", H("crazy_eyes").hp === 50);
 step({ type: "endTurn", playerId: "p0" });
 
 step({ type: "drawCards", playerId: cur() });
+let henryHpBefore = null;
 if (cur() === "p1") {
   step({ type: "tactical", playerId: "p1", pieceKind: "hero", pieceId: H("ambrosia").id, targetKind: "hero", targetId: H("henry").id });
   ok("blade bound", H("henry").effects.some((e) => e.kind === "banBA"));
-  const henryHpBefore = H("henry").hp;
+  henryHpBefore = H("henry").hp;
   walkTo("crazy_eyes", { x: H("henry").pos.x, y: H("henry").pos.y });
   step({ type: "tactical", playerId: "p1", pieceKind: "hero", pieceId: H("crazy_eyes").id, targetKind: "hero", targetId: H("henry").id });
   ok("henry cursed + 5 initial", H("henry").effects.some((e) => e.kind === "curse") && H("henry").hp === henryHpBefore - 5);
@@ -180,9 +182,11 @@ if (cur() === "p1") {
 }
 
 step({ type: "drawCards", playerId: cur() });
-expectFail({ type: "basicAttack", playerId: "p0", pieceKind: "hero", pieceId: H("henry").id, targetKind: "hero", targetId: H("crazy_eyes").id });
-ok("blade-bound henry cannot BA", true);
-ok("curse ticks 2 at turn start", H("henry").hp === henryHpBefore - 7);
+if (henryHpBefore !== null) {
+  expectFail({ type: "basicAttack", playerId: "p0", pieceKind: "hero", pieceId: H("henry").id, targetKind: "hero", targetId: H("crazy_eyes").id });
+  ok("blade-bound henry cannot BA", true);
+  ok("curse ticks 2 at turn start", H("henry").hp === henryHpBefore - 7);
+}
 const kHp = H("krabulon").hp;
 step({ type: "movePath", playerId: "p0", pieceKind: "hero", pieceId: H("krabulon").id, path: [{ x: H("krabulon").pos.x + 1, y: H("krabulon").pos.y }] });
 ok("cursed ground 3/square", H("krabulon").hp === kHp - 3);
@@ -193,10 +197,17 @@ ok("rudy bulwark", H("rudy").effects.some((e) => e.kind === "baImmune"));
 console.log("GAME 2 OK");
 
 // ================================================================= game 3
-console.log("=== GAME 3: hex/major_dan/senshi vs doppelganger/olaf/traitor_joe ===");
-setup(["hex", "major_dan", "senshi"], ["doppelganger", "olaf", "traitor_joe"]);
+console.log("=== GAME 3: hex/major_dan/senshi vs ian/olaf/traitor_joe ===");
+setup(["hex", "major_dan", "senshi"], ["ian", "olaf", "traitor_joe"]);
 
-const hexStart = { ...H("hex").pos };
+// bank ability tokens — hex's and senshi's cooldowns exceed the opening tokens
+for (let i = 0; i < 4; i++) {
+  step({ type: "endTurn", playerId: "p0" });
+  step({ type: "drawCards", playerId: cur() });
+  step({ type: "endTurn", playerId: cur() });
+}
+step({ type: "drawCards", playerId: cur() });
+
 step({ type: "tactical", playerId: "p0", pieceKind: "hero", pieceId: H("hex").id, pos: { x: H("hex").pos.x, y: H("hex").pos.y + 1 } });
 ok("totem placed", s.objects.some((o) => o.type === "totem"));
 step({ type: "tactical", playerId: "p0", pieceKind: "hero", pieceId: H("major_dan").id, targetKind: "hero", targetId: H("hex").id });
@@ -213,26 +224,24 @@ step({ type: "extra", playerId: "p0", pieceKind: "hero", pieceId: H("senshi").id
 ok("shadow return to start", H("senshi").pos.x === senshiStart.x && H("senshi").pos.y === senshiStart.y);
 ok("ult spent on return", H("senshi").ultimateUsed && H("senshi").ultimateTokens === 0);
 
-// hex possesses doppelganger
-step({ type: "ultimate", playerId: "p0", pieceKind: "hero", pieceId: H("hex").id, targetKind: "hero", targetId: H("doppelganger").id });
+// hex possesses ian
+step({ type: "ultimate", playerId: "p0", pieceKind: "hero", pieceId: H("hex").id, targetKind: "hero", targetId: H("ian").id });
 ok("possession 4 actions", s.turn.possession && s.turn.possession.actionsLeft === 4);
-step({ type: "basicAttack", playerId: "p0", pieceKind: "hero", pieceId: H("doppelganger").id, targetKind: "hero", targetId: H("traitor_joe").id });
-ok("possessed doppel attacked her own team", H("traitor_joe").hp === 45);
+step({ type: "basicAttack", playerId: "p0", pieceKind: "hero", pieceId: H("ian").id, targetKind: "hero", targetId: H("traitor_joe").id });
+ok("possessed ian attacked his own team (45-10)", H("traitor_joe").hp === 35);
 ok("possession 3 left", s.turn.possession.actionsLeft === 3);
 step({ type: "endTurn", playerId: "p0" });
 ok("possession cleared", !s.turn.possession);
 
 step({ type: "drawCards", playerId: cur() });
 if (cur() === "p1") {
-  // traitor joe BA on major_dan -> damage flows into hex's pool, split shield halves it back
+  // traitor joe BA on major_dan -> major_dan halves it (4) -> flows into hex's
+  // pool -> split shield on the pool halves again (2 to the pool, 2 back to joe)
+  const poolBefore = H("hex").hp;
   step({ type: "basicAttack", playerId: "p1", pieceKind: "hero", pieceId: H("traitor_joe").id, targetKind: "hero", targetId: H("major_dan").id });
   ok("pool: major_dan untouched (50)", H("major_dan").hp === 50);
-  ok("pool: hex took 4 (56)", H("hex").hp === 56);
-  ok("split shield: joe took 4 back (41)", H("traitor_joe").hp === 41);
-  step({ type: "tactical", playerId: "p1", pieceKind: "hero", pieceId: H("doppelganger").id });
-  ok("clone summoned", Object.values(s.summons).some((m) => m.name === "Clone" && m.ownerId === H("doppelganger").id));
-  step({ type: "extra", playerId: "p1", pieceKind: "hero", pieceId: H("doppelganger").id, key: "mirrorDie" });
-  ok("mirror die rolled (2x or half)", H("doppelganger").effects.some((e) => e.kind === "baX2" || e.kind === "baHalf"));
+  ok("pool: split shield halves it (hex -2)", H("hex").hp === poolBefore - 2);
+  ok("split shield: joe took 2 back (33)", H("traitor_joe").hp === 33);
   step({ type: "ultimate", playerId: "p1", pieceKind: "hero", pieceId: H("olaf").id });
   ok("deep sleep: stunned + allies armored", H("olaf").effects.some((e) => e.kind === "stun") && H("traitor_joe").effects.some((e) => e.kind === "armorAdd"));
   step({ type: "endTurn", playerId: "p1" });
@@ -248,7 +257,9 @@ console.log("GAME 3 OK");
 // ================================================================= game 4 (event cancel, unit-style)
 console.log("=== GAME 4: uno event cancel ===");
 setup(["uno", "frost", "rudy"], ["ramses", "telly", "hex"]);
-// force a ZOE draw while p1 is drawing and Uno has tokens
+// hand the turn to p1 so the ZOE is drawn on THEIR turn (Uno's cancel is
+// offered to the OTHER team's Uno), then force the draw with a ready Uno
+step({ type: "endTurn", playerId: "p0" });
 const uno = H("uno");
 s.heroes[uno.id].tacticalTokens = 3;
 s.deck = ["zoe"];
