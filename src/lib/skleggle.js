@@ -39,6 +39,18 @@ export async function skDoAction(gameId, action) {
   const r = await base44.functions.invoke("skleggleAction", { type: "action", gameId, action });
   return r.data;
 }
+export async function skGetRoster() {
+  const r = await base44.functions.invoke("skleggleAction", { type: "getRoster" });
+  return r.data;
+}
+export async function skSaveRoster(overrides) {
+  const r = await base44.functions.invoke("skleggleAction", { type: "saveRoster", overrides });
+  return r.data;
+}
+export async function skResetHero(heroId) {
+  const r = await base44.functions.invoke("skleggleAction", { type: "resetHero", heroId });
+  return r.data;
+}
 
 export function allPieces(state) {
   const arr = [];
@@ -166,8 +178,9 @@ export function losBlocked(state, from, to, ignoreTerrain) {
   return false;
 }
 
-// BFS of legal single-step movement (orthogonal, passes through characters,
-// blocked by buildings/walls unless underground; Senshi wraps across edges).
+// BFS of legal single-step movement (diagonals cost the same as straight
+// steps, passes through characters, blocked by buildings/walls unless
+// underground; Senshi wraps across edges).
 export function reachable(state, piece, underground) {
   const budget = piece.actionsLeft >= 1 || (piece.flags && piece.flags.freeMove > 0) ? effMovement(state, piece) : 0;
   const startKey = k(piece.pos.x, piece.pos.y);
@@ -180,7 +193,7 @@ export function reachable(state, piece, underground) {
     const cur = queue.shift();
     const d = dist[k(cur.x, cur.y)];
     if (d >= budget) continue;
-    [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dy]) => {
+    [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(([dx, dy]) => {
       let nx = cur.x + dx;
       let ny = cur.y + dy;
       if (senshi) {
@@ -347,7 +360,6 @@ export const ABILITY_UI = {
     t: { mode: "ally", range: 999, includeSelf: true, label: "Fresh Vegetable: give a vegetable item (+4 HP when they choose to eat it)" },
     u: null
   },
-  doppelganger: { t: null, u: null },
   apollo: { t: "hidden", u: { mode: "enemy", range: 1, label: "Wrestling Takedown: pick an adjacent hero" } },
   telly: {
     t: { mode: "pos", range: 7, label: "Short Hop: click a square within 7" },
@@ -393,13 +405,10 @@ export const ABILITY_UI = {
     t: { mode: "ally", range: 999, includeSelf: true, label: "Celestial Guardian: pick the hero it protects — it absorbs their damage (8 HP)" },
     u: null
   },
-  oathsmith: { t: null, u: null },
   max_fenrir: { t: null, u: null },
   bite_bite: { t: null, u: null },
-  howey: { t: null, u: null },
-  uno: { t: null, u: null },
-  jitter: { t: null, u: null },
-  emerson: { t: null, u: null },
+  // Event Cancel is automatic; the button only shows how close it is to ready.
+  uno: { t: "readiness", u: null },
   traitor_joe: { t: null, u: null },
   lantern_keeper: {
     t: { mode: "pos", range: 1, label: "Place Lantern: pick a square within 1" },
@@ -422,12 +431,6 @@ export const EXTRAS = {
     key: "eatVegetable",
     label: (p) => `Eat Vegetable +4 (${(p.flags && p.flags.vegetable) || 0})`,
     enabled: (p) => (p.flags && p.flags.vegetable) > 0,
-    target: null
-  },
-  doppelganger: {
-    key: "mirrorDie",
-    label: (p) => `Mirror Die (${2 - ((p.flags && p.flags.mirrorUses) || 0)} left)`,
-    enabled: (p) => ((p.flags && p.flags.mirrorUses) || 0) < 2,
     target: null
   },
   irina: {

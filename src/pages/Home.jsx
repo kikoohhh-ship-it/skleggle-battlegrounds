@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useToast } from "@/components/ui/use-toast";
 import { Button } from "@/components/ui/button";
-import { Dices, Plus, Trash2, Home as HomeIcon, Swords } from "lucide-react";
+import { Dices, Plus, Trash2, Home as HomeIcon, Swords, Users } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { skCreateGame, TEAM_COLORS } from "@/lib/skleggle";
 
@@ -57,6 +57,9 @@ export default function Home() {
           <h1 className="font-serif font-black text-4xl text-[#8B4513]">Skleggle Battlegrounds</h1>
         </div>
         <p className="text-muted-foreground">A hero-based tactical battle royale. Draft 3 heroes, fight to be the last team standing.</p>
+        <Link to="/roster" className="inline-flex items-center gap-1.5 text-sm font-bold px-3 py-1.5 rounded-lg border-2 border-[#8B4513] text-[#8B4513] hover:bg-[#8B4513] hover:text-white transition-colors">
+          <Users className="w-4 h-4" /> Character roster
+        </Link>
       </header>
 
       {games.length > 0 && (

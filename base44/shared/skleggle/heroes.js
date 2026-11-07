@@ -736,6 +736,10 @@ export const HEROES = [
   }
 ];
 
+// Heroes the designer removed from the game — never drafted, never offered.
+export const EXCLUDED_HERO_IDS = ["doppelganger", "oathsmith", "howey", "jitter", "emerson"];
+export const PLAYABLE_HEROES = HEROES.filter((h) => !EXCLUDED_HERO_IDS.includes(h.id));
+
 export const ZOMBIE_STATS = {
   hp: 10,
   movement: 2,

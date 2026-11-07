@@ -1,6 +1,7 @@
 import React from "react";
 import { useToast } from "@/components/ui/use-toast";
-import { Heart, Footprints, Crosshair, Swords, Shield, Clock } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Heart, Footprints, Crosshair, Swords, Shield, Clock, Dices } from "lucide-react";
 import { Image } from "@/components/ui/image";
 import { initials } from "@/lib/skleggle";
 
@@ -10,8 +11,11 @@ export default function DraftPanel({ state, busy, onPick }) {
   const { toast } = useToast();
   const currentId = state.draft.order ? state.draft.order[state.draft.pickNo] : null;
   const current = currentId ? state.players.find((p) => p.id === currentId) : null;
-  const takenDefs = Object.values(state.heroes).map((h) => h.defId);
   const pool = state.draft.pool;
+  const randomPick = () => {
+    if (!pool.length || busy) return;
+    onPick(pool[Math.floor(Math.random() * pool.length)]);
+  };
 
   return (
     <div className="space-y-3">
@@ -25,6 +29,9 @@ export default function DraftPanel({ state, busy, onPick }) {
           <span className="text-muted-foreground">roll to decide who drafts first</span>
         )}
         <span className="text-xs text-muted-foreground">(serpentine order)</span>
+        <Button size="sm" variant="outline" className="ml-auto h-7 text-xs gap-1" disabled={!current || !pool.length || busy} onClick={randomPick}>
+          <Dices className="w-3 h-3" /> Random pick
+        </Button>
       </div>
       <div className="flex gap-1 flex-wrap">
         {state.draft.order &&
@@ -47,8 +54,8 @@ export default function DraftPanel({ state, busy, onPick }) {
       <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-3 gap-2">
         {state.catalog.heroes.map((def) => {
           const inPool = pool.includes(def.id);
-          const dupAllowed = !inPool && takenDefs.filter((d) => d === def.id).length < 3;
-          const clickable = (inPool || dupAllowed) && !busy;
+          // a drafted hero is gone for everyone else
+          const clickable = inPool && !busy;
           return (
             <button
               key={def.id}
@@ -60,7 +67,7 @@ export default function DraftPanel({ state, busy, onPick }) {
               <div className="bg-[#E8E3D3] m-0.5 rounded border border-[#7D684A]/50">
                 <div className="px-1.5 py-1 font-serif font-black text-black text-xs flex justify-between">
                   <span>{def.name}</span>
-                  {!inPool && <span className="text-[9px] text-[#7B4E8C]">dup</span>}
+                  {!inPool && <span className="text-[9px] text-[#7B4E8C]">drafted</span>}
                 </div>
                 <div className="h-20">
                   {def.art ? (

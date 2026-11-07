@@ -69,18 +69,28 @@ export default function ActionBar({ state, piece, busy, mode, onSetMode, onAct }
       {piece.kind === "hero" && (
         <Btn active={mode && mode.type === "punch"} onClick={() => onSetMode("punch")} icon={Grab} label="Punch" disabled={piece.actionsLeft < 1 || (piece.punchUsed && !(piece.flags && piece.flags.extraPunch > 0))} />
       )}
-      {ui.t !== "hidden" && (
+      {ui.t === "readiness" ? (
         <Btn
-          active={mode && (mode.type === "tactical" || ["abilityTarget", "allyTarget", "anyTarget", "posTarget", "sprint", "throwTarget", "throwDest"].includes(mode.type) && mode.ability === "tactical")}
+          active={piece.tacticalTokens >= def.tactical.cooldown && !piece.tacticalUsed}
           onClick={() => onSetMode("tactical")}
           icon={Zap}
-          label={`${def.tactical.name} (${piece.tacticalTokens}/${def.tactical.cooldown})`}
-          disabled={piece.actionsLeft < 1 || piece.tacticalUsed || piece.tacticalTokens < def.tactical.cooldown || busy}
+          label={`${def.tactical.name}: ${piece.tacticalTokens}/${def.tactical.cooldown}${piece.tacticalTokens >= def.tactical.cooldown ? " — READY" : ""}`}
+          disabled
         />
+      ) : (
+        ui.t !== "hidden" && (
+          <Btn
+            active={mode && (mode.type === "tactical" || (["abilityTarget", "allyTarget", "anyTarget", "posTarget", "sprint", "throwTarget", "throwDest"].includes(mode.type) && mode.ability === "tactical"))}
+            onClick={() => onSetMode("tactical")}
+            icon={Zap}
+            label={`${def.tactical.name} (${piece.tacticalTokens}/${def.tactical.cooldown})`}
+            disabled={piece.actionsLeft < 1 || piece.tacticalUsed || piece.tacticalTokens < def.tactical.cooldown || busy}
+          />
+        )
       )}
       {ui.u !== "hidden" && (
         <Btn
-          active={mode && (mode.type === "ultimate" || ["abilityTarget", "allyTarget", "anyTarget", "posTarget"].includes(mode.type) && mode.ability === "ultimate")}
+          active={mode && (mode.type === "ultimate" || (["abilityTarget", "allyTarget", "anyTarget", "posTarget"].includes(mode.type) && mode.ability === "ultimate"))}
           onClick={() => onSetMode("ultimate")}
           icon={Star}
           label={`${def.ultimate.name} (${def.ultimate.cap === null ? piece.ultimateTokens + " tokens" : piece.ultimateTokens + "/" + ultCost(state, piece)})`}

@@ -74,6 +74,8 @@ export const NEW_TACTICALS = {
     for (let i = 1; i <= 10; i++) {
       const q = { x: piece.pos.x + sx * i, y: piece.pos.y + sy * i };
       if (!tk.inBounds(q.x, q.y)) return "That square is off the board.";
+      const lock = (piece.effects || []).find((e) => e.kind === "zoneLock");
+      if (lock && tk.zoneAt(q.x, q.y) !== lock.zone) return `${piece.name} is locked in Zone ${lock.zone} and cannot sprint out of it.`;
       if (tk.buildingAt(s, q.x, q.y) || tk.wallRecordAt(s, q.x, q.y)) return "A building or wall blocks the sprint.";
     }
     tk.consumeAbility(s, action, "tactical");

@@ -4,7 +4,8 @@
 // Hero abilities live in original_abilities.js (the original nine) and
 // abilities.js (the 2026 roster); this file owns the core rules and passives.
 
-import { HEROES, ZOMBIE_STATS, SUMMONS } from "./heroes.js";
+import { PLAYABLE_HEROES, ZOMBIE_STATS, SUMMONS } from "./heroes.js";
+import { applyOverrides } from "./roster.js";
 import { CARD_CATALOG, buildDeck, PENDING_DECK_NOTE } from "./cards.js";
 import { NEW_TACTICALS, NEW_ULTIMATES, EXTRA_ACTIONS, applyChoice } from "./abilities.js";
 import { TACTICALS_9, ULTIMATES_9 } from "./original_abilities.js";
@@ -18,7 +19,7 @@ const POSSESSION_TYPES = ["movePath", "basicAttack", "punch", "tactical", "ultim
 
 export const AMBIGUITIES = [
   "How many cards are drawn per turn and what the play modes are is not specified — the host now picks the draw count at game creation (default 1).",
-  "Punch 'within 1 space' includes the character's own square (characters can share squares). Movement is orthogonal (no diagonals); range/pushes count diagonally (Chebyshev). Please confirm.",
+  "Punch 'within 1 space' includes the character's own square (characters can share squares). Moving diagonally costs the same 1 movement as up, down, left or right; ranges and pushes count diagonally (Chebyshev).",
   "The respawn square within a rolled zone is not specified — the engine picks a random free square in the rolled zone.",
   "Zombies (per 2026-10 feedback): slain enemy heroes rise on Shank's team with 10 HP and 4 actions per turn, keeping abilities and tokens; upgrades and items are discarded.",
   "Valkyrie's ultimate 'fly all heroes within 3 spaces' is implemented as allies only (not enemies, not summons). Please confirm.",
@@ -59,16 +60,22 @@ function rawRoll(sides) {
 }
 
 // Die roll with the Lucky Roll passive: on the owner's own turn a 1 counts as a 6.
+// Every roll is also recorded so the board can show the dice being thrown.
 function roll(s, sides) {
   const r = rawRoll(sides);
+  let value = r;
   if (r === 1 && s && s.turn) {
     const player = s.players[s.turn.playerIndex];
-    const lucky = Object.values(s.heroes).some(
-      (h) => h.alive && h.playerId === player.id && ["uno", "jitter", "emerson"].includes(h.defId)
-    );
-    if (lucky) return 6;
+    const lucky = Object.values(s.heroes).some((h) => h.alive && h.playerId === player.id && h.defId === "uno");
+    if (lucky) value = 6;
   }
-  return r;
+  if (s) {
+    s.rolls = s.rolls || [];
+    s.rollSeq = (s.rollSeq || 0) + 1;
+    s.rolls.push({ id: s.rollSeq, v: value, sides: sides || 6 });
+    if (s.rolls.length > 12) s.rolls.shift();
+  }
+  return value;
 }
 
 function clone(o) {
@@ -267,18 +274,27 @@ function teleportTo(s, piece, pos) {
     log(s, `${piece.name} is locked in Zone ${lock.zone} and cannot be moved out of it.`);
     return;
   }
+  const spaces = piece.pos ? cheb(piece.pos, pos) : 0;
   piece.pos = { x: pos.x, y: pos.y };
   onEnterSquare(s, piece);
+  if (!piece.alive) return;
+  // Cursed Ground punishes every space moved, no matter what moved them
+  if (hasEffect(piece, "cursedGround") && spaces > 0) {
+    applyDamage(s, { kind: piece.kind, id: piece.id }, 3 * spaces, "card", null, "Cursed Ground");
+    if (!piece.alive) return;
+  }
   checkAuras(s, piece);
 }
 
-function randomFreeNear(s, pos, maxDist) {
+function randomFreeNear(s, pos, maxDist, avoidPieces) {
   for (let d = 1; d <= maxDist; d++) {
     const spots = [];
     for (let x = pos.x - d; x <= pos.x + d; x++) {
       for (let y = pos.y - d; y <= pos.y + d; y++) {
         if (Math.max(Math.abs(x - pos.x), Math.abs(y - pos.y)) !== d) continue;
-        if (inBounds(x, y) && !buildingAt(s, x, y) && !wallRecordAt(s, x, y)) spots.push({ x, y });
+        if (!inBounds(x, y) || buildingAt(s, x, y) || wallRecordAt(s, x, y)) continue;
+        if (avoidPieces && pieceAt(s, x, y)) continue;
+        spots.push({ x, y });
       }
     }
     if (spots.length) return spots[Math.floor(Math.random() * spots.length)];
@@ -616,6 +632,7 @@ function killPiece(s, ref, attackerRef, sourceType) {
       log(s, `Shank's team is at the 4-controllable-character cap — ${p.name} stays dead.`);
     }
   }
+  const deathPos = p.pos ? { x: p.pos.x, y: p.pos.y } : null;
   p.alive = false;
   p.hp = 0;
   p.pos = null;
@@ -645,11 +662,11 @@ function killPiece(s, ref, attackerRef, sourceType) {
       log(s, `${m.name} (summon) dies with its owner.`);
     }
   });
-  // Oakley's death burst
-  if (def && def.id === "oakley") {
+  // Oakley's death burst (his square is already cleared — use the saved one)
+  if (def && def.id === "oakley" && deathPos) {
     log(s, `${p.name} bursts — 15 damage to enemies within 4 spaces!`);
     allPieces(s).forEach((q) => {
-      if (q.playerId !== p.playerId && q.pos && cheb(q.pos, p.pos) <= 4) {
+      if (q.playerId !== p.playerId && q.pos && cheb(q.pos, deathPos) <= 4) {
         applyDamage(s, { kind: q.kind, id: q.id }, 15, "card", { kind: "hero", id: p.id }, "Oakley's death burst");
       }
     });
@@ -854,7 +871,7 @@ function moveHooks(s, piece, from) {
       log(s, `${f.name} is territorial — ${piece.name} entered his zone.`);
     }
     if (
-      (d.id === "bite_bite" || d.id === "howey") &&
+      d.id === "bite_bite" &&
       cheb(f.pos, from) <= 1 &&
       cheb(f.pos, piece.pos) > 1 &&
       !(s.pendingChoice && s.pendingChoice.meta && s.pendingChoice.meta.about === "biteFollow")
@@ -903,6 +920,8 @@ export function createGame(config) {
 
   const numbered = numberedSpaces();
   const buildings = randomBuildings(numbered);
+  // the roster editor's saved values apply to every new game
+  const heroes = applyOverrides(PLAYABLE_HEROES, config.heroOverrides);
 
   const state = {
     version: 1,
@@ -919,8 +938,10 @@ export function createGame(config) {
     deck: buildDeck(config.zoeCards),
     discard: [],
     cardsPerTurn: Math.max(1, Math.min(3, config.cardsPerTurn || 1)),
-    catalog: { heroes: HEROES, cards: CARD_CATALOG },
-    draft: { order: null, pickNo: 0, pool: HEROES.map((h) => h.id), picks: [] },
+    catalog: { heroes, cards: CARD_CATALOG },
+    draft: { order: null, pickNo: 0, pool: heroes.map((h) => h.id), picks: [] },
+    rolls: [],
+    rollSeq: 0,
     placement: null,
     turn: null,
     turnCount: 0,
@@ -989,11 +1010,9 @@ function draftPick(s, action) {
   const ownDefs = Object.values(s.heroes).filter((h) => h.playerId === player.id).map((h) => h.defId);
   if (ownDefs.includes(def.id)) return "You already have that hero on your team.";
   const poolIdx = s.draft.pool.indexOf(def.id);
-  if (poolIdx === -1) {
-    log(s, `The 9-hero pool is exhausted — ${player.name} drafts a duplicate ${def.name} (allowed across teams only).`);
-  } else {
-    s.draft.pool.splice(poolIdx, 1);
-  }
+  // once a hero is drafted no other team may pick them
+  if (poolIdx === -1) return `${def.name} has already been drafted by another team.`;
+  s.draft.pool.splice(poolIdx, 1);
   const hero = instantiateHero(s, def, player.id);
   player.heroIds = player.heroIds || [];
   player.heroIds.push(hero.id);
@@ -1048,16 +1067,27 @@ function instantiateHero(s, def, playerId) {
 
 function placeHero(s, action) {
   if (s.phase !== "placement") return "Heroes are not being placed right now.";
-  const hero = s.heroes[s.placement.sequence[s.placement.index]];
-  if (!hero) return "Nothing left to place.";
-  if (action.playerId !== hero.playerId) return `It is ${s.players.find((p) => p.id === hero.playerId).name}'s turn to place a hero.`;
+  const slotHero = s.heroes[s.placement.sequence[s.placement.index]];
+  if (!slotHero) return "Nothing left to place.";
+  const playerId = slotHero.playerId;
+  const player = s.players.find((p) => p.id === playerId);
+  if (action.playerId !== playerId) return `It is ${player.name}'s turn to place a hero.`;
+  // the owner picks which of their drafted heroes to put down right now
+  let hero = slotHero;
+  if (action.heroId) {
+    hero = s.heroes[action.heroId];
+    if (!hero || !hero.alive) return "That hero is not available.";
+    if (hero.playerId !== playerId) return "You can only place your own heroes.";
+    if (hero.pos) return `${hero.name} is already on the board.`;
+  }
+  if (hero.pos) return `${hero.name} is already on the board.`;
   const { x, y } = action;
   if (!inBounds(x, y)) return "That square is off the board.";
   if (buildingAt(s, x, y)) return "You cannot place a hero on a building.";
   hero.pos = { x, y };
   hero.flags.startPos = { x, y };
   s.placement.index++;
-  log(s, `${s.players.find((p) => p.id === hero.playerId).name} places ${hero.name} at (${x}, ${y}).`);
+  log(s, `${player.name} places ${hero.name} at (${x}, ${y}).`);
   if (s.placement.index >= s.placement.sequence.length) beginPlay(s);
   return null;
 }
@@ -1148,15 +1178,17 @@ function startTurn(s, playerIndex) {
     if (!h.alive) return;
     // Major Dan's Field Medic
     if (def.id === "major_dan") heal(s, { kind: "hero", id: h.id }, 2);
-    // (Crazy Eyes' Frenzy is checked at the END of his turn instead)
-    // Oakley's poisonous aroma
-    if (def.id === "oakley") {
-      allPieces(s).forEach((p) => {
-        if (p.playerId !== h.playerId && cheb(p.pos, h.pos) <= 3) {
-          applyDamage(s, { kind: p.kind, id: p.id }, 3, "card", { kind: "hero", id: h.id }, "Oakley's poisonous aroma");
-        }
-      });
-    }
+    // Ramses automatically basic attacks anyone sharing his square
+    if (def.id === "ramses") checkAuras(s, h);
+  });
+  // Oakley's poisonous aroma damages every enemy within 3 spaces at every turn start
+  Object.values(s.heroes).forEach((o) => {
+    if (!o.alive || !o.pos || o.defId !== "oakley") return;
+    allPieces(s).forEach((p) => {
+      if (p.alive && p.playerId !== o.playerId && cheb(p.pos, o.pos) <= 3) {
+        applyDamage(s, { kind: p.kind, id: p.id }, 3, "card", { kind: "hero", id: o.id }, "Oakley's poisonous aroma");
+      }
+    });
   });
   Object.values(s.summons).forEach((m) => {
     if (m.playerId !== player.id || !m.alive) return;
@@ -1253,7 +1285,7 @@ function findEventCanceler(s) {
     for (const h of Object.values(s.heroes)) {
       if (!h.alive || h.playerId !== p.id) continue;
       const def = defOf(s, h);
-      if (["uno", "jitter", "emerson"].includes(def.id) && !h.tacticalUsed && h.tacticalTokens >= def.tactical.cooldown) {
+      if (def.id === "uno" && !h.tacticalUsed && h.tacticalTokens >= def.tactical.cooldown) {
         return { playerId: p.id, hero: h };
       }
     }
@@ -1438,7 +1470,7 @@ function doMovePath(s, action) {
       if (dy === -(BOARD_H - 1)) dy = 1;
       else if (dy === BOARD_H - 1) dy = -1;
     }
-    if (Math.abs(dx) + Math.abs(dy) !== 1) return "Movement must be one orthogonal square at a time.";
+    if (Math.abs(dx) > 1 || Math.abs(dy) > 1 || (dx === 0 && dy === 0)) return "Movement must be one square at a time (diagonals allowed).";
     if (!inBounds(step.x, step.y)) return "That square is off the board.";
     if (zoneLock && zoneAt(step.x, step.y) !== zoneLock.zone) return `${piece.name} is locked in Zone ${zoneLock.zone} and cannot leave this turn.`;
     if (stepBlocked(s, step.x, step.y, underground)) return "A building or wall blocks that square.";
@@ -1555,7 +1587,8 @@ function doBasicAttack(s, action) {
   const isOakley = piece.kind === "hero" && def && def.id === "oakley";
   const isSwift = piece.kind === "hero" && def && def.id === "swift_arrow";
   const freeBA = isRamses || isOakley;
-  const usingExtra = !freeBA && !isSwift && piece.basicAttackUsed && (piece.flags.extraBA || 0) > 0;
+  // extra basic attacks granted by Commandeer are spent before the hero's own
+  const usingExtra = !freeBA && !isSwift && (piece.flags.extraBA || 0) > 0;
   if (!freeBA && !isSwift && !usingExtra) {
     if (piece.actionsLeft < 1) return "No actions left.";
     if (piece.basicAttackUsed) return "This character already used their basic attack this turn.";
@@ -1941,7 +1974,8 @@ function doEndTurn(s, action) {
       } else {
         h.underground = false;
         if (buildingAt(s, h.pos.x, h.pos.y) || wallRecordAt(s, h.pos.x, h.pos.y)) {
-          const spot = randomFreeNear(s, h.pos, 10);
+          // she is squeezed out to the nearest unoccupied square
+          const spot = randomFreeNear(s, h.pos, 10, true);
           if (spot) {
             h.pos = { x: spot.x, y: spot.y };
             log(s, `${h.name} rolls a ${r} — she surfaces under a building and is squeezed out to (${spot.x}, ${spot.y}).`);

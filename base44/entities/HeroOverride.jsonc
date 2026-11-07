@@ -1,0 +1,50 @@
+{
+  "name": "HeroOverride",
+  "type": "object",
+  "properties": {
+    "heroId": {
+      "type": "string"
+    },
+    "hp": {
+      "type": "number"
+    },
+    "movement": {
+      "type": "number"
+    },
+    "range": {
+      "type": "number"
+    },
+    "baType": {
+      "type": "string",
+      "enum": [
+        "fixed",
+        "dice"
+      ],
+      "enumColors": [
+        "blue",
+        "purple"
+      ]
+    },
+    "baValue": {
+      "type": "number"
+    },
+    "baCount": {
+      "type": "number"
+    },
+    "baMult": {
+      "type": "number"
+    },
+    "passiveName": {
+      "type": "string"
+    },
+    "tacticalName": {
+      "type": "string"
+    },
+    "ultimateName": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "heroId"
+  ]
+}

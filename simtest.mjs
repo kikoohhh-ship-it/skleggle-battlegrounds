@@ -272,4 +272,58 @@ ok("zone NOT created", s.zoeZones.length === 0);
 ok("uno tactical spent", H("uno").tacticalTokens === 0 && H("uno").tacticalUsed);
 ok("card discarded", s.discard.includes("zoe"));
 console.log("GAME 4 OK");
+
+// ================================================================= game 5 (setup rules + roster + movement)
+console.log("=== GAME 5: roster, draft, placement, movement, dice ===");
+s = createGame({
+  players: [{ name: "A", color: "#DC2626" }, { name: "B", color: "#2563EB" }],
+  zoeCards: 0,
+  heroOverrides: [{ heroId: "ian", hp: 99, movement: 9, range: 7, baType: "fixed", baValue: 20, tacticalName: "Zippy" }]
+});
+const ianDef5 = s.catalog.heroes.find((h) => h.id === "ian");
+ok("roster overrides apply to a new game", ianDef5.hp === 99 && ianDef5.movement === 9 && ianDef5.baDamage.value === 20 && ianDef5.tactical.name === "Zippy");
+ok("removed heroes are not playable", !s.catalog.heroes.some((h) => ["doppelganger", "oathsmith", "howey", "jitter", "emerson"].includes(h.id)));
+
+step({ type: "rollFirstDraft", playerId: "p0" });
+step({ type: "draftPick", playerId: s.draft.order[0], defId: "ian" });
+const dup = applyAction(s, { type: "draftPick", playerId: s.draft.order[s.draft.pickNo], defId: "ian" });
+ok("a drafted hero cannot be picked by another team", !dup.ok);
+ok("dice rolls are recorded for the board", s.rolls.length > 0);
+let gd = 0;
+while (s.phase === "draft" && gd++ < 20) {
+  const who = s.draft.order[s.draft.pickNo];
+  const taken = new Set(Object.values(s.heroes).map((h) => h.defId));
+  step({ type: "draftPick", playerId: who, defId: s.draft.pool.find((id) => !taken.has(id)) });
+}
+const slot5 = s.heroes[s.placement.sequence[s.placement.index]];
+const mine5 = Object.values(s.heroes).filter((h) => h.playerId === slot5.playerId && !h.pos);
+const chosen5 = mine5[1] || mine5[0];
+step({ type: "placeHero", playerId: slot5.playerId, heroId: chosen5.id, x: 2, y: 2 });
+ok("the owner chooses which hero to place", s.heroes[chosen5.id].pos && s.heroes[chosen5.id].pos.x === 2);
+let gp = 0;
+while (s.phase === "placement" && gp++ < 30) {
+  const sl = s.heroes[s.placement.sequence[s.placement.index]];
+  const free = Object.values(s.heroes).filter((h) => h.playerId === sl.playerId && !h.pos);
+  let spot = null;
+  for (let x = 0; x < BOARD_W && !spot; x++)
+    for (let y = 0; y < BOARD_H && !spot; y++) {
+      if (blocked(x, y)) continue;
+      if (Object.values(s.heroes).some((h) => h.pos && h.pos.x === x && h.pos.y === y)) continue;
+      spot = { x, y };
+    }
+  step({ type: "placeHero", playerId: sl.playerId, heroId: free[0].id, x: spot.x, y: spot.y });
+}
+if (cur() !== "p0") {
+  step({ type: "drawCards", playerId: cur() });
+  step({ type: "endTurn", playerId: cur() });
+}
+step({ type: "drawCards", playerId: cur() });
+const diagHero = Object.values(s.heroes).find((h) => h.playerId === "p0" && h.pos);
+const dFrom = { ...diagHero.pos };
+const dTo = [[1, 1], [1, -1], [-1, 1], [-1, -1]]
+  .map(([dx, dy]) => ({ x: dFrom.x + dx, y: dFrom.y + dy }))
+  .find((q) => !blocked(q.x, q.y) && q.x >= 0 && q.y >= 0 && q.x < BOARD_W && q.y < BOARD_H);
+step({ type: "movePath", playerId: "p0", pieceKind: "hero", pieceId: diagHero.id, path: [dTo] });
+ok("a diagonal step costs the same as a straight one", s.heroes[diagHero.id].pos.x === dTo.x && s.heroes[diagHero.id].actionsLeft === 3);
+console.log("GAME 5 OK");
 console.log("ALL SIMULATION CHECKS PASSED");

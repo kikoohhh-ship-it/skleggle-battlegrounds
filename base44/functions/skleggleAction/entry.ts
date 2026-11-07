@@ -4,6 +4,8 @@
 
 import { createClientFromRequest } from "npm:@base44/sdk@0.8.54";
 import { createGame, applyAction } from "../../shared/skleggle/engine.js";
+import { PLAYABLE_HEROES } from "../../shared/skleggle/heroes.js";
+import { applyOverrides } from "../../shared/skleggle/roster.js";
 
 export default async function (req) {
   try {
@@ -15,12 +17,51 @@ export default async function (req) {
     if (!payload || !payload.type) return Response.json({ error: "Missing action type" }, { status: 400 });
 
     if (payload.type === "createGame") {
-      const state = createGame(payload.config || {});
+      // the roster editor's saved values apply to every new game
+      const overrides = await base44.entities.HeroOverride.list();
+      const state = createGame({ ...(payload.config || {}), heroOverrides: overrides });
       const rec = await base44.entities.SkleggleGame.create({
         status: "active",
         state
       });
       return Response.json({ ok: true, gameId: rec.id, state });
+    }
+
+    if (payload.type === "getRoster") {
+      const overrides = await base44.entities.HeroOverride.list();
+      const heroes = applyOverrides(PLAYABLE_HEROES, overrides);
+      return Response.json({ ok: true, heroes, overrideIds: overrides.map((o) => o.heroId) });
+    }
+
+    if (payload.type === "saveRoster") {
+      const items = payload.overrides || [];
+      for (const it of items) {
+        if (!it || !it.heroId) continue;
+        const existing = await base44.entities.HeroOverride.filter({ heroId: it.heroId });
+        const data = {
+          heroId: it.heroId,
+          hp: it.hp != null ? Number(it.hp) : null,
+          movement: it.movement != null ? Number(it.movement) : null,
+          range: it.range != null ? Number(it.range) : null,
+          baType: it.baType || null,
+          baValue: it.baValue != null ? Number(it.baValue) : null,
+          baCount: it.baCount != null ? Number(it.baCount) : null,
+          baMult: it.baMult != null ? Number(it.baMult) : null,
+          passiveName: it.passiveName || null,
+          tacticalName: it.tacticalName || null,
+          ultimateName: it.ultimateName || null
+        };
+        if (existing.length) await base44.entities.HeroOverride.update(existing[0].id, data);
+        else await base44.entities.HeroOverride.create(data);
+      }
+      const overrides = await base44.entities.HeroOverride.list();
+      return Response.json({ ok: true, heroes: applyOverrides(PLAYABLE_HEROES, overrides), overrideIds: overrides.map((o) => o.heroId) });
+    }
+
+    if (payload.type === "resetHero") {
+      if (payload.heroId) await base44.entities.HeroOverride.deleteMany({ heroId: payload.heroId });
+      const overrides = await base44.entities.HeroOverride.list();
+      return Response.json({ ok: true, heroes: applyOverrides(PLAYABLE_HEROES, overrides), overrideIds: overrides.map((o) => o.heroId) });
     }
 
     if (payload.type === "getState") {

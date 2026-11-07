@@ -9,6 +9,7 @@ import PlayerList from "@/components/skleggle/PlayerList";
 import CombatLog from "@/components/skleggle/CombatLog";
 import DraftPanel from "@/components/skleggle/DraftPanel";
 import ActionBar from "@/components/skleggle/ActionBar";
+import DiceTray from "@/components/skleggle/DiceTray";
 import {
   skGetState,
   skDoAction,
@@ -41,6 +42,7 @@ export default function GamePage() {
   const [sel, setSel] = useState(null);
   const [mode, setMode] = useState(null);
   const [hover, setHover] = useState(null);
+  const [placeSel, setPlaceSel] = useState(null);
 
   useEffect(() => {
     let live = true;
@@ -255,9 +257,13 @@ export default function GamePage() {
     if (!state || busy) return;
     if (state.phase === "draft") return;
     if (state.phase === "placement") {
-      const heroId = state.placement.sequence[state.placement.index];
-      const hero = state.heroes[heroId];
-      await act({ type: "placeHero", playerId: hero.playerId, x, y });
+      const slot = state.heroes[state.placement.sequence[state.placement.index]];
+      if (!slot) return;
+      const candidates = Object.values(state.heroes).filter((h) => h.playerId === slot.playerId && !h.pos);
+      const hero = candidates.find((h) => h.id === placeSel) || candidates[0];
+      if (!hero) return;
+      await act({ type: "placeHero", playerId: slot.playerId, heroId: hero.id, x, y });
+      setPlaceSel(null);
       return;
     }
     if (state.phase !== "playing" || state.pendingChoice) return;
@@ -276,7 +282,8 @@ export default function GamePage() {
       }
       return;
     }
-    const p = selPiece;
+    // while possessing, the victim acts for the possessing player — their own team counts as the enemy
+    const p = possession && possession.heroId === selPiece.id ? { ...selPiece, playerId: currentPlayer.id } : selPiece;
     const key = k(x, y);
     if (mode.type === "wallPick") {
       if (buildingAt(state, x, y) || wallAt(state, x, y) || pieceAt(state, x, y) || cheb({ x, y }, p.pos) > 10) return;
@@ -356,7 +363,7 @@ export default function GamePage() {
     }
     if (mode.type === "posTarget" || mode.type === "sprint") {
       if (h_OK_for_pos(mode, p, state, x, y)) {
-        await act({ type: "tactical", playerId: p.playerId, pieceKind: "hero", pieceId: p.id, pos: { x, y } });
+        await act({ type: mode.ability === "ultimate" ? "ultimate" : "tactical", playerId: p.playerId, pieceKind: "hero", pieceId: p.id, pos: { x, y } });
         setMode(null);
       }
       return;
@@ -462,6 +469,8 @@ export default function GamePage() {
     if (!m) return;
     const def = selPiece ? heroDef(state, selPiece) : null;
     if (!selPiece || !def) return;
+    // a possessed hero acts for the possessing player
+    const apid = possession && possession.heroId === selPiece.id ? currentPlayer.id : selPiece.playerId;
     if (m === "move") return setMode({ type: "move" });
     if (m === "moveUnder") return setMode({ type: "move", underground: true });
     if (m === "attack") return setMode({ type: "attack" });
@@ -476,7 +485,7 @@ export default function GamePage() {
         }
         return setMode({ type: "extraTarget", key, tmode: cfg.target.mode, range: cfg.target.range, label: cfg.target.label });
       }
-      return act({ type: "extra", key, playerId: selPiece.playerId, pieceKind: "hero", pieceId: selPiece.id });
+      return act({ type: "extra", key, playerId: apid, pieceKind: "hero", pieceId: selPiece.id });
     }
     if (m === "tactical") {
       const id = def.id;
@@ -489,8 +498,8 @@ export default function GamePage() {
       if (id === "grigri") return setMode({ type: "wallPick", squares: [], label: "Stonewall: click 1–3 connecting wall squares, then press Place Wall" });
       const ui = ABILITY_UI[id] || {};
       if (ui.t === "hidden") return;
-      if (ui.t && startUiMode(ui.t, "tactical")) return;
-      act({ type: "tactical", playerId: selPiece.playerId, pieceKind: "hero", pieceId: selPiece.id });
+      if (ui.t && ui.t !== "readiness" && startUiMode(ui.t, "tactical")) return;
+      act({ type: "tactical", playerId: apid, pieceKind: "hero", pieceId: selPiece.id });
       return;
     }
     if (m === "ultimate") {
@@ -501,7 +510,7 @@ export default function GamePage() {
       const ui = ABILITY_UI[id] || {};
       if (ui.u === "hidden") return;
       if (ui.u && startUiMode(ui.u, "ultimate")) return;
-      act({ type: "ultimate", playerId: selPiece.playerId, pieceKind: "hero", pieceId: selPiece.id });
+      act({ type: "ultimate", playerId: apid, pieceKind: "hero", pieceId: selPiece.id });
       return;
     }
     if (m === "burn") return setMode({ type: "burn", label: "Burn It Down: click a building" });
@@ -519,10 +528,16 @@ export default function GamePage() {
   if (!state) return <div className="p-8 text-center text-muted-foreground">Loading the battleground…</div>;
 
   const placingHero = state.phase === "placement" ? state.heroes[state.placement.sequence[state.placement.index]] : null;
+  const placingCandidates =
+    state.phase === "placement" && placingHero
+      ? Object.values(state.heroes).filter((h) => h.playerId === placingHero.playerId && !h.pos)
+      : [];
+  const chosenPlaceId = (placingCandidates.find((h) => h.id === placeSel) || placingCandidates[0] || {}).id || null;
   const winner = state.winner ? state.players.find((p) => p.id === state.winner) : null;
 
   return (
     <div className="max-w-[1600px] mx-auto p-3 lg:p-4 space-y-3">
+      <DiceTray rolls={state.rolls} />
       {/* top bar */}
       <div className="flex items-center gap-3 flex-wrap">
         <h1 className="font-serif font-black text-xl text-[#8B4513]">Skleggle Battlegrounds</h1>
@@ -609,8 +624,23 @@ export default function GamePage() {
         <div className="grid lg:grid-cols-[1fr_340px] gap-3">
           <div className="space-y-2">
             {state.phase === "placement" && placingHero && (
-              <div className="rounded-lg border border-[#3C5885] bg-[#3C5885]/10 px-3 py-2 text-sm font-semibold text-[#3C5885]">
-                Place <b>{placingHero.name}</b> for <b>{state.players.find((p) => p.id === placingHero.playerId).name}</b> — click any free square ({state.placement.index + 1}/{state.placement.sequence.length})
+              <div className="rounded-lg border border-[#3C5885] bg-[#3C5885]/10 px-3 py-2 text-sm font-semibold text-[#3C5885] space-y-1.5">
+                <div>
+                  <b>{state.players.find((p) => p.id === placingHero.playerId).name}</b>: pick a hero, then click a free square ({state.placement.index + 1}/{state.placement.sequence.length})
+                </div>
+                <div className="flex gap-1.5 flex-wrap">
+                  {placingCandidates.map((h) => (
+                    <Button
+                      key={h.id}
+                      size="sm"
+                      variant={chosenPlaceId === h.id ? "default" : "secondary"}
+                      className={chosenPlaceId === h.id ? "bg-[#3C5885]" : ""}
+                      onClick={() => setPlaceSel(h.id)}
+                    >
+                      {h.name}
+                    </Button>
+                  ))}
+                </div>
               </div>
             )}
             {state.phase === "playing" && state.turn.step === "draw" && currentPlayer && (
