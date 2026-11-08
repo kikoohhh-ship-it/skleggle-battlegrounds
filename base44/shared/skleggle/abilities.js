@@ -61,31 +61,36 @@ export const NEW_TACTICALS = {
   },
   ian: (tk, s, action, piece) => {
     const pos = action.pos;
-    if (!pos) return "Pick a square exactly 10 spaces away (straight or diagonal).";
+    if (!pos) return "Pick a square in a straight or diagonal line (up to 10 spaces).";
     const dx = pos.x - piece.pos.x;
     const dy = pos.y - piece.pos.y;
     const straight = dx === 0 || dy === 0;
     const diag = Math.abs(dx) === Math.abs(dy);
-    if ((!straight && !diag) || Math.max(Math.abs(dx), Math.abs(dy)) !== 10) {
-      return "Sprint runs exactly 10 spaces in one straight or diagonal line — no more, no less.";
-    }
+    if ((!straight && !diag) || Math.max(Math.abs(dx), Math.abs(dy)) < 1) return "Sprint runs in one straight or diagonal line.";
+    let dist = Math.max(Math.abs(dx), Math.abs(dy));
+    if (dist > 10) return "Sprint runs at most 10 spaces.";
     const sx = Math.sign(dx);
     const sy = Math.sign(dy);
+    const lock = (piece.effects || []).find((e) => e.kind === "zoneLock");
+    // a building or the board edge stops him early — he runs as far as he can
+    let clear = 0;
     for (let i = 1; i <= 10; i++) {
       const q = { x: piece.pos.x + sx * i, y: piece.pos.y + sy * i };
-      if (!tk.inBounds(q.x, q.y)) return "That square is off the board.";
-      const lock = (piece.effects || []).find((e) => e.kind === "zoneLock");
-      if (lock && tk.zoneAt(q.x, q.y) !== lock.zone) return `${piece.name} is locked in Zone ${lock.zone} and cannot sprint out of it.`;
-      if (tk.buildingAt(s, q.x, q.y) || tk.wallRecordAt(s, q.x, q.y)) return "A building or wall blocks the sprint.";
+      if (!tk.inBounds(q.x, q.y)) break;
+      if (lock && tk.zoneAt(q.x, q.y) !== lock.zone) break;
+      if (tk.buildingAt(s, q.x, q.y) || tk.wallRecordAt(s, q.x, q.y)) break;
+      clear++;
     }
+    if (dist > clear) dist = clear;
+    if (dist < 1) return "A building or the board edge blocks the sprint immediately.";
     tk.consumeAbility(s, action, "tactical");
-    for (let i = 1; i <= 10; i++) {
+    for (let i = 1; i <= dist; i++) {
       piece.pos.x += sx;
       piece.pos.y += sy;
       tk.onEnter(s, piece);
       if (!piece.alive) break;
     }
-    if (piece.alive) tk.log(s, `${piece.name} sprints the full 10 spaces to (${piece.pos.x}, ${piece.pos.y})!`);
+    if (piece.alive) tk.log(s, `${piece.name} sprints ${dist} space${dist === 1 ? "" : "s"}${dist < 10 && dist === clear && clear < 10 ? " (stopped by an obstacle)" : ""} to (${piece.pos.x}, ${piece.pos.y})!`);
     return null;
   },
   crazy_eyes: (tk, s, action, piece) => {
@@ -113,9 +118,12 @@ export const NEW_TACTICALS = {
     if (!last) return "Copycat needs a previous attack — basic attack someone first.";
     const copiedDef = s.catalog.heroes.find((d) => d.id === last.defId);
     if (!copiedDef) return "The copied hero is unknown.";
-    const act2 = { ...action, targetKind: "hero", targetId: last.targetId, pieceKind: "hero", pieceId: piece.id };
+    // tacticals that are aimed at a teammate are aimed at the Inspector himself
+    const ALLY_AIMED = ["rudy", "major_dan", "old_man_jenkins", "luminara", "oathsmith"];
+    const targetId = ALLY_AIMED.includes(copiedDef.id) ? piece.id : last.targetId;
+    const act2 = { ...action, targetKind: "hero", targetId, pieceKind: "hero", pieceId: piece.id };
     const err = tk.runTactical(s, act2, piece, copiedDef);
-    if (err) return err;
+    if (err) return `Copycat could not repeat ${last.name}'s tactical: ${err}`;
     tk.log(s, `${piece.name} uses Copycat — repeating ${last.name}'s ${copiedDef.tactical.name}!`);
     return null;
   },
@@ -161,7 +169,10 @@ export const NEW_TACTICALS = {
   old_man_jenkins: (tk, s, action, piece) => {
     const t = tk.validateTargetAlly(s, piece, action, 999, true);
     if (t.error) return t.error;
+    // the vegetable occupies that hero's item slot
+    if (t.target.itemId) return `${t.target.name}'s item slot is already full.`;
     tk.consumeAbility(s, action, "tactical");
+    t.target.itemId = "vegetable";
     t.target.flags.vegetable = (t.target.flags.vegetable || 0) + 1;
     tk.log(s, `${piece.name} hands ${t.target.name} a Fresh Vegetable — it fills an item slot; use "Eat Vegetable" to heal 4 HP whenever they choose.`);
     return null;
@@ -341,6 +352,7 @@ export const NEW_TACTICALS = {
       tk.log(s, "No teammate has HP to spare — the Siphon fizzles.");
       return null;
     }
+    piece.flags.siphonedIds = [];
     const options = [];
     allies.forEach((x) =>
       [1, 2, 3].forEach((n) => {
@@ -371,6 +383,8 @@ export const NEW_TACTICALS = {
     const t = tk.validateTargetAny(s, piece, action, 1);
     if (t.error) return t.error;
     if (action.offBoard) {
+      const edge = Math.min(t.target.pos.x + 1, t.target.pos.y + 1, tk.BOARD_W - t.target.pos.x, tk.BOARD_H - t.target.pos.y);
+      if (edge > 10) return "They must be within 10 spaces of the board edge to be thrown off it.";
       tk.consumeAbility(s, action, "tactical");
       tk.log(s, `${piece.name} hurls ${t.target.name} clean off the board!`);
       tk.applyDamage(s, t.ref, 5, "tactical", self(piece), "thrown off the board");
@@ -462,8 +476,8 @@ export const NEW_ULTIMATES = {
     const t = tk.validateTargetAlly(s, piece, action, 999, false);
     if (t.error) return t.error;
     tk.consumeAbility(s, action, "ultimate");
-    tk.addEffect(s, t.target, { kind: "invisible", untilOwnTurnStartOf: piece.playerId });
-    tk.log(s, `${piece.name} cloaks ${t.target.name} — they cannot be hit until Camo's next turn.`);
+    tk.addEffect(s, t.target, { kind: "invisible", untilOwnTurnStartOf: tk.nextTurnPlayerId(s) });
+    tk.log(s, `${piece.name} cloaks ${t.target.name} — they cannot be hit for 1 turn.`);
     return null;
   },
   ian: (tk, s, action, piece) => {
@@ -529,16 +543,14 @@ export const NEW_ULTIMATES = {
   },
   irina: (tk, s, action, piece) => {
     tk.consumeAbility(s, action, "ultimate");
-    const m = summonAdj(tk, s, piece, "war_elephant");
-    if (!m) {
-      tk.log(s, "No free square next to Irina — no elephant appears.");
-      return null;
-    }
+    piece.effects = (piece.effects || []).filter((e) => !e.elephant);
     tk.addEffect(s, piece, { kind: "moveAdd", value: 1, elephant: true });
     tk.addEffect(s, piece, { kind: "ba", value: 1, elephant: true });
-    piece.flags.elephantDebt = 0;
+    // the elephant is a riding state on Irina, not a separate piece: it has 20 HP
+    // and takes every wound she takes
+    piece.flags.elephantHp = 20;
     piece.flags.trampleUsed = false;
-    tk.log(s, `${piece.name} mounts her War Elephant at (${m.pos.x}, ${m.pos.y}) — +1 movement and +1 basic attack damage while it lives, trampling enemies she moves through (6 damage, once per turn). It collapses after she takes 20 HP.`);
+    tk.log(s, `${piece.name} mounts her WAR ELEPHANT — +1 movement and +1 basic attack damage, and it absorbs the next 20 HP of damage she would take. She tramples enemies she moves through (6 damage, once per turn).`);
     return null;
   },
   swift_arrow: (tk, s, action, piece) => {
@@ -816,7 +828,7 @@ export const NEW_ULTIMATES = {
     if (t.error) return t.error;
     if (t.target.kind !== "hero") return "Cursed Ground needs an enemy hero.";
     tk.consumeAbility(s, action, "ultimate");
-    tk.addEffect(s, t.target, { kind: "cursedGround", turns: 2 });
+    tk.addEffect(s, t.target, { kind: "cursedGround", turns: 2, sourceId: piece.id });
     tk.log(s, `${piece.name} lays Cursed Ground under ${t.target.name} — every space they move, for ANY reason, costs 3 HP for 2 of their turns.`);
     return null;
   }
@@ -889,6 +901,7 @@ export const EXTRA_ACTIONS = {
   eatVegetable: (tk, s, action, piece) => {
     if (!(piece.flags.vegetable > 0)) return "No vegetable in the item slot.";
     piece.flags.vegetable--;
+    if (piece.flags.vegetable <= 0) piece.itemId = null;
     tk.heal(s, self(piece), 4);
     tk.log(s, `${piece.name} eats their Fresh Vegetable — +4 HP.`);
     return null;
@@ -915,6 +928,23 @@ export function applyChoice(tk, s, action) {
   if (!opt) return "That is not one of the options.";
   const meta = pc.meta || {};
   const hero = s.heroes[meta.heroId];
+
+  // Deep Breath: the push was previewed — confirm or cancel
+  if (meta.about === "clazoPush") {
+    const tgt = s.heroes[meta.targetId];
+    s.pendingChoice = null;
+    if (!hero || !hero.alive) return null;
+    if (!tgt || !tgt.alive) return null;
+    if (opt.key !== "confirm") {
+      tk.log(s, `${hero.name} holds his breath — Deep Breath is cancelled.`);
+      return null;
+    }
+    tk.consumeAbility(s, { playerId: pc.playerId, pieceKind: "hero", pieceId: hero.id }, "tactical");
+    tk.log(s, `${hero.name} exhales — Deep Breath hits ${tgt.name}!`);
+    tk.applyDamage(s, { kind: "hero", id: tgt.id }, 3, "tactical", self(hero), "Deep Breath");
+    if (tk.isAliveRef(s, { kind: "hero", id: tgt.id })) tk.pushPiece(s, { kind: "hero", id: tgt.id }, meta.dx, meta.dy, 5);
+    return null;
+  }
 
   if (meta.about === "insectus") {
     if (!hero || !hero.alive) return "That hero is gone.";
@@ -964,7 +994,12 @@ export function applyChoice(tk, s, action) {
     const t = s.heroes[meta.targetId];
     s.pendingChoice = null;
     if (!t || !t.alive) return null;
-    const atk = { kind: meta.attackerKind, id: meta.attackerId };
+    const atk = meta.attackerKind && meta.attackerId ? { kind: meta.attackerKind, id: meta.attackerId } : null;
+    const strike = () => {
+      t.flags.slipDone = true;
+      tk.applyDamage(s, { kind: "hero", id: t.id }, meta.dmg, meta.sourceType || "basic", atk, meta.note);
+      delete t.flags.slipDone;
+    };
     if (opt.key === "dodge") {
       const d = tk.defOf(s, t);
       const r = tk.roll(s);
@@ -974,11 +1009,11 @@ export function applyChoice(tk, s, action) {
         tk.log(s, `${t.name} uses Slip — rolls a ${r} and dodges the attack!`);
       } else {
         tk.log(s, `${t.name}'s Slip fails (rolled ${r}) — the attack connects!`);
-        tk.applyDamage(s, { kind: "hero", id: t.id }, meta.dmg, "basic", atk, meta.note);
+        strike();
       }
     } else {
       tk.log(s, `${t.name} accepts the hit.`);
-      tk.applyDamage(s, { kind: "hero", id: t.id }, meta.dmg, "basic", atk, meta.note);
+      strike();
     }
     return null;
   }
@@ -1053,8 +1088,14 @@ export function applyChoice(tk, s, action) {
       a.hp -= take;
       tk.heal(s, self(hero), take * 2);
       tk.log(s, `${hero.name} siphons ${take} HP from ${a.name} and heals ${take * 2}.`);
+      // each teammate can only be tapped once per Siphon
+      hero.flags.siphonedIds = hero.flags.siphonedIds || [];
+      if (!hero.flags.siphonedIds.includes(hid)) hero.flags.siphonedIds.push(hid);
     }
-    const rest = Object.values(s.heroes).filter((x) => x.alive && x.playerId === hero.playerId && x.id !== hero.id && x.hp > 1);
+    const drained = hero.flags.siphonedIds || [];
+    const rest = Object.values(s.heroes).filter(
+      (x) => x.alive && x.playerId === hero.playerId && x.id !== hero.id && x.hp > 1 && !drained.includes(x.id)
+    );
     if (!rest.length) {
       s.pendingChoice = null;
       return null;

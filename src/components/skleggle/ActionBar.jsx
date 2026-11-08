@@ -109,6 +109,15 @@ export default function ActionBar({ state, piece, busy, mode, onSetMode, onAct }
           disabled={!extra.enabled(piece, state) || busy}
         />
       )}
+      {/* Old Man Jenkins' vegetable sits in ANY hero's item slot — they choose when to eat it */}
+      {def.id !== "old_man_jenkins" && (piece.flags && piece.flags.vegetable) > 0 && (
+        <Btn
+          onClick={() => onAct({ type: "extra", key: "eatVegetable", playerId: piece.playerId, pieceKind: "hero", pieceId: piece.id })}
+          icon={HeartPulse}
+          label={`Eat Vegetable +4 (${piece.flags.vegetable})`}
+          disabled={busy}
+        />
+      )}
       <CampfireBtn state={state} piece={piece} mode={mode} onSetMode={onSetMode} />
       {def.id === "the_inspector" && (
         <span className="text-[10px] text-muted-foreground basis-full">

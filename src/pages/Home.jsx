@@ -57,10 +57,20 @@ export default function Home() {
           <h1 className="font-serif font-black text-4xl text-[#8B4513]">Skleggle Battlegrounds</h1>
         </div>
         <p className="text-muted-foreground">A hero-based tactical battle royale. Draft 3 heroes, fight to be the last team standing.</p>
-        <Link to="/roster" className="inline-flex items-center gap-1.5 text-sm font-bold px-3 py-1.5 rounded-lg border-2 border-[#8B4513] text-[#8B4513] hover:bg-[#8B4513] hover:text-white transition-colors">
-          <Users className="w-4 h-4" /> Character roster
-        </Link>
       </header>
+
+      {/* the two menu tabs: the game and the separate creator-only editor */}
+      <nav className="flex items-center justify-center gap-2">
+        <span className="inline-flex items-center gap-1.5 text-sm font-bold px-4 py-2 rounded-lg bg-[#8B4513] text-white shadow">
+          <Swords className="w-4 h-4" /> Play
+        </span>
+        <Link
+          to="/roster"
+          className="inline-flex items-center gap-1.5 text-sm font-bold px-4 py-2 rounded-lg border-2 border-[#8B4513] text-[#8B4513] hover:bg-[#8B4513] hover:text-white transition-colors"
+        >
+          <Users className="w-4 h-4" /> Characters
+        </Link>
+      </nav>
 
       {games.length > 0 && (
         <section className="rounded-xl border border-border bg-card p-4">
@@ -140,7 +150,7 @@ export default function Home() {
               </select>
             </label>
             <p className="text-xs text-muted-foreground">
-              Forgetting to draw costs -3hp on all your heroes and summons, so the app asks every turn. The first drafter is decided by a dice roll.
+              The app asks for your draw every turn; skipping it costs nothing. The first drafter is decided by a dice roll.
             </p>
             <Button onClick={create} disabled={busy} className="w-full font-bold text-base h-11 bg-[#8B4513] hover:bg-[#6B4226]">
               {busy ? "Setting up…" : "Create the game →"}

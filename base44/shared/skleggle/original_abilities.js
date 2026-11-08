@@ -2,6 +2,19 @@
 // (tk, s, action, piece, def) with the engine toolkit and return an error
 // string or null, exactly like the 2026-roster abilities module.
 
+// where a 5-square push would leave someone (used for Monk Clazo's preview)
+function pushDest(tk, s, target, dx, dy) {
+  let cur = { x: target.pos.x, y: target.pos.y };
+  for (let i = 0; i < 5; i++) {
+    const nx = cur.x + dx;
+    const ny = cur.y + dy;
+    if (!tk.inBounds(nx, ny)) return { off: true, pos: cur };
+    if (tk.buildingAt(s, nx, ny) || tk.wallRecordAt(s, nx, ny)) return { blocked: true, pos: cur };
+    cur = { x: nx, y: ny };
+  }
+  return { pos: cur };
+}
+
 export const TACTICALS_9 = {
   upgrade_master: (tk, s, action, piece) => {
     const drawn = [];
@@ -16,15 +29,37 @@ export const TACTICALS_9 = {
     tk.log(s, `${piece.name} uses Gambler's Fortune and draws ${drawn.length} card(s) — choosing what to activate.`);
     return null;
   },
+  // Deep Breath now previews where the enemy lands and asks before firing.
   monk_clazo: (tk, s, action, piece) => {
     const t = tk.validateTargetEnemy(s, piece, action, 8, "tactical");
     if (t.error) return t.error;
-    const dx = Math.sign(t.target.pos.x - piece.pos.x);
+    const dx = Math.sign(t.target.pos.x - piece.pos.x) || 1;
     const dy = Math.sign(t.target.pos.y - piece.pos.y);
-    tk.consumeAbility(s, action, "tactical");
-    tk.log(s, `${piece.name} uses Deep Breath on ${t.target.name}!`);
-    tk.applyDamage(s, t.ref, 3, "tactical", { kind: "hero", id: piece.id }, "Deep Breath");
-    if (tk.isAliveRef(s, t.ref)) tk.pushPiece(s, t.ref, dx || 1, dy, 5);
+    const pred = pushDest(tk, s, t.target, dx, dy);
+    const where = pred.off
+      ? "clean off the board (they respawn and take −5)"
+      : pred.blocked
+        ? `into the obstacle at (${pred.pos.x}, ${pred.pos.y}) and stop there`
+        : `to (${pred.pos.x}, ${pred.pos.y})`;
+    s.pendingChoice = {
+      type: "options",
+      playerId: piece.playerId,
+      prompt: `Deep Breath: ${t.target.name} takes 3 damage and is pushed ${where}. Activate it?`,
+      options: [
+        { key: "confirm", label: "Activate Deep Breath" },
+        { key: "cancel", label: "Cancel — keep the tokens" }
+      ],
+      meta: {
+        about: "clazoPush",
+        heroId: piece.id,
+        targetId: t.target.id,
+        dx,
+        dy,
+        dest: pred.off ? null : pred.pos,
+        off: !!pred.off,
+        blocked: !!pred.blocked
+      }
+    };
     return null;
   },
   shank: (tk, s, action, piece) => {
@@ -107,17 +142,18 @@ export const TACTICALS_9 = {
     if (squares.some((q) => tk.pieceAt(s, q.x, q.y))) return "The wall cannot overlap a character.";
     if (squares.some((q) => tk.wallRecordAt(s, q.x, q.y))) return "The wall cannot overlap another wall.";
     if (squares.some((q) => tk.cheb(q, piece.pos) > 10)) return "The wall must be placed within 10 spaces.";
-    // every piece after the first must connect to the chain or to an existing own wall
+    // every piece after the first must connect to the chain or to an existing own
+    // wall — pieces may also touch DIAGONALLY
     const touchesOwnWall = (x, y) =>
       (s.objects || []).some(
-        (o) => o.type === "wall" && o.playerId === piece.playerId && o.squares.some((q) => Math.abs(q.x - x) + Math.abs(q.y - y) === 1)
+        (o) => o.type === "wall" && o.playerId === piece.playerId && o.squares.some((q) => Math.max(Math.abs(q.x - x), Math.abs(q.y - y)) === 1)
       );
     for (let i = 0; i < squares.length; i++) {
       const q = squares[i];
       const chainOk =
         i === 0
           ? (s.objects || []).every((o) => o.type !== "wall" || o.playerId !== piece.playerId) || touchesOwnWall(q.x, q.y)
-          : Math.abs(squares[i - 1].x - q.x) + Math.abs(squares[i - 1].y - q.y) === 1;
+          : Math.max(Math.abs(squares[i - 1].x - q.x), Math.abs(squares[i - 1].y - q.y)) === 1;
       if (!chainOk) return "The wall pieces must connect to each other or to an existing wall.";
     }
     const walls = s.objects.filter((o) => o.type === "wall" && o.playerId === piece.playerId);

@@ -1,5 +1,5 @@
 // Temporary dev smoke test — safe to delete.
-import { createGame, applyAction, BOARD_W, BOARD_H } from "/app/base44/shared/skleggle/engine.js";
+import { createGame, applyAction, BOARD_W, BOARD_H, zoneAt } from "/app/base44/shared/skleggle/engine.js";
 
 let s;
 const step = (a) => {
@@ -102,9 +102,9 @@ while (g2++ < 10) {
   step({ type: "movePath", playerId: "p1", pieceKind: "hero", pieceId: H("ramses").id, path: rp });
 }
 ok("ramses auto-attacked on contact, BA grew 1 -> 2", H("ramses").baDamage.value === 2);
-ok("major_dan halved the 1 dmg to 0, pool stays 150", H("major_dan").hp === 50 && H("hex").hp === 150);
+ok("major_dan rounds the halved 1 dmg up to 1 (.5 rounds up)", H("major_dan").hp === 50 && H("hex").hp === 149);
 step({ type: "basicAttack", playerId: "p1", pieceKind: "hero", pieceId: H("krabulon").id, targetKind: "hero", targetId: H("major_dan").id });
-ok("krabulon 6 halved by major_dan passive -> pool 150->147", H("hex").hp === 147);
+ok("krabulon 6 halved by major_dan passive -> pool 149->146", H("hex").hp === 146);
 // grind camo down over turns until shank's team lands the killing blow
 let g = 0;
 while (!H("camo").flags.zombified && g++ < 40) {
@@ -168,23 +168,33 @@ step({ type: "endTurn", playerId: "p0" });
 step({ type: "drawCards", playerId: cur() });
 const fen = H("max_fenrir");
 const ian = H("ian");
-const fenZoneStart = { x: fen.pos.x, y: fen.pos.y };
-let path = bfs(ian.pos, { x: fen.pos.x + 1, y: fen.pos.y });
-let triggered = false;
-let guard = 0;
-while (path && guard++ < 12) {
-  path = path.slice(0, Math.min(path.length, ian.movement));
-  step({ type: "movePath", playerId: "p1", pieceKind: "hero", pieceId: ian.id, path });
-  if (s.pendingChoice && s.pendingChoice.meta && s.pendingChoice.meta.about === "fenrir") {
-    triggered = true;
-    break;
+// place the two of them across a zone border so entry can be tested
+let pair = null;
+for (let y = 0; y < BOARD_H && !pair; y++) {
+  for (let x = 7; x <= 8 && !pair; x++) {
+    const a = { x: x - 2, y };
+    const b = { x: x + 2, y };
+    if (a.x < 0 || b.x >= BOARD_W) continue;
+    if (blocked(a.x, a.y) || blocked(b.x, b.y)) continue;
+    if (zoneAt(a.x, a.y) === zoneAt(b.x, b.y)) continue;
+    if (zoneAt(x, y) !== zoneAt(b.x, b.y)) continue;
+    pair = { a, b };
   }
-  path = bfs(ian.pos, { x: fen.pos.x + 1, y: fen.pos.y });
 }
+ok("found squares across a zone border", !!pair);
+s.heroes[H("ian").id].pos = pair.a;
+s.heroes[H("max_fenrir").id].pos = pair.b;
+// walking around inside the same zone must NOT trigger Territorial
+step({ type: "movePath", playerId: "p1", pieceKind: "hero", pieceId: H("ian").id, path: [{ x: pair.a.x, y: pair.a.y + 1 }] });
+ok("no popup while already inside his zone", !(s.pendingChoice && s.pendingChoice.meta && s.pendingChoice.meta.about === "fenrir"));
+step({ type: "movePath", playerId: "p1", pieceKind: "hero", pieceId: H("ian").id, path: [{ x: pair.a.x, y: pair.a.y }] });
+step({ type: "movePath", playerId: "p1", pieceKind: "hero", pieceId: H("ian").id, path: [{ x: pair.a.x + 1, y: pair.a.y }] });
+step({ type: "movePath", playerId: "p1", pieceKind: "hero", pieceId: H("ian").id, path: [{ x: pair.a.x + 2, y: pair.a.y }] });
+let triggered = !!(s.pendingChoice && s.pendingChoice.meta && s.pendingChoice.meta.about === "fenrir");
 ok("fenrir popup triggered by zone entry", triggered);
 step({ type: "chooseOption", playerId: "p0", choiceKey: "move" });
 ok("fenrir pendingPos", s.pendingPos && s.pendingPos.type === "fenrirMove");
-const dest = { x: fen.pos.x, y: fen.pos.y + 1 };
+const dest = { x: H("max_fenrir").pos.x, y: H("max_fenrir").pos.y + 1 };
 if (!blocked(dest.x, dest.y)) {
   step({ type: "resolvePos", playerId: "p0", pos: dest });
   const fen2 = H("max_fenrir");

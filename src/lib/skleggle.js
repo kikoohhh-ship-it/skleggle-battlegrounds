@@ -43,12 +43,16 @@ export async function skGetRoster() {
   const r = await base44.functions.invoke("skleggleAction", { type: "getRoster" });
   return r.data;
 }
-export async function skSaveRoster(overrides) {
-  const r = await base44.functions.invoke("skleggleAction", { type: "saveRoster", overrides });
+export async function skUnlockRoster(password) {
+  const r = await base44.functions.invoke("skleggleAction", { type: "rosterUnlock", password });
   return r.data;
 }
-export async function skResetHero(heroId) {
-  const r = await base44.functions.invoke("skleggleAction", { type: "resetHero", heroId });
+export async function skSaveRoster(overrides, creatorToken) {
+  const r = await base44.functions.invoke("skleggleAction", { type: "saveRoster", overrides, creatorToken });
+  return r.data;
+}
+export async function skResetHero(heroId, creatorToken) {
+  const r = await base44.functions.invoke("skleggleAction", { type: "resetHero", heroId, creatorToken });
   return r.data;
 }
 
@@ -313,6 +317,19 @@ export function statuses(piece, state) {
   if (state && piece.kind === "hero") {
     const marked = Object.values(state.heroes).some((h) => h.alive && h.defId === "henry" && h.flags && h.flags.markedId === piece.id);
     if (marked && !seen.has("marked")) out.push({ label: "Marked", cls: "bg-orange-700 text-white" });
+  }
+  if (state && piece.kind === "hero") {
+    // markers for the heroes other abilities watch
+    if (flags.guardianId) out.push({ label: "Guarded", cls: "bg-cyan-700 text-white" });
+    if (flags.elephantHp > 0) out.push({ label: `War Elephant ${flags.elephantHp}hp`, cls: "bg-amber-800 text-white" });
+    if (piece.itemId) out.push({ label: "Item: " + (piece.itemId === "vegetable" ? "Vegetable" : piece.itemId), cls: "bg-lime-700 text-white" });
+    const enemies = Object.values(state.heroes).filter((h) => h.alive && h.playerId !== piece.playerId);
+    const henryNear = Object.values(state.heroes).some((h) => h.alive && h.defId === "henry" && h.playerId !== piece.playerId);
+    if (henryNear && enemies.length) {
+      const baVal = (e) => (e.baDamage.type === "fixed" ? e.baDamage.value : Math.floor(e.baDamage.count * 3.5) * (e.baDamage.mult || 1));
+      if (piece.hp === Math.max(...enemies.map((e) => e.hp))) out.push({ label: "Top HP", cls: "bg-orange-700 text-white" });
+      if (baVal(piece) === Math.max(...enemies.map(baVal))) out.push({ label: "Top BA", cls: "bg-orange-600 text-white" });
+    }
   }
   if (flags.frenzy) out.push({ label: "Frenzy", cls: "bg-red-600 text-white" });
   if (flags.sleeping) out.push({ label: "Deep Sleep", cls: "bg-indigo-500 text-white" });

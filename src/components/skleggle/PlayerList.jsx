@@ -2,6 +2,7 @@ import React from "react";
 import { Crown } from "lucide-react";
 
 // Teams overview: colors, hero health, tokens, elimination state.
+// A team led by Hex shows ONE shared vitality bar instead of separate ones.
 export default function PlayerList({ state }) {
   return (
     <div className="space-y-2">
@@ -9,6 +10,8 @@ export default function PlayerList({ state }) {
         const heroes = (p.heroIds || []).map((id) => state.heroes[id]).filter(Boolean);
         const summons = Object.values(state.summons).filter((m) => m.alive && m.playerId === p.id);
         const isTurn = state.turn && state.players[state.turn.playerIndex] && state.players[state.turn.playerIndex].id === p.id;
+        // Hex binds the team into a single pool
+        const shared = heroes.find((h) => h.alive && h.defId === "hex") || null;
         return (
           <div
             key={p.id}
@@ -20,26 +23,57 @@ export default function PlayerList({ state }) {
               {isTurn && <Crown className="w-3.5 h-3.5 text-[#3C5885]" />}
               {p.eliminated && <span className="text-xs font-normal text-destructive">eliminated</span>}
             </div>
-            <div className="mt-1 space-y-1">
-              {heroes.map((h) => (
-                <div key={h.id} className="flex items-center gap-1.5 text-xs">
-                  <span className="w-20 truncate" style={{ color: h.alive ? "inherit" : "#94A3B8", textDecoration: h.alive ? "none" : "line-through" }}>
-                    {h.name}
-                  </span>
-                  <div className="h-1.5 flex-1 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
-                    <div
-                      className="h-full rounded-full"
-                      style={{
-                        width: Math.max(0, (h.hp / h.maxHp) * 100) + "%",
-                        background: h.hp / h.maxHp > 0.5 ? "#4ADE80" : h.hp / h.maxHp > 0.25 ? "#FACC15" : "#F87171"
-                      }}
-                    />
-                  </div>
-                  <span className="text-[10px] text-muted-foreground w-14 text-right">
-                    {h.alive ? `${h.hp}hp T${h.tacticalTokens} U${h.ultimateTokens}` : "dead"}
-                  </span>
+            {shared && (
+              <div className="mt-1.5 flex items-center gap-1.5 text-xs">
+                <span className="w-20 truncate font-bold text-[#7C3AED]">Shared pool</span>
+                <div className="h-2 flex-1 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
+                  <div
+                    className="h-full rounded-full"
+                    style={{
+                      width: Math.max(0, (shared.hp / shared.maxHp) * 100) + "%",
+                      background: shared.hp / shared.maxHp > 0.5 ? "#7C3AED" : shared.hp / shared.maxHp > 0.25 ? "#A855F7" : "#F87171"
+                    }}
+                  />
                 </div>
-              ))}
+                <span className="text-[10px] text-muted-foreground w-14 text-right">
+                  {shared.hp}/{shared.maxHp}
+                </span>
+              </div>
+            )}
+            <div className="mt-1 space-y-1">
+              {heroes.map((h) =>
+                shared ? (
+                  <div key={h.id} className="flex items-center gap-1.5 text-xs">
+                    <span
+                      className="w-20 truncate"
+                      style={{ color: h.alive ? "inherit" : "#94A3B8", textDecoration: h.alive ? "none" : "line-through" }}
+                    >
+                      {h.name}
+                    </span>
+                    <span className="text-[10px] text-muted-foreground">
+                      {h.alive ? `T${h.tacticalTokens} U${h.ultimateTokens}` : "dead"}
+                    </span>
+                  </div>
+                ) : (
+                  <div key={h.id} className="flex items-center gap-1.5 text-xs">
+                    <span className="w-20 truncate" style={{ color: h.alive ? "inherit" : "#94A3B8", textDecoration: h.alive ? "none" : "line-through" }}>
+                      {h.name}
+                    </span>
+                    <div className="h-1.5 flex-1 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
+                      <div
+                        className="h-full rounded-full"
+                        style={{
+                          width: Math.max(0, (h.hp / h.maxHp) * 100) + "%",
+                          background: h.hp / h.maxHp > 0.5 ? "#4ADE80" : h.hp / h.maxHp > 0.25 ? "#FACC15" : "#F87171"
+                        }}
+                      />
+                    </div>
+                    <span className="text-[10px] text-muted-foreground w-14 text-right">
+                      {h.alive ? `${h.hp}hp T${h.tacticalTokens} U${h.ultimateTokens}` : "dead"}
+                    </span>
+                  </div>
+                )
+              )}
               {summons.map((m) => (
                 <div key={m.id} className="flex items-center gap-1.5 text-xs text-muted-foreground">
                   <span className="w-20 truncate">{m.name}</span>

@@ -7,6 +7,11 @@ import { createGame, applyAction } from "../../shared/skleggle/engine.js";
 import { PLAYABLE_HEROES } from "../../shared/skleggle/heroes.js";
 import { applyOverrides } from "../../shared/skleggle/roster.js";
 
+// The roster editor is creator-only. The password never leaves the server; the
+// browser only ever receives this token after a correct unlock.
+const CREATOR_PASSWORD = "Skleggle$100";
+const CREATOR_TOKEN = "skleggle-creator-7c41a9";
+
 export default async function (req) {
   try {
     const base44 = createClientFromRequest(req);
@@ -33,7 +38,13 @@ export default async function (req) {
       return Response.json({ ok: true, heroes, overrideIds: overrides.map((o) => o.heroId) });
     }
 
+    if (payload.type === "rosterUnlock") {
+      if (payload.password !== CREATOR_PASSWORD) return Response.json({ ok: false, error: "That password is not correct." });
+      return Response.json({ ok: true, creatorToken: CREATOR_TOKEN });
+    }
+
     if (payload.type === "saveRoster") {
+      if (payload.creatorToken !== CREATOR_TOKEN) return Response.json({ ok: false, error: "Creator access is locked." });
       const items = payload.overrides || [];
       for (const it of items) {
         if (!it || !it.heroId) continue;
@@ -59,6 +70,7 @@ export default async function (req) {
     }
 
     if (payload.type === "resetHero") {
+      if (payload.creatorToken !== CREATOR_TOKEN) return Response.json({ ok: false, error: "Creator access is locked." });
       if (payload.heroId) await base44.entities.HeroOverride.deleteMany({ heroId: payload.heroId });
       const overrides = await base44.entities.HeroOverride.list();
       return Response.json({ ok: true, heroes: applyOverrides(PLAYABLE_HEROES, overrides), overrideIds: overrides.map((o) => o.heroId) });

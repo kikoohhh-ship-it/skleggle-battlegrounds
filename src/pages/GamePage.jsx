@@ -119,6 +119,11 @@ export default function GamePage() {
       }
       return h;
     }
+    // Deep Breath shows the square the target would be pushed to
+    if (state.pendingChoice && state.pendingChoice.meta && state.pendingChoice.meta.about === "clazoPush" && state.pendingChoice.meta.dest) {
+      const d = state.pendingChoice.meta.dest;
+      h[k(d.x, d.y)] = "preview";
+    }
     if (!selPiece || !mode || state.phase !== "playing") return h;
     const p = selPiece;
     if (mode.type === "move") {
@@ -149,17 +154,30 @@ export default function GamePage() {
       }
     } else if (mode.type === "sprint") {
       [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(([dx, dy]) => {
-        let clear = true;
+        // he runs as far as he can — an obstacle just stops him early
+        let clear = 0;
         for (let i = 1; i <= 10; i++) {
           const q = { x: p.pos.x + dx * i, y: p.pos.y + dy * i };
-          if (!inB(q.x, q.y) || buildingAt(state, q.x, q.y) || wallAt(state, q.x, q.y)) {
-            clear = false;
-            break;
-          }
+          if (!inB(q.x, q.y) || buildingAt(state, q.x, q.y) || wallAt(state, q.x, q.y)) break;
+          clear++;
         }
-        if (clear) h[k(p.pos.x + dx * 10, p.pos.y + dy * 10)] = "fly";
+        if (clear) h[k(p.pos.x + dx * clear, p.pos.y + dy * clear)] = "fly";
       });
     } else if (mode.type === "coals") {
+      if (mode.corner) {
+        // first corner placed: the hovered square becomes the opposite corner
+        const ax = mode.corner.x;
+        const ay = mode.corner.y;
+        h[k(ax, ay)] = "place";
+        if (hover) {
+          const px = Math.min(ax, hover.x);
+          const py = Math.min(ay, hover.y);
+          const valid = Math.abs(hover.x - ax) === 4 && Math.abs(hover.y - ay) === 4;
+          for (let x = px; x < px + 5; x++)
+            for (let y = py; y < py + 5; y++) if (inB(x, y)) h[k(x, y)] = valid ? "preview" : "burn";
+        }
+        return h;
+      }
       for (let x = 0; x < 20; x++)
         for (let y = 0; y < 12; y++) {
           let near = 99;
@@ -296,13 +314,13 @@ export default function GamePage() {
       if (mode.squares.length === 0) {
         const ownWalls = (state.objects || []).filter((o) => o.type === "wall" && o.playerId === p.playerId);
         if (ownWalls.length) {
-          const touches = ownWalls.some((o) => o.squares.some((q) => Math.abs(q.x - x) + Math.abs(q.y - y) === 1));
+          const touches = ownWalls.some((o) => o.squares.some((q) => Math.max(Math.abs(q.x - x), Math.abs(q.y - y)) === 1));
           if (!touches) {
             toast({ title: "Stonewall", description: "The first new piece must connect to an existing wall." });
             return;
           }
         }
-      } else if (!mode.squares.some((q) => Math.abs(q.x - x) + Math.abs(q.y - y) === 1)) {
+      } else if (!mode.squares.some((q) => Math.max(Math.abs(q.x - x), Math.abs(q.y - y)) === 1)) {
         toast({ title: "Stonewall", description: "Wall pieces must connect to each other." });
         return;
       }
@@ -413,7 +431,23 @@ export default function GamePage() {
       return;
     }
     if (mode.type === "coals") {
-      await act({ type: "tactical", playerId: p.playerId, pieceKind: "hero", pieceId: p.id, pos: { x, y } });
+      if (!mode.corner) {
+        setMode({ ...mode, corner: { x, y } });
+        return;
+      }
+      const ax = mode.corner.x;
+      const ay = mode.corner.y;
+      if (Math.abs(x - ax) !== 4 || Math.abs(y - ay) !== 4) {
+        toast({ title: "Ember Snare", description: "Pick the opposite corner: 4 squares across and 4 squares down from the first (a 5×5 square)." });
+        return;
+      }
+      await act({
+        type: "tactical",
+        playerId: p.playerId,
+        pieceKind: "hero",
+        pieceId: p.id,
+        pos: { x: Math.min(ax, x), y: Math.min(ay, y) }
+      });
       setMode(null);
       return;
     }
@@ -494,7 +528,7 @@ export default function GamePage() {
       if (id === "shank") return setMode({ type: "abilityTarget", ability: "tactical", range: 10, label: "Poison Dart: pick a target (10R)" });
       if (id === "moji") return setMode({ type: "abilityTarget", ability: "tactical", range: 12, label: "Long Shot: pick a target (12R)" });
       if (id === "valkyrie") return setMode({ type: "fly", label: "Aerial Ascension: pick any square to fly to" });
-      if (id === "fernando") return setMode({ type: "coals", label: "Ember Snare: pick the top-left corner of the 5x5 coals" });
+      if (id === "fernando") return setMode({ type: "coals", corner: null, label: "Ember Snare: click one corner of the 5x5, then the opposite corner" });
       if (id === "grigri") return setMode({ type: "wallPick", squares: [], label: "Stonewall: click 1–3 connecting wall squares, then press Place Wall" });
       const ui = ABILITY_UI[id] || {};
       if (ui.t === "hidden") return;
@@ -534,6 +568,12 @@ export default function GamePage() {
       : [];
   const chosenPlaceId = (placingCandidates.find((h) => h.id === placeSel) || placingCandidates[0] || {}).id || null;
   const winner = state.winner ? state.players.find((p) => p.id === state.winner) : null;
+  // the off-board throw only appears when they can actually reach an edge
+  const throwTarget = mode && mode.type === "throwDest" ? getPiece(state, { kind: mode.targetKind, id: mode.targetId }) : null;
+  const throwOffBoardOk =
+    !!throwTarget &&
+    !!throwTarget.pos &&
+    Math.min(throwTarget.pos.x + 1, throwTarget.pos.y + 1, 24 - throwTarget.pos.x, 16 - throwTarget.pos.y) <= 10;
 
   return (
     <div className="max-w-[1600px] mx-auto p-3 lg:p-4 space-y-3">
@@ -564,7 +604,7 @@ export default function GamePage() {
             Place Wall ({mode.squares.length})
           </Button>
         )}
-        {mode && mode.type === "throwDest" && selPiece && (
+        {mode && mode.type === "throwDest" && selPiece && throwOffBoardOk && (
           <Button
             size="sm"
             variant="destructive"
@@ -645,12 +685,12 @@ export default function GamePage() {
             )}
             {state.phase === "playing" && state.turn.step === "draw" && currentPlayer && (
               <div className="rounded-lg border border-[#B45309] bg-orange-50 px-3 py-2 flex items-center gap-2 flex-wrap">
-                <span className="text-sm font-semibold text-[#B45309]">{currentPlayer.name}: draw your cards, or skip and lose 3hp on every hero and summon.</span>
+                <span className="text-sm font-semibold text-[#B45309]">{currentPlayer.name}: draw your cards, or skip the draw step.</span>
                 <Button size="sm" onClick={() => act({ type: "drawCards", playerId: currentPlayer.id })} disabled={busy}>
                   Draw {state.cardsPerTurn} card{state.cardsPerTurn > 1 ? "s" : ""}
                 </Button>
                 <Button size="sm" variant="outline" onClick={() => act({ type: "skipDraw", playerId: currentPlayer.id })} disabled={busy}>
-                  Skip (-3hp)
+                  Skip
                 </Button>
               </div>
             )}
@@ -777,7 +817,14 @@ function h_OK_for_pos(mode, p, state, x, y) {
     const dy = y - p.pos.y;
     const straight = dx === 0 || dy === 0;
     const diag = Math.abs(dx) === Math.abs(dy);
-    if ((!straight && !diag) || Math.max(Math.abs(dx), Math.abs(dy)) !== 10) return false;
+    const dist = Math.max(Math.abs(dx), Math.abs(dy));
+    if ((!straight && !diag) || dist < 1 || dist > 10) return false;
+    const sx = Math.sign(dx);
+    const sy = Math.sign(dy);
+    for (let i = 1; i <= dist; i++) {
+      if (buildingAt(state, p.pos.x + sx * i, p.pos.y + sy * i) || wallAt(state, p.pos.x + sx * i, p.pos.y + sy * i)) return false;
+      if (!inB(p.pos.x + sx * i, p.pos.y + sy * i)) return false;
+    }
   }
   return true;
 }

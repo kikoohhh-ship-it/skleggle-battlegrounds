@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeft, Search, Users } from "lucide-react";
+import { ArrowLeft, Search, Users, Lock, Unlock } from "lucide-react";
 import { useToast } from "@/components/ui/use-toast";
 import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 import RosterCard from "@/components/skleggle/RosterCard";
-import { skGetRoster, skSaveRoster, skResetHero } from "@/lib/skleggle";
+import { skGetRoster, skSaveRoster, skResetHero, skUnlockRoster } from "@/lib/skleggle";
 
 // game-wide values for one hero assembled from the saved record
 function payloadOf(hero) {
@@ -52,6 +53,32 @@ export default function RosterPage() {
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [password, setPassword] = useState("");
+  const [unlocking, setUnlocking] = useState(false);
+  const [token, setToken] = useState(() => window.sessionStorage.getItem("skleggleCreator") || "");
+
+  const unlock = async (e) => {
+    e.preventDefault();
+    if (unlocking) return;
+    setUnlocking(true);
+    try {
+      const r = await skUnlockRoster(password);
+      if (!r.ok) throw new Error(r.error || "That password is not correct.");
+      setToken(r.creatorToken);
+      window.sessionStorage.setItem("skleggleCreator", r.creatorToken);
+      setPassword("");
+      toast({ title: "Editor unlocked", description: "You can now change any character." });
+    } catch (err) {
+      toast({ title: "Could not unlock", description: err.message, variant: "destructive" });
+    } finally {
+      setUnlocking(false);
+    }
+  };
+
+  const lock = () => {
+    window.sessionStorage.removeItem("skleggleCreator");
+    setToken("");
+  };
 
   const apply = (r) => {
     setHeroes(r.heroes || []);
@@ -83,7 +110,7 @@ export default function RosterPage() {
   const save = async (hero) => {
     setBusy(true);
     try {
-      const r = await skSaveRoster([payloadOf(hero)]);
+      const r = await skSaveRoster([payloadOf(hero)], token);
       if (r.error) throw new Error(r.error);
       apply(r);
       setEdits((e) => {
@@ -103,7 +130,7 @@ export default function RosterPage() {
   const reset = async (hero) => {
     setBusy(true);
     try {
-      const r = await skResetHero(hero.id);
+      const r = await skResetHero(hero.id, token);
       if (r.error) throw new Error(r.error);
       apply(r);
       setEdits((e) => {
@@ -119,6 +146,34 @@ export default function RosterPage() {
     }
   };
 
+  if (!token) {
+    return (
+      <div className="max-w-md mx-auto p-6 space-y-4">
+        <Link to="/" className="inline-flex items-center gap-1 text-sm font-semibold text-[#3C5885] hover:underline">
+          <ArrowLeft className="w-4 h-4" /> Back to the game
+        </Link>
+        <form onSubmit={unlock} className="rounded-xl border-2 border-[#8B4513] bg-card p-5 space-y-3">
+          <h1 className="font-serif font-black text-2xl text-[#8B4513] flex items-center gap-2">
+            <Lock className="w-6 h-6" /> Creator access
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            The character editor is password protected. Enter the creator password to change any hero's stats or ability names.
+          </p>
+          <Input
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder="Creator password"
+            autoFocus
+          />
+          <Button type="submit" disabled={unlocking || !password} className="w-full bg-[#8B4513] hover:bg-[#6B4226] font-bold">
+            {unlocking ? "Checking…" : "Unlock the editor"}
+          </Button>
+        </form>
+      </div>
+    );
+  }
+
   return (
     <div className="max-w-[1500px] mx-auto p-4 lg:p-6 space-y-4">
       <div className="flex items-center gap-3 flex-wrap">
@@ -129,6 +184,9 @@ export default function RosterPage() {
           <Users className="w-6 h-6" /> Character roster
         </h1>
         <span className="text-xs text-muted-foreground">Saved values apply to every new game.</span>
+        <Button size="sm" variant="outline" className="ml-auto h-7 text-xs gap-1" onClick={lock}>
+          <Unlock className="w-3 h-3" /> Lock
+        </Button>
       </div>
 
       <div className="relative max-w-sm">
