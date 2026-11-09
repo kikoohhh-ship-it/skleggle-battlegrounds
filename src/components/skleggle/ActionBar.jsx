@@ -30,7 +30,8 @@ export default function ActionBar({ state, piece, busy, mode, onSetMode, onAct }
   const isOakley = def.id === "oakley";
   const isSwift = def.id === "swift_arrow";
   const isGrigri = def.id === "grigri";
-  const freeBA = isRamses || isOakley;
+  const isLantern = def.id === "lantern_keeper";
+  const freeBA = isRamses;
   const extraBA = (piece.flags && piece.flags.extraBA) || 0;
   const shots = (piece.flags && piece.flags.baShots) || 0;
   let baBlocked;
@@ -59,13 +60,24 @@ export default function ActionBar({ state, piece, busy, mode, onSetMode, onAct }
           disabled={piece.actionsLeft < 1}
         />
       )}
-      <Btn
-        active={mode && mode.type === "attack"}
-        onClick={() => onSetMode("attack")}
-        icon={Sword}
-        label={isRamses ? `Basic Attack (free, ${piece.baDamage.value})` : isSwift ? `Basic Attack (${3 - shots} left)` : "Basic Attack"}
-        disabled={baBlocked}
-      />
+      {/* Oakley's basic attack fires on its own at the start of his team's turn */}
+      {!isOakley && (
+        <Btn
+          active={mode && mode.type === "attack"}
+          onClick={() => onSetMode("attack")}
+          icon={Sword}
+          label={
+            isRamses
+              ? `Basic Attack (free, ${piece.baDamage.value})`
+              : isSwift
+                ? `Basic Attack (${3 - shots} left)`
+                : isLantern
+                  ? "Basic Attack (everyone in range)"
+                  : "Basic Attack"
+          }
+          disabled={baBlocked}
+        />
+      )}
       {piece.kind === "hero" && (
         <Btn active={mode && mode.type === "punch"} onClick={() => onSetMode("punch")} icon={Grab} label="Punch" disabled={piece.actionsLeft < 1 || (piece.punchUsed && !(piece.flags && piece.flags.extraPunch > 0))} />
       )}
@@ -122,7 +134,7 @@ export default function ActionBar({ state, piece, busy, mode, onSetMode, onAct }
       {def.id === "the_inspector" && (
         <span className="text-[10px] text-muted-foreground basis-full">
           {piece.flags && piece.flags.lastAttacked
-            ? `Copycat will repeat: ${piece.flags.lastAttacked.name}'s tactical`
+            ? `Copycat will repeat: ${piece.flags.lastAttacked.name}'s tactical — the button aims it exactly like they do`
             : "Copycat: basic attack someone first — you'll repeat their tactical"}
         </span>
       )}

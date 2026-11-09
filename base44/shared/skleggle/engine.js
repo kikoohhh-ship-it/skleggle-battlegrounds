@@ -231,6 +231,16 @@ function resolveBA(s, piece) {
   return v + buff;
 }
 
+// basic attack damage as the rules compare it (fixed value, or dice average, plus bonuses)
+function baValue(piece) {
+  if (!piece || !piece.baDamage) return 0;
+  const base =
+    piece.baDamage.type === "fixed"
+      ? piece.baDamage.value
+      : Math.floor(piece.baDamage.count * 3.5) * (piece.baDamage.mult || 1);
+  return base + (piece.effects || []).filter((e) => e.kind === "ba").reduce((a, e) => a + e.value, 0);
+}
+
 function losBlocked(s, from, to, ignoreTerrain) {
   let x0 = from.x;
   let y0 = from.y;
@@ -548,7 +558,7 @@ function afterDamageTaken(s, p, dmg, sourceType, attackerRef) {
     if (p.flags.invisDebt >= 12) {
       p.flags.invisDebt = 0;
       if (!hasEffect(p, "invisible")) {
-        addEffect(s, p, { kind: "invisible", untilOwnTurnStartOf: nextTurnPlayerId(s) });
+        addEffect(s, p, { kind: "invisible", untilOwnTurnStartOf: p.playerId });
         log(s, `${p.name}'s Chameleon Skin kicks in — he turns invisible for 1 turn!`);
       }
     }
@@ -1236,6 +1246,18 @@ function startTurn(s, playerIndex) {
         applyDamage(s, { kind: p.kind, id: p.id }, 3, "card", { kind: "hero", id: o.id }, "Oakley's poisonous aroma");
       }
     });
+    // Oakley never attacks by hand — his basic attack fires automatically at the
+    // start of his team's turn, hitting every enemy inside his range for a flat 3
+    const range = effRange(s, o);
+    const victims = allPieces(s).filter(
+      (p) => p.alive && p.playerId !== o.playerId && p.pos && cheb(p.pos, o.pos) <= range
+    );
+    if (victims.length) {
+      log(s, `${o.name}'s basic attack drifts over ${victims.map((v) => v.name).join(", ")} — 3 damage each.`);
+      victims.forEach((v) =>
+        applyDamage(s, { kind: v.kind, id: v.id }, 3, "basic", { kind: "hero", id: o.id }, "Oakley's automatic basic attack")
+      );
+    }
   });
   Object.values(s.summons).forEach((m) => {
     if (m.playerId !== player.id || !m.alive) return;
@@ -1587,11 +1609,10 @@ function baBonusVs(s, attacker, target) {
     const enemies = Object.values(s.heroes).filter((h) => h.alive && h.playerId !== attacker.playerId);
     if (enemies.length) {
       const topHp = Math.max(...enemies.map((e) => e.hp));
-      const baVal = (e) => (e.baDamage.type === "fixed" ? e.baDamage.value : Math.floor(e.baDamage.count * 3.5) * (e.baDamage.mult || 1));
-      const topBa = Math.max(...enemies.map(baVal));
+      const topBa = Math.max(...enemies.map(baValue));
       let b = 0;
       if (target.hp === topHp) b += 3;
-      if (baVal(target) === topBa) b += 3;
+      if (baValue(target) === topBa) b += 3;
       if (b === 6) b = 5;
       bonus += b;
     }
@@ -1627,10 +1648,15 @@ function doBasicAttack(s, action) {
   if (gOwn) return gOwn;
   const piece = getPiece(s, action.pieceKind, action.pieceId);
   const def = defOf(s, piece);
+  // the Lantern Keeper never picks a target — his attack lights up everyone in range
+  if (piece.kind === "hero" && def && def.id === "lantern_keeper") return lanternSweep(s, action, piece);
+  // Oakley's basic attack is automatic (start of his team's turn) — never by hand
+  if (piece.kind === "hero" && def && def.id === "oakley") {
+    return "Oakley's basic attack is automatic — it hits every enemy in range at the start of his team's turn.";
+  }
   const isRamses = piece.kind === "hero" && def && def.id === "ramses";
-  const isOakley = piece.kind === "hero" && def && def.id === "oakley";
   const isSwift = piece.kind === "hero" && def && def.id === "swift_arrow";
-  const freeBA = isRamses || isOakley;
+  const freeBA = isRamses;
   // extra basic attacks granted by Commandeer are spent before the hero's own
   const usingExtra = !freeBA && !isSwift && (piece.flags.extraBA || 0) > 0;
   if (!freeBA && !isSwift && !usingExtra) {
@@ -1695,15 +1721,10 @@ function doBasicAttack(s, action) {
     }
   }
   // damage
-  let dmg;
-  if (isOakley) {
-    dmg = 3; // unmodifiable
-  } else {
-    dmg = resolveBA(s, piece);
-    if (target && target.kind === "hero") dmg += baBonusVs(s, piece, target);
-    dmg = applyBaMult(s, piece, dmg);
-  }
-  const dmgNote = !isOakley && piece.baDamage.type === "dice" ? " (rolled)" : "";
+  let dmg = resolveBA(s, piece);
+  if (target && target.kind === "hero") dmg += baBonusVs(s, piece, target);
+  dmg = applyBaMult(s, piece, dmg);
+  const dmgNote = piece.baDamage.type === "dice" ? " (rolled)" : "";
   // The Inspector's Copycat remembers who was last basic attacked
   if (piece.kind === "hero" && target && target.kind === "hero") {
     const tDef = defOf(s, target);
@@ -1735,15 +1756,6 @@ function doBasicAttack(s, action) {
     }
   }
   applyDamage(s, t.ref, dmg, "basic", { kind: piece.kind, id: piece.id }, `${piece.name}'s basic attack${dmgNote}`);
-  // Lantern Keeper's Revealing Light sweeps every enemy inside his range
-  if (piece.kind === "hero" && def && def.id === "lantern_keeper" && target) {
-    allPieces(s).forEach((q) => {
-      if (q.id === target.id || q.playerId === piece.playerId) return;
-      if (cheb(piece.pos, q.pos) > effRange(s, piece)) return;
-      if (losBlocked(s, piece.pos, q.pos, false)) return;
-      applyDamage(s, { kind: q.kind, id: q.id }, dmg, "basic", { kind: piece.kind, id: piece.id }, `${piece.name}'s Revealing Light sweep`);
-    });
-  }
   // Ramses grows stronger with every basic attack
   if (isRamses && piece.alive) {
     piece.baDamage.value += 1;
@@ -1760,6 +1772,36 @@ function doBasicAttack(s, action) {
       }
     }
   }
+  return null;
+}
+
+// The Lantern Keeper's basic attack is a sweep: every enemy inside his range is
+// hit at once, with no target to pick.
+function lanternSweep(s, action, piece) {
+  const gTurn = guardPlayingTurn(s, action);
+  if (gTurn) return gTurn;
+  const gOwn = guardOwnPiece(s, action);
+  if (gOwn) return gOwn;
+  if (piece.actionsLeft < 1) return "No actions left.";
+  if (piece.basicAttackUsed) return "This character already used their basic attack this turn.";
+  const range = effRange(s, piece);
+  const victims = allPieces(s).filter(
+    (q) =>
+      q.playerId !== piece.playerId &&
+      q.pos &&
+      cheb(piece.pos, q.pos) <= range &&
+      !hasEffect(q, "invisible") &&
+      !hasEffect(q, "baImmune") &&
+      !(q.kind === "hero" && q.underground)
+  );
+  if (!victims.length) return "No enemy is within the Lantern Keeper's range.";
+  piece.basicAttackUsed = true;
+  piece.actionsLeft--;
+  const dmg = applyBaMult(s, piece, resolveBA(s, piece));
+  log(s, `${piece.name}'s Revealing Light sweeps EVERY enemy in range — ${dmg} damage each!`);
+  victims.forEach((q) =>
+    applyDamage(s, { kind: q.kind, id: q.id }, dmg, "basic", { kind: "hero", id: piece.id }, `${piece.name}'s Revealing Light`)
+  );
   return null;
 }
 
@@ -1873,6 +1915,10 @@ function validateTargetAlly(s, piece, action, maxRange, includeSelf) {
 function validateTargetAny(s, piece, action, maxRange) {
   const target = getPiece(s, action.targetKind, action.targetId);
   if (!target || !target.alive) return { error: "That target is not on the board." };
+  const poss = s.turn && s.turn.possession && s.turn.possession.heroId === piece.id;
+  if (poss && target.playerId === s.players[s.turn.playerIndex].id) {
+    return { error: "A possessed hero cannot use abilities on the possessing team." };
+  }
   if (target.kind === "hero" && target.underground && target.id !== piece.id) return { error: "That target is underground." };
   if (cheb(piece.pos, target.pos) > maxRange) return { error: "Target is out of range." };
   return { ref: { kind: target.kind, id: target.id }, target };

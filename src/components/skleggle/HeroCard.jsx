@@ -73,9 +73,9 @@ export default function HeroCard({ state, piece, compact }) {
               {`+${piece.effects.filter((e) => e.kind === "ba").reduce((a, e) => a + e.value, 0)} BA bonus (permanent bonuses included)`}
             </div>
           )}
-          {statuses(piece).length > 0 && (
+          {statuses(piece, state).length > 0 && (
             <div className="flex flex-wrap gap-1">
-              {statuses(piece).map((s, i) => (
+              {statuses(piece, state).map((s, i) => (
                 <span key={i} className={cn("text-[9px] font-bold px-1.5 py-0.5 rounded", s.cls)}>
                   {s.label}
                 </span>

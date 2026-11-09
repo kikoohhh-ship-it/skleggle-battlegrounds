@@ -120,7 +120,9 @@ export const NEW_TACTICALS = {
     if (!copiedDef) return "The copied hero is unknown.";
     // tacticals that are aimed at a teammate are aimed at the Inspector himself
     const ALLY_AIMED = ["rudy", "major_dan", "old_man_jenkins", "luminara", "oathsmith"];
-    const targetId = ALLY_AIMED.includes(copiedDef.id) ? piece.id : last.targetId;
+    // a target the Inspector picks himself wins; otherwise repeat the remembered one
+    const picked = action.targetKind === "hero" && action.targetId ? action.targetId : null;
+    const targetId = picked || (ALLY_AIMED.includes(copiedDef.id) ? piece.id : last.targetId);
     const act2 = { ...action, targetKind: "hero", targetId, pieceKind: "hero", pieceId: piece.id };
     const err = tk.runTactical(s, act2, piece, copiedDef);
     if (err) return `Copycat could not repeat ${last.name}'s tactical: ${err}`;
@@ -1116,7 +1118,8 @@ export function applyChoice(tk, s, action) {
     s.pendingChoice = null;
     if (!hero || !hero.alive) return null;
     if (opt.key === "move") {
-      const budget = tk.effMovement(s, hero);
+      // Territorial always grants the full 4-space move, even before the werewolf form
+      const budget = Math.max(4, tk.effMovement(s, hero));
       s.pendingPos = {
         type: "fenrirMove",
         playerId: pc.playerId,

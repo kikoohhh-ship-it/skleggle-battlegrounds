@@ -125,7 +125,9 @@ export default function GamePage() {
       h[k(d.x, d.y)] = "preview";
     }
     if (!selPiece || !mode || state.phase !== "playing") return h;
-    const p = selPiece;
+    // while possessing, the victim acts for the possessing player — their own team counts as the enemy
+    const p = possession && possession.heroId === selPiece.id ? { ...selPiece, playerId: currentPlayer.id } : selPiece;
+    const allyTeam = selPiece.playerId;
     if (mode.type === "move") {
       const { map } = reachable(state, p, !!mode.underground);
       Object.entries(map).forEach(([key]) => {
@@ -224,7 +226,7 @@ export default function GamePage() {
       }
     } else if (mode.type === "allyTarget" || (mode.type === "extraTarget" && mode.tmode === "ally")) {
       allPieces(state).forEach((t) => {
-        if (t.kind !== "hero" || t.playerId !== p.playerId) return;
+        if (t.kind !== "hero" || t.playerId !== allyTeam) return;
         if (!mode.includeSelf && t.id === p.id) return;
         if (cheb(p.pos, t.pos) > (mode.range || 999)) return;
         h[k(t.pos.x, t.pos.y)] = "ally";
@@ -268,7 +270,7 @@ export default function GamePage() {
       }
     }
     return h;
-  }, [state, selPiece, mode, hover]);
+  }, [state, selPiece, mode, hover, possession, currentPlayer]);
 
   // ---------------------------------------------------------------- cell clicks
   const onCell = async (x, y) => {
@@ -498,18 +500,39 @@ export default function GamePage() {
     return false;
   };
 
+  // opens the same board mode the given hero's own tactical button would
+  const enterTacticalMode = (tdef) => {
+    const id = tdef.id;
+    if (id === "monk_clazo")
+      return setMode({ type: "abilityTarget", ability: "tactical", range: 8, previewPush: true, label: "Deep Breath: pick a target — the blue outline shows where they get pushed" }), true;
+    if (id === "shank") return setMode({ type: "abilityTarget", ability: "tactical", range: 10, label: "Poison Dart: pick a target (10R)" }), true;
+    if (id === "moji") return setMode({ type: "abilityTarget", ability: "tactical", range: 12, label: "Long Shot: pick a target (12R)" }), true;
+    if (id === "valkyrie") return setMode({ type: "fly", label: "Aerial Ascension: pick any square to fly to" }), true;
+    if (id === "fernando") return setMode({ type: "coals", corner: null, label: "Ember Snare: click one corner of the 5x5, then the opposite corner" }), true;
+    if (id === "grigri") return setMode({ type: "wallPick", squares: [], label: "Stonewall: click 1–3 connecting wall squares, then press Place Wall" }), true;
+    const ui = ABILITY_UI[id] || {};
+    if (ui.t === "hidden" || ui.t === "readiness") return false;
+    if (ui.t && startUiMode(ui.t, "tactical")) return true;
+    return false;
+  };
+
   const setAbilityMode = (m) => {
     setMode(null);
-    if (!m) return;
-    const def = selPiece ? heroDef(state, selPiece) : null;
-    if (!selPiece || !def) return;
+    if (!m || !selPiece) return;
+    const def = heroDef(state, selPiece);
     // a possessed hero acts for the possessing player
     const apid = possession && possession.heroId === selPiece.id ? currentPlayer.id : selPiece.playerId;
     if (m === "move") return setMode({ type: "move" });
     if (m === "moveUnder") return setMode({ type: "move", underground: true });
-    if (m === "attack") return setMode({ type: "attack" });
+    if (m === "attack") {
+      // the Lantern Keeper's attack sweeps everyone in range — no target to pick
+      if (def && def.id === "lantern_keeper") return act({ type: "basicAttack", playerId: apid, pieceKind: "hero", pieceId: selPiece.id });
+      return setMode({ type: "attack" });
+    }
     if (m === "punch") return setMode({ type: "punch" });
     if (m === "campfire") return setMode({ type: "campfireHop", label: "Teleport: click a square next to your campfire" });
+    // summons have no card abilities — they move, attack and punch only
+    if (!def) return;
     if (m.startsWith("extra:")) {
       const key = m.slice(6);
       const cfg = def && EXTRAS[def.id];
@@ -522,17 +545,14 @@ export default function GamePage() {
       return act({ type: "extra", key, playerId: apid, pieceKind: "hero", pieceId: selPiece.id });
     }
     if (m === "tactical") {
-      const id = def.id;
-      // original nine with bespoke board modes
-      if (id === "monk_clazo") return setMode({ type: "abilityTarget", ability: "tactical", range: 8, previewPush: true, label: "Deep Breath: pick a target — the blue outline shows where they get pushed" });
-      if (id === "shank") return setMode({ type: "abilityTarget", ability: "tactical", range: 10, label: "Poison Dart: pick a target (10R)" });
-      if (id === "moji") return setMode({ type: "abilityTarget", ability: "tactical", range: 12, label: "Long Shot: pick a target (12R)" });
-      if (id === "valkyrie") return setMode({ type: "fly", label: "Aerial Ascension: pick any square to fly to" });
-      if (id === "fernando") return setMode({ type: "coals", corner: null, label: "Ember Snare: click one corner of the 5x5, then the opposite corner" });
-      if (id === "grigri") return setMode({ type: "wallPick", squares: [], label: "Stonewall: click 1–3 connecting wall squares, then press Place Wall" });
-      const ui = ABILITY_UI[id] || {};
-      if (ui.t === "hidden") return;
-      if (ui.t && ui.t !== "readiness" && startUiMode(ui.t, "tactical")) return;
+      // The Inspector's Copycat aims the copied hero's tactical exactly as they would
+      const copyId = def.id === "the_inspector" && selPiece.flags && selPiece.flags.lastAttacked ? selPiece.flags.lastAttacked.defId : null;
+      const tdef = copyId ? state.catalog.heroes.find((d) => d.id === copyId) : def;
+      if (!tdef) {
+        toast({ title: "Copycat", description: "Basic attack an enemy hero first — then Copycat can repeat their tactical." });
+        return;
+      }
+      if (enterTacticalMode(tdef)) return;
       act({ type: "tactical", playerId: apid, pieceKind: "hero", pieceId: selPiece.id });
       return;
     }
