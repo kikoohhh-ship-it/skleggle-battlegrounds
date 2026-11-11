@@ -3,8 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { useToast } from "@/components/ui/use-toast";
 import { Button } from "@/components/ui/button";
 import { Dices, Plus, Trash2, Home as HomeIcon, Swords, Users } from "lucide-react";
-import { base44 } from "@/api/base44Client";
-import { skCreateGame, TEAM_COLORS } from "@/lib/skleggle";
+import { skCreateGame, skListGames, TEAM_COLORS } from "@/lib/skleggle";
 
 export default function Home() {
   const navigate = useNavigate();
@@ -18,8 +17,8 @@ export default function Home() {
   const [games, setGames] = useState([]);
 
   useEffect(() => {
-    base44.entities.SkleggleGame.filter({}, { sort: "-created_date", limit: 6 })
-      .then((page) => setGames(page.items || []))
+    skListGames()
+      .then((r) => setGames(r.games || []))
       .catch(() => {});
   }, []);
 
@@ -77,8 +76,8 @@ export default function Home() {
           <h2 className="font-serif font-bold text-lg mb-2">Continue a game</h2>
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">
             {games.map((g) => {
-              const st = g.state || {};
-              const p = (st.players || [])[0];
+              const ps = g.players || [];
+              const p = ps[0];
               return (
                 <Link
                   key={g.id}
@@ -87,9 +86,9 @@ export default function Home() {
                 >
                   <span className={"w-2 h-2 rounded-full " + (g.status === "finished" ? "bg-slate-400" : "bg-green-500")} />
                   <span className="text-sm font-medium flex-1 truncate">
-                    {p ? p.name : "?"} vs {((st.players || []).length > 1 ? (st.players || []).length - 1 + " others" : "…")}
+                    {p ? p.name : "?"} vs {ps.length > 1 ? ps.length - 1 + " others" : "…"}
                   </span>
-                  <span className="text-xs text-muted-foreground">{st.phase || ""}</span>
+                  <span className="text-xs text-muted-foreground">{g.phase || ""}</span>
                 </Link>
               );
             })}

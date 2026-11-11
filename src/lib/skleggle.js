@@ -39,6 +39,10 @@ export async function skDoAction(gameId, action) {
   const r = await base44.functions.invoke("skleggleAction", { type: "action", gameId, action });
   return r.data;
 }
+export async function skListGames() {
+  const r = await base44.functions.invoke("skleggleAction", { type: "listGames" });
+  return r.data;
+}
 export async function skGetRoster() {
   const r = await base44.functions.invoke("skleggleAction", { type: "getRoster" });
   return r.data;

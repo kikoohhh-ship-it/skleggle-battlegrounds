@@ -1,6 +1,10 @@
 // Skleggle action endpoint: the single authoritative server function.
 // All game state lives in the SkleggleGame entity; every action is validated
 // by the rules engine before anything is saved.
+//
+// Hotseat games are open to visitors: a game can be created and played without
+// an account. The endpoint only ever touches the two Skleggle entities, and
+// roster writes still require the creator token.
 
 import { createClientFromRequest } from "npm:@base44/sdk@0.8.54";
 import { createGame, applyAction } from "../../shared/skleggle/engine.js";
@@ -12,19 +16,13 @@ import { applyOverrides } from "../../shared/skleggle/roster.js";
 const CREATOR_PASSWORD = "Skleggle$100";
 const CREATOR_TOKEN = "skleggle-creator-7c41a9";
 
+const PUBLIC_TYPES = ["createGame", "getState", "action", "listGames", "getRoster", "rosterUnlock"];
+const CREATOR_TYPES = ["saveRoster", "resetHero"];
+const GAME_ID = /^[A-Za-z0-9_-]{1,64}$/;
+
 export default async function (req) {
   try {
     const base44 = createClientFromRequest(req);
-
-    // A rejected/expired session throws — treat it as "not signed in" instead of
-    // letting it surface as a 500.
-    let user = null;
-    try {
-      user = await base44.auth.me();
-    } catch (e) {
-      user = null;
-    }
-    if (!user) return Response.json({ error: "Unauthorized" }, { status: 401 });
 
     let payload = null;
     try {
@@ -32,22 +30,39 @@ export default async function (req) {
     } catch (e) {
       payload = null;
     }
-    if (!payload || !payload.type) return Response.json({ error: "Missing action type" }, { status: 400 });
+    if (!payload || typeof payload !== "object" || !payload.type) {
+      return Response.json({ error: "Missing action type" }, { status: 400 });
+    }
+    if (!PUBLIC_TYPES.includes(payload.type) && !CREATOR_TYPES.includes(payload.type)) {
+      return Response.json({ error: "Unknown payload type" }, { status: 400 });
+    }
 
     // Games and roster overrides belong to the app, not to one player's permissions:
     // the game is shared between all seats at the table, so the server reads and
-    // writes it with service rights after authenticating the caller above.
+    // writes it with service rights. Nothing outside these operations is exposed.
     const db = base44.asServiceRole.entities;
 
     if (payload.type === "createGame") {
+      const config = payload.config && typeof payload.config === "object" ? payload.config : {};
       // the roster editor's saved values apply to every new game
       const overrides = await db.HeroOverride.list();
-      const state = createGame({ ...(payload.config || {}), heroOverrides: overrides });
+      const state = createGame({ ...config, heroOverrides: overrides });
       const rec = await db.SkleggleGame.create({
         status: "active",
         state
       });
       return Response.json({ ok: true, gameId: rec.id, state });
+    }
+
+    if (payload.type === "listGames") {
+      const page = await db.SkleggleGame.filter({}, { sort: "-created_date", limit: 6 });
+      const games = ((page && page.items) || []).map((g) => ({
+        id: g.id,
+        status: g.status,
+        phase: (g.state && g.state.phase) || "",
+        players: ((g.state && g.state.players) || []).map((p) => ({ name: p.name, color: p.color }))
+      }));
+      return Response.json({ ok: true, games });
     }
 
     if (payload.type === "getRoster") {
@@ -95,14 +110,17 @@ export default async function (req) {
     }
 
     if (payload.type === "getState") {
-      if (!payload.gameId) return Response.json({ error: "Missing game id" }, { status: 400 });
+      if (!isGameId(payload.gameId)) return Response.json({ error: "Missing game id" }, { status: 400 });
       const rec = await loadGame(db, payload.gameId);
       if (!rec) return Response.json({ error: "Game not found" }, { status: 404 });
       return Response.json({ ok: true, state: rec.state });
     }
 
     if (payload.type === "action") {
-      if (!payload.gameId) return Response.json({ error: "Missing game id" }, { status: 400 });
+      if (!isGameId(payload.gameId)) return Response.json({ error: "Missing game id" }, { status: 400 });
+      if (!payload.action || typeof payload.action !== "object" || !payload.action.type) {
+        return Response.json({ error: "Missing action" }, { status: 400 });
+      }
       const rec = await loadGame(db, payload.gameId);
       if (!rec) return Response.json({ error: "Game not found" }, { status: 404 });
       const result = applyAction(rec.state, payload.action);
@@ -117,6 +135,10 @@ export default async function (req) {
     console.error("skleggleAction failed", error);
     return Response.json({ error: (error && error.message) || "Unexpected error" }, { status: 500 });
   }
+}
+
+function isGameId(id) {
+  return typeof id === "string" && GAME_ID.test(id);
 }
 
 async function loadGame(db, gameId) {
