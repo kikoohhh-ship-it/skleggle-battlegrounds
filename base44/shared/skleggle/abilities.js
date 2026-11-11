@@ -4,6 +4,7 @@
 // or null on success. Handlers validate their own inputs before consuming.
 
 import { SUMMONS } from "./heroes.js";
+import { applyEventChoice } from "./events.js";
 
 const self = (p) => ({ kind: p.kind, id: p.id });
 
@@ -930,6 +931,9 @@ export function applyChoice(tk, s, action) {
   if (!opt) return "That is not one of the options.";
   const meta = pc.meta || {};
   const hero = s.heroes[meta.heroId];
+
+  // Event cards ask their own questions (targets, attributes, payments)
+  if (meta.about === "event") return applyEventChoice(tk, s, action);
 
   // Deep Breath: the push was previewed — confirm or cancel
   if (meta.about === "clazoPush") {

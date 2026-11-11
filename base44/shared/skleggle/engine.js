@@ -7,6 +7,7 @@
 import { PLAYABLE_HEROES, ZOMBIE_STATS, SUMMONS } from "./heroes.js";
 import { applyOverrides } from "./roster.js";
 import { CARD_CATALOG, buildDeck, PENDING_DECK_NOTE } from "./cards.js";
+import { EVENT_EFFECTS, PENDING_EVENTS } from "./events.js";
 import { NEW_TACTICALS, NEW_ULTIMATES, EXTRA_ACTIONS, applyChoice } from "./abilities.js";
 import { TACTICALS_9, ULTIMATES_9 } from "./original_abilities.js";
 
@@ -214,6 +215,8 @@ function ultCost(s, piece) {
     (h) => h.alive && h.defId === "the_inspector" && h.playerId === piece.playerId && h.id !== piece.id
   );
   if (inspector) cost = Math.max(1, cost - 1);
+  const discount = (piece.flags && piece.flags.ultDiscount) || 0;
+  if (discount) cost = Math.max(1, cost - discount);
   return cost;
 }
 
@@ -1383,7 +1386,13 @@ function resolveCard(s, cardId, contextText) {
     applyZoeEvent(s, cardId, contextText);
     return;
   }
-  log(s, `${contextText} draws "${card.name}" — its effect is pending the full deck definition from the designer.`);
+  log(s, `${contextText} draws "${card.name}" — ${card.text}`);
+  const fn = EVENT_EFFECTS[cardId];
+  if (fn) {
+    fn(TK, s, card, contextText);
+    return;
+  }
+  log(s, PENDING_EVENTS.includes(cardId) ? `"${card.name}" needs the upgrade and item deck, which is not in the game yet — nothing to change.` : `"${card.name}" has no effect yet.`);
   s.discard.push(cardId);
 }
 
@@ -1429,6 +1438,16 @@ function doChooseDrawnCard(s, action) {
     log(s, `${s.players.find((p) => p.id === pc.playerId).name} discards "${card ? card.name : action.cardId}".`);
   }
   pc.cards.splice(idx, 1);
+  const limit = pc.meta && pc.meta.eventPick;
+  if (limit) {
+    pc.meta.picked = (pc.meta.picked || 0) + (action.choice === "activate" ? 1 : 0);
+    if (pc.meta.picked >= limit || !pc.cards.length) {
+      pc.cards.forEach((c) => s.discard.push(c));
+      log(s, "The unchosen cards go to the discard pile.");
+      s.pendingChoice = null;
+      return null;
+    }
+  }
   if (!pc.cards.length) s.pendingChoice = null;
   return null;
 }
