@@ -4,11 +4,11 @@
 // using an ability); each one returns plain numbers or applies its own effect
 // through the shared toolkit, exactly like the ability modules do.
 //
-// Heroes start with 2 upgrade slots and can carry 2 items. Upgrades are
+// Heroes start with 3 upgrade slots and can carry 1 item. Upgrades are
 // permanent for the game; items are single use.
 
-export const SLOTS_DEFAULT = 2;
-export const MAX_ITEMS = 2;
+export const SLOTS_DEFAULT = 3;
+export const MAX_ITEMS = 1;
 
 // starred cards are the ones Troll Tax discards and Blood Bounty / Cheat Code
 // look for. The star on the printed card is a graphic, so these are marked by

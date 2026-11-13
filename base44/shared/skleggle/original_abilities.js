@@ -103,22 +103,18 @@ export const TACTICALS_9 = {
     return null;
   },
   fernando: (tk, s, action, piece) => {
-    const pos = action.pos;
-    if (!pos) return "Choose where to place the hot coals.";
-    if (pos.x < 0 || pos.y < 0 || pos.x + 5 > tk.BOARD_W || pos.y + 5 > tk.BOARD_H) return "The 5x5 coals must fit on the board.";
-    let nearest = 99;
-    for (let x = pos.x; x < pos.x + 5; x++) {
-      for (let y = pos.y; y < pos.y + 5; y++) {
-        nearest = Math.min(nearest, tk.cheb({ x, y }, piece.pos));
-      }
-    }
-    if (nearest > 1) return "The coals must be placed within 1 square of Fernando.";
+    // the clicked square is the CENTRE of the 5x5 bed, nudged so the bed fits
+    const c = action.pos;
+    if (!c) return "Choose where to place the hot coals.";
+    if (tk.cheb(c, piece.pos) > 3) return "The coals must be placed around Fernando (within 3 squares).";
+    const x0 = Math.max(0, Math.min(tk.BOARD_W - 5, c.x - 2));
+    const y0 = Math.max(0, Math.min(tk.BOARD_H - 5, c.y - 2));
     tk.consumeAbility(s, action, "tactical");
     s.objects = s.objects.filter((o) => !(o.type === "coals" && o.playerId === piece.playerId));
-    s.objects.push({ id: "o" + s.nextId++, type: "coals", playerId: piece.playerId, ownerId: piece.id, x: pos.x, y: pos.y, size: 5 });
-    tk.log(s, `${piece.name} places a 5x5 bed of hot coals at (${pos.x}, ${pos.y})!`);
+    s.objects.push({ id: "o" + s.nextId++, type: "coals", playerId: piece.playerId, ownerId: piece.id, x: x0, y: y0, size: 5 });
+    tk.log(s, `${piece.name} places a 5x5 bed of hot coals centred on (${c.x}, ${c.y})!`);
     tk.allPieces(s).forEach((p) => {
-      if (p.playerId !== piece.playerId && p.pos.x >= pos.x && p.pos.x < pos.x + 5 && p.pos.y >= pos.y && p.pos.y < pos.y + 5) {
+      if (p.playerId !== piece.playerId && p.pos.x >= x0 && p.pos.x < x0 + 5 && p.pos.y >= y0 && p.pos.y < y0 + 5) {
         tk.applyDamage(s, { kind: p.kind, id: p.id }, 4, "tactical", { kind: "hero", id: piece.id }, "caught in the new coals");
       }
     });

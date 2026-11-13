@@ -45,7 +45,7 @@ export const AMBIGUITIES = [
   "Ambrosia's basic attack is 5 damage to an enemy; the +2 HP ally-heal alternative is the Heal Ally button.",
   "Buildings now spawn automatically each game: six 3×2 buildings and one 4×5 building at random locations with random orientation; they never overlap and never cover a numbered space.",
   "The full card deck is in play: 38 Event cards, 62 Upgrades and 8 Items (three copies of each item) plus the host's Zone of Extinction count. Flip Flop, Blacksmith's Sale and Blacksmith's Present are not in the deck.",
-  "Upgrades are permanent and each hero starts with 2 upgrade slots (Dirty High Roller +1, Greed +2, a demigod +2); items are single use and a hero can carry 2. A drawn upgrade or item asks which hero takes it, and goes to the discard pile if nobody has room.",
+  "Upgrades are permanent and each hero starts with 3 upgrade slots (Dirty High Roller +1, Greed +2, a demigod +2); items are single use and a hero can carry 1. A drawn upgrade or item asks which hero takes it, and goes to the discard pile if nobody has room.",
   "Upgrade simplifications: Blackjack rolls its own die (a 6 doubles the damage) instead of calling a lucky number; Double Tap, The Last Dance and Professional Shooter roll automatically; Inspiration's free basic attack only works on the holder's own turn; Your Lucky Day discards every upgrade on the team and equips the first upgrade found in the deck; Troll Tax strips starred upgrades from every hero, and because the star graphic could not be read from the PDF the starred upgrades are the engine's best reading of the deck.",
   "Board events (Pop-up Shop, Surprise Party, Celestial Shrine, Race Against Time, Zone of Healing) place a marker on the numbered square or zone rolled and resolve when a character arrives; shops and parties last until the drawer's next turn.",
   "Item simplifications: Shield of Dishonor and Chaos Potion last until the holder's next turn, Stun Gun arms the holder's next basic attack, and You're Not Done Yet raises a 10 hp / 4 action zombie of the chosen dead hero beside the holder."
@@ -792,6 +792,12 @@ function killPiece(s, ref, attackerRef, sourceType) {
       }
     });
   }
+  // Fernando's coals burn out when he dies
+  if (def && def.id === "fernando") {
+    const before = (s.objects || []).length;
+    s.objects = (s.objects || []).filter((o) => !(o.type === "coals" && o.ownerId === p.id));
+    if ((s.objects || []).length !== before) log(s, `${p.name}'s hot coals burn out and vanish from the board.`);
+  }
   // Frost's Cold Comfort: heal 4 when an enemy hero dies
   Object.values(s.heroes).forEach((f) => {
     if (f.alive && f.defId === "frost" && f.playerId !== p.playerId) heal(s, { kind: "hero", id: f.id }, 4);
@@ -941,14 +947,26 @@ function ramsesAutoAttack(s, ramses, target) {
   }
 }
 
+// Oakley's basic attack is his poisonous aura: it hits an enemy the first time
+// they come within range on a turn, at most once per turn per enemy.
+function oakleyHit(s, oakley, target) {
+  if (!oakley.alive || !oakley.pos || !target.alive || !target.pos) return;
+  if (target.playerId === oakley.playerId) return;
+  if (cheb(oakley.pos, target.pos) > Math.max(3, effRange(s, oakley))) return;
+  oakley.flags.oakleyHits = oakley.flags.oakleyHits || [];
+  const key = target.kind + ":" + target.id;
+  if (oakley.flags.oakleyHits.includes(key)) return;
+  oakley.flags.oakleyHits.push(key);
+  const dmg = resolveBA(s, oakley);
+  log(s, `${oakley.name}'s poisonous aura seeps into ${target.name} — ${dmg} damage.`);
+  applyDamage(s, { kind: target.kind, id: target.id }, dmg, "basic", { kind: "hero", id: oakley.id }, "Oakley's aura");
+}
+
 // auras that react to any character arriving on a new square
 function checkAuras(s, piece) {
   if (!piece.alive || !piece.pos) return;
-  // Oakley's poisonous aroma hits enemies as soon as they come within 3 spaces
   Object.values(s.heroes).forEach((o) => {
-    if (o.alive && o.pos && o.defId === "oakley" && o.playerId !== piece.playerId && cheb(o.pos, piece.pos) <= 3) {
-      applyDamage(s, { kind: piece.kind, id: piece.id }, 3, "card", { kind: "hero", id: o.id }, "Oakley's poisonous aroma");
-    }
+    if (o.alive && o.pos && o.defId === "oakley" && o.playerId !== piece.playerId) oakleyHit(s, o, piece);
   });
   if (!piece.alive || !piece.pos) return;
   // Ramses automatically basic attacks anyone sharing his square
@@ -1320,27 +1338,12 @@ function startTurn(s, playerIndex) {
     // Ramses automatically basic attacks anyone sharing his square
     if (def.id === "ramses") checkAuras(s, h);
   });
-  // Oakley's poisonous aroma damages every enemy within 3 spaces at the start of
-  // HIS OWN team's turn
+  // Oakley never attacks by hand — his aura hits each enemy in range once per
+  // turn, so his team's turn start is when the limit resets and the sweep runs
   Object.values(s.heroes).forEach((o) => {
     if (!o.alive || !o.pos || o.defId !== "oakley" || o.playerId !== player.id) return;
-    allPieces(s).forEach((p) => {
-      if (p.alive && p.playerId !== o.playerId && cheb(p.pos, o.pos) <= 3) {
-        applyDamage(s, { kind: p.kind, id: p.id }, 3, "card", { kind: "hero", id: o.id }, "Oakley's poisonous aroma");
-      }
-    });
-    // Oakley never attacks by hand — his basic attack fires automatically at the
-    // start of his team's turn, hitting every enemy inside his range for a flat 3
-    const range = effRange(s, o);
-    const victims = allPieces(s).filter(
-      (p) => p.alive && p.playerId !== o.playerId && p.pos && cheb(p.pos, o.pos) <= range
-    );
-    if (victims.length) {
-      log(s, `${o.name}'s basic attack drifts over ${victims.map((v) => v.name).join(", ")} — 3 damage each.`);
-      victims.forEach((v) =>
-        applyDamage(s, { kind: v.kind, id: v.id }, 3, "basic", { kind: "hero", id: o.id }, "Oakley's automatic basic attack")
-      );
-    }
+    o.flags.oakleyHits = [];
+    allPieces(s).forEach((p) => oakleyHit(s, o, p));
   });
   Object.values(s.summons).forEach((m) => {
     if (m.playerId !== player.id || !m.alive) return;
@@ -1984,7 +1987,7 @@ function doPunch(s, action) {
   if (!usingExtra && piece.punchUsed) return "This character already used their punch this turn.";
   const t = enemyRef(s, action);
   if (t.error) return t.error;
-  if (!t.target) return "You must punch a character.";
+  if (!t.target) return "You must punch a character, not an object or a wall.";
   const target = t.target;
   const possessed = s.turn && s.turn.possession && s.turn.possession.heroId === piece.id;
   if (!possessed && target.playerId === piece.playerId) return "You cannot punch your own team.";
@@ -1994,6 +1997,10 @@ function doPunch(s, action) {
   if (hasEffect(target, "invisible")) return `${target.name} is invisible and cannot be hit.`;
   const tDef = target.kind === "hero" ? defOf(s, target) : null;
   if (tDef && tDef.id === "rudy") return "Rudy's stone frame cannot be punched.";
+  if (tDef && tDef.id === "hex") {
+    const totem = (s.objects || []).find((o) => o.type === "totem" && o.playerId === target.playerId);
+    if (totem) return `${target.name}'s Totem must be destroyed first.`;
+  }
   const dmg = def && def.id === "apollo" ? 5 : 3; // Apollo's Iron Fist
   if (usingExtra) piece.flags.extraPunch--;
   else {

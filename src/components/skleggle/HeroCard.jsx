@@ -1,7 +1,7 @@
 import React from "react";
 import { Heart, Footprints, Crosshair, Swords, Shield, Sparkles } from "lucide-react";
 import { Image } from "@/components/ui/image";
-import { heroDef, baLabel, initials, statuses } from "@/lib/skleggle";
+import { heroDef, baLabel, initials, statuses, effRange, baValue } from "@/lib/skleggle";
 import { cn } from "@/lib/utils";
 
 // Character card inspector: art window, stat bar, and ability text,
@@ -20,6 +20,22 @@ export default function HeroCard({ state, piece, compact }) {
       </div>
     );
   }
+  // effective range folds in every bonus the engine would apply right now
+  const er = effRange(state, piece);
+  const rangeLabel = er === piece.range ? piece.range : er > 900 ? "∞" : `${piece.range}→${er}`;
+  // Henry's Big Game Hunter compares against the live enemy team
+  const enemyHeroes = def && def.id === "henry" ? Object.values(state.heroes).filter((h) => h.alive && h.playerId !== piece.playerId) : [];
+  const henryInfo =
+    enemyHeroes.length > 0
+      ? (() => {
+          const topHp = Math.max(...enemyHeroes.map((h) => h.hp));
+          const topBa = Math.max(...enemyHeroes.map(baValue));
+          const hpTargets = enemyHeroes.filter((h) => h.hp === topHp).map((h) => h.name);
+          const baTargets = enemyHeroes.filter((h) => baValue(h) === topBa).map((h) => h.name);
+          const same = hpTargets.some((n) => baTargets.includes(n));
+          return `Big Game Hunter: +3 vs ${hpTargets.join(", ")} (top HP ${topHp}) and +3 vs ${baTargets.join(", ")} (top BA ${topBa})${same ? " — same hero, +5 total" : " — +6 across both"}.`;
+        })()
+      : null;
   const stat = (Icon, label, value, color) => (
     <div className="flex items-center gap-1 bg-[#C8B58F] rounded px-1.5 py-0.5 border border-[#7D684A]">
       <Icon className="w-3 h-3 text-[#5D4037]" />
@@ -48,7 +64,7 @@ export default function HeroCard({ state, piece, compact }) {
         <div className="flex flex-wrap gap-1 px-2 py-1.5">
           {stat(Heart, "HP", `${piece.hp}/${piece.maxHp}`)}
           {stat(Footprints, "Move", piece.movement)}
-          {stat(Crosshair, "Range", piece.range)}
+          {stat(Crosshair, "Range", rangeLabel)}
           {stat(Swords, "BA", baLabel(piece))}
           {stat(Shield, "Armor", piece.armor || 0)}
         </div>
@@ -73,19 +89,38 @@ export default function HeroCard({ state, piece, compact }) {
               {`+${piece.effects.filter((e) => e.kind === "ba").reduce((a, e) => a + e.value, 0)} BA bonus (permanent bonuses included)`}
             </div>
           )}
+          {henryInfo && (
+            <div className="text-[#B45309] font-semibold border-t border-[#7D684A]/30 pt-1">{henryInfo}</div>
+          )}
           {(piece.upgrades || []).length > 0 && (
             <div className="flex flex-wrap gap-1">
               {piece.upgrades.map((u) => (
-                <span key={u} className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-[#7D684A] text-white" title={(state.catalog.cards[u] || {}).text}>
+                <span key={u} className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-[#7D684A] text-white" title={[(state.catalog.cards[u] || {}).name, (state.catalog.cards[u] || {}).text].filter(Boolean).join(" — ")}>
                   {(state.catalog.cards[u] || { name: u }).name}
                 </span>
               ))}
             </div>
           )}
+          {(piece.upgrades || []).length > 0 && (
+            <details className="text-[10px] text-[#5D4037]">
+              <summary className="cursor-pointer font-semibold">Upgrade details</summary>
+              <ul className="list-disc pl-4 mt-0.5 space-y-0.5 text-black/75">
+                {piece.upgrades.map((u) => {
+                  const c = state.catalog.cards[u] || {};
+                  return (
+                    <li key={u}>
+                      <b>{c.name || u}</b>
+                      {c.text ? ` — ${c.text}` : ""}
+                    </li>
+                  );
+                })}
+              </ul>
+            </details>
+          )}
           {(piece.items || []).length > 0 && (
             <div className="flex flex-wrap gap-1">
               {piece.items.map((it, i) => (
-                <span key={it + i} className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-[#3C5885] text-white" title={(state.catalog.cards[it] || {}).text}>
+                <span key={it + i} className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-[#3C5885] text-white" title={[(state.catalog.cards[it] || {}).name, (state.catalog.cards[it] || {}).text].filter(Boolean).join(" — ")}>
                   Item: {(state.catalog.cards[it] || { name: it }).name}
                 </span>
               ))}

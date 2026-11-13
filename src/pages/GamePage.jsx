@@ -166,35 +166,16 @@ export default function GamePage() {
         if (clear) h[k(p.pos.x + dx * clear, p.pos.y + dy * clear)] = "fly";
       });
     } else if (mode.type === "coals") {
-      if (mode.corner) {
-        // first corner placed: the hovered square becomes the opposite corner
-        const ax = mode.corner.x;
-        const ay = mode.corner.y;
-        h[k(ax, ay)] = "place";
-        if (hover) {
-          const px = Math.min(ax, hover.x);
-          const py = Math.min(ay, hover.y);
-          const valid = Math.abs(hover.x - ax) === 4 && Math.abs(hover.y - ay) === 4;
-          for (let x = px; x < px + 5; x++)
-            for (let y = py; y < py + 5; y++) if (inB(x, y)) h[k(x, y)] = valid ? "preview" : "burn";
-        }
-        return h;
-      }
-      for (let x = 0; x < 20; x++)
-        for (let y = 0; y < 12; y++) {
-          let near = 99;
-          for (let dx = 0; dx < 5; dx++)
-            for (let dy = 0; dy < 5; dy++) near = Math.min(near, cheb({ x: x + dx, y: y + dy }, p.pos));
-          if (near <= 1) h[k(x, y)] = "coals";
-        }
-      if (hover && hover.x >= 0 && hover.x < 20 && hover.y >= 0 && hover.y < 12) {
-        let near = 99;
-        for (let dx = 0; dx < 5; dx++)
-          for (let dy = 0; dy < 5; dy++) near = Math.min(near, cheb({ x: hover.x + dx, y: hover.y + dy }, p.pos));
-        if (near <= 1) {
-          for (let x = hover.x; x < hover.x + 5; x++)
-            for (let y = hover.y; y < hover.y + 5; y++) h[k(x, y)] = "preview";
-        }
+      const clampX = (x) => Math.max(0, Math.min(19, x - 2));
+      const clampY = (y) => Math.max(0, Math.min(11, y - 2));
+      // every square close enough to Fernando can centre the bed
+      for (let x = 0; x < 24; x++)
+        for (let y = 0; y < 16; y++) if (cheb({ x, y }, p.pos) <= 3) h[k(x, y)] = "coals";
+      if (hover && cheb(hover, p.pos) <= 3) {
+        const px = clampX(hover.x);
+        const py = clampY(hover.y);
+        for (let x = px; x < px + 5; x++)
+          for (let y = py; y < py + 5; y++) if (inB(x, y)) h[k(x, y)] = "preview";
       }
     } else if (mode.type === "wallPick") {
       for (let x = 0; x < 24; x++)
@@ -433,23 +414,7 @@ export default function GamePage() {
       return;
     }
     if (mode.type === "coals") {
-      if (!mode.corner) {
-        setMode({ ...mode, corner: { x, y } });
-        return;
-      }
-      const ax = mode.corner.x;
-      const ay = mode.corner.y;
-      if (Math.abs(x - ax) !== 4 || Math.abs(y - ay) !== 4) {
-        toast({ title: "Ember Snare", description: "Pick the opposite corner: 4 squares across and 4 squares down from the first (a 5×5 square)." });
-        return;
-      }
-      await act({
-        type: "tactical",
-        playerId: p.playerId,
-        pieceKind: "hero",
-        pieceId: p.id,
-        pos: { x: Math.min(ax, x), y: Math.min(ay, y) }
-      });
+      await act({ type: "tactical", playerId: p.playerId, pieceKind: "hero", pieceId: p.id, pos: { x, y } });
       setMode(null);
       return;
     }
@@ -508,7 +473,7 @@ export default function GamePage() {
     if (id === "shank") return setMode({ type: "abilityTarget", ability: "tactical", range: 10, label: "Poison Dart: pick a target (10R)" }), true;
     if (id === "moji") return setMode({ type: "abilityTarget", ability: "tactical", range: 12, label: "Long Shot: pick a target (12R)" }), true;
     if (id === "valkyrie") return setMode({ type: "fly", label: "Aerial Ascension: pick any square to fly to" }), true;
-    if (id === "fernando") return setMode({ type: "coals", corner: null, label: "Ember Snare: click one corner of the 5x5, then the opposite corner" }), true;
+    if (id === "fernando") return setMode({ type: "coals", label: "Ember Snare: click where the 5×5 bed of coals should be centred" }), true;
     if (id === "grigri") return setMode({ type: "wallPick", squares: [], label: "Stonewall: click 1–3 connecting wall squares, then press Place Wall" }), true;
     const ui = ABILITY_UI[id] || {};
     if (ui.t === "hidden" || ui.t === "readiness") return false;

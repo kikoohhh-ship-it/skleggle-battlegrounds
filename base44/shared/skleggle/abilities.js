@@ -390,7 +390,8 @@ export const NEW_TACTICALS = {
   olaf: (tk, s, action, piece) => {
     const t = tk.validateTargetAny(s, piece, action, 1);
     if (t.error) return t.error;
-    if (action.offBoard) {
+    const offBoard = action.offBoard || (action.pos && !tk.inBounds(action.pos.x, action.pos.y));
+    if (offBoard) {
       const edge = Math.min(t.target.pos.x + 1, t.target.pos.y + 1, tk.BOARD_W - t.target.pos.x, tk.BOARD_H - t.target.pos.y);
       if (edge > 10) return "They must be within 10 spaces of the board edge to be thrown off it.";
       tk.consumeAbility(s, action, "tactical");
@@ -402,7 +403,6 @@ export const NEW_TACTICALS = {
     const pos = action.pos;
     if (!pos) return "Pick where to throw them (up to 10 spaces) — or use the off-board throw.";
     if (tk.cheb(pos, piece.pos) > 10) return "Throw reaches up to 10 spaces.";
-    if (!tk.inBounds(pos.x, pos.y)) return "That square is off the board (use the off-board throw).";
     tk.consumeAbility(s, action, "tactical");
     const blockedLanding = tk.buildingAt(s, pos.x, pos.y) || tk.wallRecordAt(s, pos.x, pos.y);
     if (blockedLanding) {
