@@ -64,10 +64,10 @@ export default function Home() {
           <Swords className="w-4 h-4" /> Play
         </span>
         <Link
-          to="/roster"
+          to="/editor"
           className="inline-flex items-center gap-1.5 text-sm font-bold px-4 py-2 rounded-lg border-2 border-[#8B4513] text-[#8B4513] hover:bg-[#8B4513] hover:text-white transition-colors"
         >
-          <Users className="w-4 h-4" /> Characters
+          <Users className="w-4 h-4" /> Editor
         </Link>
       </nav>
 

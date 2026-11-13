@@ -10,14 +10,16 @@ import { createClientFromRequest } from "npm:@base44/sdk@0.8.54";
 import { createGame, applyAction } from "../../shared/skleggle/engine.js";
 import { PLAYABLE_HEROES } from "../../shared/skleggle/heroes.js";
 import { applyOverrides } from "../../shared/skleggle/roster.js";
+import { CARD_CATALOG } from "../../shared/skleggle/cards.js";
+import { deckEditorView } from "../../shared/skleggle/deck.js";
 
 // The roster editor is creator-only. The password never leaves the server; the
 // browser only ever receives this token after a correct unlock.
 const CREATOR_PASSWORD = "Skleggle$100";
 const CREATOR_TOKEN = "skleggle-creator-7c41a9";
 
-const PUBLIC_TYPES = ["createGame", "getState", "action", "listGames", "getRoster", "rosterUnlock"];
-const CREATOR_TYPES = ["saveRoster", "resetHero"];
+const PUBLIC_TYPES = ["createGame", "getState", "action", "listGames", "getRoster", "getDeck", "rosterUnlock"];
+const CREATOR_TYPES = ["saveRoster", "resetHero", "saveDeck"];
 const GAME_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
 export default async function (req) {
@@ -44,9 +46,10 @@ export default async function (req) {
 
     if (payload.type === "createGame") {
       const config = payload.config && typeof payload.config === "object" ? payload.config : {};
-      // the roster editor's saved values apply to every new game
+      // the editor's saved values (characters and deck) apply to every new game
       const overrides = await db.HeroOverride.list();
-      const state = createGame({ ...config, heroOverrides: overrides });
+      const deckOverrides = await db.DeckOverride.list();
+      const state = createGame({ ...config, heroOverrides: overrides, deckOverrides });
       const rec = await db.SkleggleGame.create({
         status: "active",
         state
@@ -69,6 +72,35 @@ export default async function (req) {
       const overrides = await db.HeroOverride.list();
       const heroes = applyOverrides(PLAYABLE_HEROES, overrides);
       return Response.json({ ok: true, heroes, overrideIds: overrides.map((o) => o.heroId) });
+    }
+
+    if (payload.type === "getDeck") {
+      const overrides = await db.DeckOverride.list();
+      return Response.json({ ok: true, cards: deckEditorView(CARD_CATALOG, overrides) });
+    }
+
+    if (payload.type === "saveDeck") {
+      if (payload.creatorToken !== CREATOR_TOKEN) return Response.json({ ok: false, error: "Creator access is locked." });
+      const cardId = payload.cardId;
+      if (typeof cardId !== "string" || !CARD_CATALOG[cardId]) return Response.json({ ok: false, error: "Unknown card." });
+      const values: Record<string, number> = {};
+      if (payload.values && typeof payload.values === "object") {
+        Object.entries(payload.values).forEach(([k, v]) => {
+          const n = Number(v);
+          if (Number.isFinite(n)) values[k] = n;
+        });
+      }
+      const excluded = payload.excluded === true;
+      const existing = await db.DeckOverride.filter({ cardId });
+      if (!excluded && !Object.keys(values).length) {
+        if (existing.length) await db.DeckOverride.deleteMany({ cardId });
+      } else if (existing.length) {
+        await db.DeckOverride.update(existing[0].id, { cardId, excluded, values });
+      } else {
+        await db.DeckOverride.create({ cardId, excluded, values });
+      }
+      const overrides = await db.DeckOverride.list();
+      return Response.json({ ok: true, cards: deckEditorView(CARD_CATALOG, overrides) });
     }
 
     if (payload.type === "rosterUnlock") {

@@ -59,6 +59,20 @@ export async function skResetHero(heroId, creatorToken) {
   const r = await base44.functions.invoke("skleggleAction", { type: "resetHero", heroId, creatorToken });
   return r.data;
 }
+export async function skGetDeck() {
+  const r = await base44.functions.invoke("skleggleAction", { type: "getDeck" });
+  return r.data;
+}
+export async function skSaveDeck(cardId, changes, creatorToken) {
+  const r = await base44.functions.invoke("skleggleAction", {
+    type: "saveDeck",
+    cardId,
+    excluded: changes.excluded,
+    values: changes.values,
+    creatorToken
+  });
+  return r.data;
+}
 
 export function allPieces(state) {
   const arr = [];

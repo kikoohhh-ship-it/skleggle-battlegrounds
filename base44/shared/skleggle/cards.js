@@ -63,13 +63,20 @@ export const PENDING_DECK_NOTE =
 
 // the physical deck: one of every event and upgrade, three of every item,
 // plus the host's Zone of Extinction count
-export function buildDeck(zoeCards) {
+export function buildDeck(zoeCards, excluded) {
   const deck = [];
+  // the deck editor can take any card out of the deck entirely
+  const skip = new Set(excluded || []);
   const count = Math.max(0, Math.min(12, zoeCards === undefined ? 12 : zoeCards));
   for (let i = 0; i < count; i++) deck.push("zoe");
-  EVENT_IDS.forEach((id) => deck.push(id));
-  Object.keys(UPGRADE_CATALOG).forEach((id) => deck.push(id));
+  EVENT_IDS.forEach((id) => {
+    if (!skip.has(id)) deck.push(id);
+  });
+  Object.keys(UPGRADE_CATALOG).forEach((id) => {
+    if (!skip.has(id)) deck.push(id);
+  });
   Object.keys(ITEM_CATALOG).forEach((id) => {
+    if (skip.has(id)) return;
     const copies = CARD_COPIES[id] || 1;
     for (let i = 0; i < copies; i++) deck.push(id);
   });

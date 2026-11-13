@@ -8,7 +8,7 @@ import UserNotRegisteredError from '@/components/UserNotRegisteredError';
 import ScrollToTop from './components/ScrollToTop';
 import Home from './pages/Home';
 import GamePage from './pages/GamePage';
-import RosterPage from './pages/RosterPage';
+import EditorPage from './pages/EditorPage';
 import Login from './pages/Login';
 import Register from './pages/Register';
 import ForgotPassword from './pages/ForgotPassword';
@@ -47,7 +47,7 @@ const AuthenticatedApp = () => {
       <Route path="/reset-password" element={<ResetPassword />} />
       <Route path="/" element={<Home />} />
       <Route path="/game/:id" element={<GamePage />} />
-      <Route path="/roster" element={<RosterPage />} />
+      <Route path="/editor" element={<EditorPage />} />
       <Route path="*" element={<PageNotFound />} />
     </Routes>
   );

@@ -1,0 +1,139 @@
+import React, { useEffect, useMemo, useState } from "react";
+import { Search } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { useToast } from "@/components/ui/use-toast";
+import DeckCard from "@/components/skleggle/DeckCard";
+import { skGetDeck, skSaveDeck } from "@/lib/skleggle";
+
+const FILTERS = [
+  { key: "all", label: "All" },
+  { key: "event", label: "Events" },
+  { key: "upgrade", label: "Upgrades" },
+  { key: "item", label: "Items" }
+];
+
+// Deck editor: take cards out of the deck and change the numbers they use.
+export default function DeckEditor({ token }) {
+  const { toast } = useToast();
+  const [cards, setCards] = useState([]);
+  const [edits, setEdits] = useState({});
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState("all");
+  const [busyId, setBusyId] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let live = true;
+    skGetDeck()
+      .then((r) => {
+        if (!live) return;
+        if (r.error) toast({ title: "Could not load the deck", description: r.error, variant: "destructive" });
+        else setCards(r.cards || []);
+      })
+      .catch((e) => toast({ title: "Could not load the deck", description: e.message, variant: "destructive" }))
+      .finally(() => live && setLoading(false));
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  const editOf = (card) => {
+    const e = edits[card.id];
+    if (!e) return card;
+    const values = { ...card.values };
+    Object.entries(e.values || {}).forEach(([k, v]) => {
+      if (values[k]) values[k] = { ...values[k], value: v === "" ? values[k].default : v };
+    });
+    return { ...card, included: e.excluded === undefined ? card.included : !e.excluded, values };
+  };
+
+  const shown = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return cards.map(editOf).filter((c) => {
+      if (filter !== "all" && c.type !== filter) return false;
+      return q ? c.name.toLowerCase().includes(q) || c.text.toLowerCase().includes(q) : true;
+    });
+  }, [cards, edits, query, filter]);
+
+  const included = cards.map(editOf).filter((c) => c.included).length;
+
+  const patch = (cardId, p) =>
+    setEdits((e) => {
+      const cur = e[cardId] || {};
+      return { ...e, [cardId]: { ...cur, ...p, values: { ...(cur.values || {}), ...(p.values || {}) } } };
+    });
+
+  const save = async (card, payload) => {
+    setBusyId(card.id);
+    try {
+      const r = await skSaveDeck(card.id, payload, token);
+      if (r.error) throw new Error(r.error);
+      setCards(r.cards || []);
+      setEdits((e) => {
+        const next = { ...e };
+        delete next[card.id];
+        return next;
+      });
+      toast({ title: `${card.name} saved`, description: "New games use this deck." });
+    } catch (e) {
+      toast({ title: "Could not save the card", description: e.message, variant: "destructive" });
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const saveCard = (card) => {
+    const values = {};
+    Object.entries(card.values || {}).forEach(([k, v]) => {
+      values[k] = v.value;
+    });
+    save(card, { excluded: !card.included, values });
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center gap-2 flex-wrap">
+        <div className="relative max-w-sm flex-1">
+          <Search className="w-4 h-4 absolute left-2 top-2.5 text-muted-foreground" />
+          <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search a card…" className="pl-8" />
+        </div>
+        <div className="flex gap-1">
+          {FILTERS.map((f) => (
+            <button
+              key={f.key}
+              onClick={() => setFilter(f.key)}
+              className={
+                "text-xs font-bold px-2.5 py-1.5 rounded-md border " +
+                (filter === f.key ? "bg-[#8B4513] text-white border-[#8B4513]" : "border-border hover:border-[#8B4513] text-foreground")
+              }
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
+        <span className="text-xs text-muted-foreground ml-auto">
+          {included} of {cards.length} cards in the deck
+        </span>
+      </div>
+
+      {loading ? (
+        <p className="text-muted-foreground text-sm">Loading the deck…</p>
+      ) : (
+        <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+          {shown.map((card) => (
+            <DeckCard
+              key={card.id}
+              card={card}
+              dirty={!!edits[card.id]}
+              busy={busyId === card.id}
+              onToggle={(included) => patch(card.id, { excluded: !included })}
+              onValue={(key, v) => patch(card.id, { values: { [key]: v } })}
+              onSave={() => saveCard(card)}
+              onReset={() => save(card, { excluded: false, values: {} })}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
