@@ -2,6 +2,8 @@
 // (tk, s, action, piece, def) with the engine toolkit and return an error
 // string or null, exactly like the 2026-roster abilities module.
 
+import { equipPrompt } from "./upgrades.js";
+
 // where a 5-square push would leave someone (used for Monk Clazo's preview)
 function pushDest(tk, s, target, dx, dy) {
   let cur = { x: target.pos.x, y: target.pos.y };
@@ -179,16 +181,8 @@ export const ULTIMATES_9 = {
     const [cardId, at] = idx;
     s.deck.splice(at, 1);
     tk.log(s, `${piece.name}'s Gift from the Stars draws the starred upgrade "${s.catalog.cards[cardId].name}".`);
-    tk.setOptions(s, {
-      type: "options",
-      playerId: piece.playerId,
-      prompt: `Gift from the Stars — who takes "${s.catalog.cards[cardId].name}"?`,
-      options: Object.values(s.heroes)
-        .filter((h) => h.alive && h.playerId === piece.playerId)
-        .map((h) => ({ key: h.id, label: `${h.name} (${(h.upgrades || []).length} upgrades)` }))
-        .concat([{ key: "discard", label: "Send it to the discard pile" }]),
-      meta: { about: "equip", cardId }
-    });
+    // the usual equip question, so slots and the discard pile work as normal
+    equipPrompt(tk, s, piece.playerId, cardId);
     return null;
   },
   monk_clazo: (tk, s, action, piece) => {

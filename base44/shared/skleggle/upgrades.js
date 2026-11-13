@@ -159,6 +159,40 @@ export function calming(piece) {
   return hasUpgrade(piece, "calming_experience");
 }
 
+// Upgrade Master's Gauntlet of Advancement: the upgrades he can hand to the
+// whole team — never a starred one, and never one that needs its own choice or
+// charges its holder health.
+const GAUNTLET_EXCLUDED = ["rival", "dance_with_devil"];
+
+export function shareableUpgrades(hero) {
+  return (hero && hero.upgrades ? hero.upgrades : []).filter((id) => {
+    const c = UPGRADE_CATALOG[id];
+    return c && !c.starred && !GAUNTLET_EXCLUDED.includes(id);
+  });
+}
+
+export function applySharedUpgrade(K, s, piece, cardId) {
+  const card = UPGRADE_CATALOG[cardId];
+  if (!card) return "That upgrade is unknown.";
+  piece.flags = piece.flags || {};
+  piece.flags.gauntletUsed = true;
+  let granted = 0;
+  Object.values(s.heroes).forEach((h) => {
+    if (!h.alive || h.playerId !== piece.playerId || hasUpgrade(h, cardId)) return;
+    h.flags = h.flags || {};
+    h.upgrades.push(cardId);
+    // the shared copy rides along outside the hero's own slots
+    h.flags.extraSlots = (h.flags.extraSlots || 0) + 1;
+    applyEquipEffect(K, s, h, cardId);
+    granted++;
+  });
+  K.log(
+    s,
+    `${piece.name}'s Gauntlet of Advancement grants "${card.name}" to ${granted} teammate${granted === 1 ? "" : "s"} — it takes no upgrade slot.`
+  );
+  return null;
+}
+
 // ---------------------------------------------------------------- static modifiers
 
 export function moveBonus(hero) {

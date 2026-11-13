@@ -5,7 +5,7 @@
 
 import { SUMMONS } from "./heroes.js";
 import { applyEventChoice } from "./events.js";
-import { applyEquipChoice, applyRivalChoice, applyItemTargetChoice } from "./upgrades.js";
+import { applyEquipChoice, applyRivalChoice, applyItemTargetChoice, shareableUpgrades, applySharedUpgrade } from "./upgrades.js";
 
 const self = (p) => ({ kind: p.kind, id: p.id });
 
@@ -902,6 +902,21 @@ export const EXTRA_ACTIONS = {
     tk.log(s, `${piece.name} uses Shadow Return — back to his starting square, no action spent!`);
     return null;
   },
+  gauntlet: (tk, s, action, piece) => {
+    if (piece.flags && piece.flags.gauntletUsed) return "Gauntlet of Advancement can only be used once per game.";
+    const list = shareableUpgrades(piece);
+    if (!list.length) return "No eligible upgrade is equipped — Gauntlet of Advancement needs one of his non-starred upgrades.";
+    tk.setOptions(s, {
+      type: "options",
+      playerId: piece.playerId,
+      prompt: `Gauntlet of Advancement — apply which of ${piece.name}'s upgrades to the whole team? (Starred upgrades cannot be shared.)`,
+      options: list
+        .map((id) => ({ key: id, label: `${(s.catalog.cards[id] || { name: id }).name} — ${(s.catalog.cards[id] || {}).text || ""}` }))
+        .concat([{ key: "cancel", label: "Cancel" }]),
+      meta: { about: "gauntlet", heroId: piece.id }
+    });
+    return null;
+  },
   eatVegetable: (tk, s, action, piece) => {
     if (!(piece.flags.vegetable > 0)) return "No vegetable in the item slot.";
     piece.flags.vegetable--;
@@ -938,6 +953,18 @@ export function applyChoice(tk, s, action) {
   if (meta.about === "equip") return applyEquipChoice(tk, s, action);
   if (meta.about === "rival") return applyRivalChoice(tk, s, action);
   if (meta.about === "itemTarget") return applyItemTargetChoice(tk, s, action);
+
+  // Upgrade Master's Gauntlet of Advancement — the shared upgrade
+  if (meta.about === "gauntlet") {
+    s.pendingChoice = null;
+    if (!hero || !hero.alive) return "That hero is gone.";
+    if (opt.key === "cancel") {
+      tk.log(s, `${hero.name} keeps the Gauntlet's gift to himself for now.`);
+      return null;
+    }
+    if (!shareableUpgrades(hero).includes(opt.key)) return "That upgrade cannot be shared.";
+    return applySharedUpgrade(tk, s, hero, opt.key);
+  }
 
   // Deep Breath: the push was previewed — confirm or cancel
   if (meta.about === "clazoPush") {
