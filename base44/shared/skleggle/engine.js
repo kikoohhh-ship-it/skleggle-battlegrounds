@@ -7,6 +7,7 @@
 import { PLAYABLE_HEROES, ZOMBIE_STATS, SUMMONS } from "./heroes.js";
 import { applyOverrides } from "./roster.js";
 import { CARD_CATALOG, buildDeck, PENDING_DECK_NOTE } from "./cards.js";
+import { applyDeckOverrides } from "./deck.js";
 import { EVENT_EFFECTS, PENDING_EVENTS, onEnterBoardObject, boardEventsTurnStart } from "./events.js";
 import * as UP from "./upgrades.js";
 import { NEW_TACTICALS, NEW_ULTIMATES, EXTRA_ACTIONS, applyChoice } from "./abilities.js";
@@ -89,8 +90,17 @@ function clone(o) {
   return JSON.parse(JSON.stringify(o));
 }
 
-function log(s, text, playerId) {
-  s.log.push({ i: s.log.length, round: s.round, playerId: playerId || null, text });
+// every entry is filed under one of three histories: combat, cards, or the
+// running commentary. The board shows combat and card draws in their own boxes.
+function logKind(text, kind) {
+  if (kind) return kind;
+  if (/damage|hp left|heals|healed|eliminated|punches|attacks|dies|slain|stabbed/i.test(text)) return "combat";
+  if (/card|draws|drew|deck|discard|upgrade|item|event/i.test(text)) return "card";
+  return "system";
+}
+
+function log(s, text, playerId, kind) {
+  s.log.push({ i: s.log.length, round: s.round, playerId: playerId || null, text, kind: logKind(text, kind) });
   if (s.log.length > 400) s.log.splice(0, s.log.length - 400);
 }
 
@@ -320,9 +330,14 @@ function teleportTo(s, piece, pos) {
     return;
   }
   const spaces = piece.pos ? cheb(piece.pos, pos) : 0;
+  const wasZoe = piece.pos ? isZoeSquare(s, piece.pos.x, piece.pos.y) : false;
   piece.pos = { x: pos.x, y: pos.y };
   onEnterSquare(s, piece);
   if (!piece.alive) return;
+  if (!wasZoe && isZoeSquare(s, piece.pos.x, piece.pos.y)) {
+    applyDamage(s, { kind: piece.kind, id: piece.id }, 5, "zoe", null, "entering a Zone of Extinction");
+    if (!piece.alive) return;
+  }
   // Cursed Ground punishes every space moved, no matter what moved them
   if (hasEffect(piece, "cursedGround") && spaces > 0) {
     const curse = (piece.effects || []).find((e) => e.kind === "cursedGround");
@@ -347,6 +362,17 @@ function randomFreeNear(s, pos, maxDist, avoidPieces) {
     if (spots.length) return spots[Math.floor(Math.random() * spots.length)];
   }
   return null;
+}
+
+// a guardian with no movement of its own is carried along next to its ward
+function followWard(s, guardian) {
+  const ward = s.heroes[guardian.followId];
+  if (!ward || !ward.alive || !ward.pos) return;
+  if (guardian.pos && cheb(guardian.pos, ward.pos) <= 1) return;
+  const spot = randomFreeNear(s, ward.pos, 1, true) || randomFreeNear(s, ward.pos, 3, true);
+  if (!spot) return;
+  guardian.pos = { x: spot.x, y: spot.y };
+  log(s, `${guardian.name} follows ${ward.name} to (${spot.x}, ${spot.y}).`);
 }
 
 function randomFreeInZone(s, z) {
@@ -942,6 +968,10 @@ function checkAuras(s, piece) {
 // reactions to a completed move: Territorial + Shadow Step (both now ask first)
 function moveHooks(s, piece, from) {
   if (!piece.alive || !piece.pos) return;
+  // guardians stay with the hero they were assigned to
+  Object.values(s.summons).forEach((m) => {
+    if (m.alive && m.followId === piece.id) followWard(s, m);
+  });
   checkAuras(s, piece);
   if (!piece.alive || !piece.pos) return;
   Object.values(s.heroes).forEach((f) => {
@@ -1022,6 +1052,8 @@ export function createGame(config) {
   // always shown in alphabetical order
   const heroes = applyOverrides(PLAYABLE_HEROES, config.heroOverrides);
   heroes.sort((a, b) => a.name.localeCompare(b.name));
+  // the deck editor's changes: cards taken out of the deck and edited numbers
+  const deckCfg = applyDeckOverrides(config.deckOverrides);
 
   const state = {
     version: 1,
@@ -1035,7 +1067,9 @@ export function createGame(config) {
     buildings,
     numberedSpaces: numbered,
     zoeZones: [],
-    deck: buildDeck(config.zoeCards),
+    deck: buildDeck(config.zoeCards, deckCfg.excluded),
+    deckExcluded: deckCfg.excluded,
+    cardValues: deckCfg.values,
     discard: [],
     cardsPerTurn: Math.max(1, Math.min(3, config.cardsPerTurn || 1)),
     catalog: { heroes, cards: CARD_CATALOG },
@@ -1315,6 +1349,8 @@ function startTurn(s, playerIndex) {
     m.basicAttackUsed = false;
     m.summonedThisTurn = false;
     m.effects = (m.effects || []).filter((e) => !(e.untilOwnTurnStartOf === player.id));
+    // the Celestial Guardian has no movement of its own — it stays with its ward
+    if (m.followId) followWard(s, m);
   });
   // Oakley's flowers heal his team at the start of their turns
   const flowers = (s.objects || []).filter((o) => o.type === "flower" && o.playerId === player.id);
@@ -1372,6 +1408,31 @@ function drawCardFromDeck(s) {
   return s.deck.pop();
 }
 
+// A new Zone of Extinction may never seal one group of characters away from
+// the rest of the board: it is rerolled until the remaining safe zones still
+// connect every zone somebody is standing in.
+function zoeCutsBoard(s, addedZone) {
+  const blocked = s.zoeZones.concat([addedZone]);
+  const occupied = [];
+  allPieces(s).forEach((p) => {
+    const z = zoneAt(p.pos.x, p.pos.y);
+    if (!occupied.includes(z) && !blocked.includes(z)) occupied.push(z);
+  });
+  if (occupied.length < 2) return false;
+  const seen = [occupied[0]];
+  const queue = [occupied[0]];
+  while (queue.length) {
+    const z = queue.pop();
+    ZONE_ADJ[z].forEach((n) => {
+      if (!blocked.includes(n) && !seen.includes(n)) {
+        seen.push(n);
+        queue.push(n);
+      }
+    });
+  }
+  return occupied.some((z) => !seen.includes(z));
+}
+
 function applyZoeEvent(s, cardId, contextText) {
   const d = roll(s);
   log(s, `${contextText} — the Zone of Extinction takes effect! (dice roll: ${d})`);
@@ -1380,15 +1441,20 @@ function applyZoeEvent(s, cardId, contextText) {
   } else {
     let z = d;
     let guard = 0;
-    while (s.zoeZones.includes(z) && guard < 60) {
+    while ((s.zoeZones.includes(z) || zoeCutsBoard(s, z)) && guard < 60) {
       const r = roll(s);
-      log(s, `Zone ${z} is already a ZOE — rerolling... (${r})`);
+      log(
+        s,
+        s.zoeZones.includes(z)
+          ? `Zone ${z} is already a ZOE — rerolling... (${r})`
+          : `Zone ${z} would cut the characters off from each other — rerolling... (${r})`
+      );
       z = r;
       guard++;
     }
     if (!s.zoeZones.includes(z)) {
       s.zoeZones.push(z);
-      log(s, `Zone ${z} becomes a ZONE OF EXTINCTION! Ending consecutive turns inside it takes -5, -10, -20... (crossing it costs nothing).`);
+      log(s, `Zone ${z} becomes a ZONE OF EXTINCTION! Entering it deals -5, and ending consecutive turns inside it takes -5, -10, -20...`);
       checkTwoTeamZoe(s);
     }
   }
@@ -1598,6 +1664,9 @@ function doMovePath(s, action) {
   const gOwn = guardOwnPiece(s, action);
   if (gOwn) return gOwn;
   const piece = getPiece(s, action.pieceKind, action.pieceId);
+  if (piece.kind === "summon" && piece.followId) {
+    return `${piece.name} follows the hero it guards — it cannot be moved on its own.`;
+  }
   const path = action.path || [];
   if (!path.length) return "No path given.";
   const freeMove = (piece.flags.freeMove || 0) > 0;
@@ -1630,9 +1699,14 @@ function doMovePath(s, action) {
   if (underground) piece.underground = true;
   else if (piece.underground) piece.underground = false;
   for (const step of path) {
+    const wasZoe = piece.pos ? isZoeSquare(s, piece.pos.x, piece.pos.y) : false;
     piece.pos.x = step.x;
     piece.pos.y = step.y;
     onEnterSquare(s, piece);
+    // stepping out of a safe zone into a Zone of Extinction costs 5 HP
+    if (piece.alive && !wasZoe && isZoeSquare(s, step.x, step.y)) {
+      applyDamage(s, { kind: piece.kind, id: piece.id }, 5, "zoe", null, "entering a Zone of Extinction");
+    }
     if (!piece.alive) break;
     // Irina's War Elephant tramples enemies she moves through (once per turn)
     if (piece.kind === "hero" && piece.defId === "irina" && (piece.flags.elephantHp || 0) > 0 && !piece.flags.trampleUsed) {
@@ -1984,7 +2058,7 @@ function consumeAbility(s, action, kind) {
   if (!UP.freeAbility(piece, kind)) piece.actionsLeft--;
 }
 
-function validateTargetEnemy(s, piece, action, maxRange, kind) {
+function validateTargetEnemy(s, piece, action, maxRange, kind, ignoreLos) {
   const t = enemyRef(s, action);
   if (t.error) return t;
   if (!t.target) return { error: "You must target a character, not a wall." };
@@ -1995,7 +2069,7 @@ function validateTargetEnemy(s, piece, action, maxRange, kind) {
   if (t.target.kind === "hero" && hasEffect(t.target, "invisible")) return { error: "That target is invisible and cannot be hit." };
   if (cheb(piece.pos, t.target.pos) > maxRange) return { error: `Target is out of range (${maxRange}R).` };
   const moji = piece.kind === "hero" && piece.defId === "moji";
-  if (!moji && losBlocked(s, piece.pos, t.target.pos, false)) return { error: "No line of sight to the target." };
+  if (!moji && !ignoreLos && losBlocked(s, piece.pos, t.target.pos, false)) return { error: "No line of sight to the target." };
   return t;
 }
 

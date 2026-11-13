@@ -34,6 +34,9 @@ const assignGuardian = (tk, s, action, piece) => {
   if (!spot) return "No free square next to that hero.";
   tk.consumeAbility(s, action, "tactical");
   const m = tk.summonUnit(s, piece, "celestial_guardian", spot);
+  // the guardian has no movement of its own — it is carried along by its ward
+  m.followId = t.target.id;
+  m.movement = 0;
   t.target.flags.guardianId = m.id;
   tk.log(s, `${piece.name} summons a Celestial Guardian at (${spot.x}, ${spot.y}) and assigns it to ${t.target.name} — it absorbs their damage (8 HP) and attacks for 4 within 6 spaces.`);
   return null;
@@ -283,7 +286,8 @@ export const NEW_TACTICALS = {
     return null;
   },
   ambrosia: (tk, s, action, piece) => {
-    const t = tk.validateTargetEnemy(s, piece, action, 999, "tactical");
+    // Blade Bind needs no line of sight
+    const t = tk.validateTargetEnemy(s, piece, action, 999, "tactical", true);
     if (t.error) return t.error;
     if (t.target.kind !== "hero") return "Blade Bind needs an enemy hero.";
     const enemyHeroes = Object.values(s.heroes).filter((h) => h.alive && h.playerId === t.target.playerId);
@@ -690,7 +694,8 @@ export const NEW_ULTIMATES = {
     return null;
   },
   ambrosia: (tk, s, action, piece) => {
-    const t = tk.validateTargetEnemy(s, piece, action, 999, "ultimate");
+    // Wither needs no line of sight
+    const t = tk.validateTargetEnemy(s, piece, action, 999, "ultimate", true);
     if (t.error) return t.error;
     if (t.target.kind !== "hero") return "Wither needs an enemy hero.";
     tk.consumeAbility(s, action, "ultimate");
@@ -860,7 +865,8 @@ export const EXTRA_ACTIONS = {
   },
   irinaSteal: (tk, s, action, piece) => {
     if (piece.flags.stealUsed) return "Pickpocket can be attempted once per turn.";
-    const t = tk.validateTargetEnemy(s, piece, action, 10, "tactical");
+    // Pickpocket needs no line of sight
+    const t = tk.validateTargetEnemy(s, piece, action, 10, "tactical", true);
     if (t.error) return t.error;
     if (t.target.kind !== "hero") return "Pickpocket needs an enemy hero.";
     if (!t.target.upgrades || !t.target.upgrades.length) return "That hero has no upgrade to steal yet (the full deck is pending).";
@@ -1153,8 +1159,8 @@ export function applyChoice(tk, s, action) {
     s.pendingChoice = null;
     if (!hero || !hero.alive) return null;
     if (opt.key === "move") {
-      // Territorial always grants the full 4-space move, even before the werewolf form
-      const budget = Math.max(4, tk.effMovement(s, hero));
+      // Territorial grants movement equal to his movement
+      const budget = Math.max(1, tk.effMovement(s, hero));
       s.pendingPos = {
         type: "fenrirMove",
         playerId: pc.playerId,

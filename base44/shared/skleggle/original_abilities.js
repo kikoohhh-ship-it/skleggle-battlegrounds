@@ -144,19 +144,12 @@ export const TACTICALS_9 = {
     if (squares.some((q) => tk.pieceAt(s, q.x, q.y))) return "The wall cannot overlap a character.";
     if (squares.some((q) => tk.wallRecordAt(s, q.x, q.y))) return "The wall cannot overlap another wall.";
     if (squares.some((q) => tk.cheb(q, piece.pos) > 10)) return "The wall must be placed within 10 spaces.";
-    // every piece after the first must connect to the chain or to an existing own
-    // wall — pieces may also touch DIAGONALLY
-    const touchesOwnWall = (x, y) =>
-      (s.objects || []).some(
-        (o) => o.type === "wall" && o.playerId === piece.playerId && o.squares.some((q) => Math.max(Math.abs(q.x - x), Math.abs(q.y - y)) === 1)
-      );
-    for (let i = 0; i < squares.length; i++) {
-      const q = squares[i];
-      const chainOk =
-        i === 0
-          ? (s.objects || []).every((o) => o.type !== "wall" || o.playerId !== piece.playerId) || touchesOwnWall(q.x, q.y)
-          : Math.max(Math.abs(squares[i - 1].x - q.x), Math.abs(squares[i - 1].y - q.y)) === 1;
-      if (!chainOk) return "The wall pieces must connect to each other or to an existing wall.";
+    // the new pieces only have to connect to each other — a wall raised later
+    // does not need to touch an older one
+    for (let i = 1; i < squares.length; i++) {
+      if (Math.max(Math.abs(squares[i - 1].x - squares[i].x), Math.abs(squares[i - 1].y - squares[i].y)) !== 1) {
+        return "The wall pieces must connect to each other.";
+      }
     }
     const walls = s.objects.filter((o) => o.type === "wall" && o.playerId === piece.playerId);
     if (walls.length >= 3) s.objects = s.objects.filter((o) => o.id !== walls[0].id);
