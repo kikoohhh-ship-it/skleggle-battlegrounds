@@ -5,6 +5,7 @@
 
 import { SUMMONS } from "./heroes.js";
 import { applyEventChoice } from "./events.js";
+import { applyEquipChoice, applyRivalChoice, applyItemTargetChoice } from "./upgrades.js";
 
 const self = (p) => ({ kind: p.kind, id: p.id });
 
@@ -934,6 +935,9 @@ export function applyChoice(tk, s, action) {
 
   // Event cards ask their own questions (targets, attributes, payments)
   if (meta.about === "event") return applyEventChoice(tk, s, action);
+  if (meta.about === "equip") return applyEquipChoice(tk, s, action);
+  if (meta.about === "rival") return applyRivalChoice(tk, s, action);
+  if (meta.about === "itemTarget") return applyItemTargetChoice(tk, s, action);
 
   // Deep Breath: the push was previewed — confirm or cancel
   if (meta.about === "clazoPush") {

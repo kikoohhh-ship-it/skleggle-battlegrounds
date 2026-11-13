@@ -1,0 +1,822 @@
+// Skleggle Battlegrounds — Upgrade and Item cards (transcribed from the
+// Preseason 2 deck) plus every rule hook they need. The engine calls these
+// functions at fixed moments (attacking, being damaged, killing, turn start,
+// using an ability); each one returns plain numbers or applies its own effect
+// through the shared toolkit, exactly like the ability modules do.
+//
+// Heroes start with 2 upgrade slots and can carry 2 items. Upgrades are
+// permanent for the game; items are single use.
+
+export const SLOTS_DEFAULT = 2;
+export const MAX_ITEMS = 2;
+
+// starred cards are the ones Troll Tax discards and Blood Bounty / Cheat Code
+// look for. The star on the printed card is a graphic, so these are marked by
+// the engine's best reading of the deck (see AMBIGUITIES).
+const STARRED = [
+  "dreams_nightmares",
+  "greed",
+  "double_strike",
+  "overtrained",
+  "rule_breaker",
+  "blackjack",
+  "the_last_dance",
+  "dance_with_devil",
+  "overcharged",
+  "eagle_scout",
+  "shanks_scythe",
+  "too_cool",
+  "double_tap",
+  "inspiration",
+  "perfect_patient",
+  "hide_and_seek",
+  "better_luck_next_time",
+  "shank_you_very_much",
+  "rival",
+  "professional_shooter"
+];
+
+function U(id, name, text, extra) {
+  return { id, type: "upgrade", name, text, starred: STARRED.includes(id), ...(extra || {}) };
+}
+
+function I(id, name, text, extra) {
+  return { id, type: "item", name, text, ...(extra || {}) };
+}
+
+const LIST = [
+  U("punch_buggy", "Punch Buggy, No Punch Back", "When damaged, do -2 hp of damage to the attacker."),
+  U("scaredy_cat", "Scaredy Cat", "If an enemy is within 5 spaces of you when you attack, you can take movement without it costing an action point."),
+  U("dreams_nightmares", "Dreams and Nightmares", "The first time you reach 0 hp: heal for 15 hp, permanently gain +3 BA damage, and discard this upgrade."),
+  U("risk_biscuit", "Risk it for the Biscuit", "Every time you are attacked you get to draw an extra card on your next turn."),
+  U("battle_forged", "Battle Forged", "Whenever your team kills an enemy hero, heal for 4 hp."),
+  U("slayer_leviathans", "Slayer of Leviathans", "+4 basic attack damage to enemies over 20 hp."),
+  U("fiery_personality", "Fiery Personality", "Enemies within 3 spaces of this character are burned for -2 hp. Enemies can only be burned once in a given turn."),
+  U("summoners_rift", "Summoner's Rift", "+1 BA damage to enemy characters, +3 BA damage to summons."),
+  U("shrapnel", "Shrapnel", "If an enemy you basic attack is within 3 spaces of other enemies, the other enemies get hit for ½ the damage."),
+  U("far_sighted", "Far-sighted", "+1 basic attack damage for every 2 spaces between you and the enemy you are basic attacking."),
+  U("lifelong_learner", "Lifelong Learner", "+1 basic attack damage every time a hero uses their tactical or ultimate ability."),
+  U("calming_experience", "Calming Experience", "Immune to anything that could make you miss your turn, or that would cause this character to lose their upgrades."),
+  U("no_witnesses", "No Witnesses", "If you basic attack an enemy who is more than 5 spaces away from one of their allies, the attack deals +2 damage."),
+  U("longshot", "Longshot", "+2 basic attack range."),
+  U("pill_popper", "Pill Popper", "Heal +1 hp every time someone else uses their ultimate."),
+  U("stopping_power", "Stopping Power", "Each basic attack gets +3 basic attack damage if you roll a 4, 5, or 6."),
+  U("wakeup_call", "Wakeup Call", "Gain 1 ultimate token every time a hero uses their ultimate ability."),
+  U("rival", "Rival", "Choose one enemy hero to be your rival: do +3 basic attack damage to them. Once they die, choose a new rival."),
+  U("bionic_fear", "Bionic Fear", "Enemies within 2 squares take +2 basic attack damage."),
+  U("professional_shooter", "Professional Shooter", "Every time you basic attack, roll a die: on a 5 or 6, draw 2 cards."),
+  U("temper_tantrum", "Temper Tantrum", "Above ½ max hp: +2 BA damage. Below ½ max hp: +4 BA damage."),
+  U("adrenaline_rush", "Adrenaline Rush", "Above ½ max hp: +1 movement. Below ½ max hp: +3 movement."),
+  U("greed", "Greed", "+2 upgrade slots. If your team kills an enemy hero, you can take one of their upgrades."),
+  U("big_boned", "Big Boned", "+2 armor."),
+  U("ultimate_fan", "Ultimate Fan", "If you die while holding this upgrade, heroes on your team heal +2 hp at the start of their turn for the rest of the game."),
+  U("vengeance", "Vengeance", "+2 basic attack damage for every ally that is dead."),
+  U("heros_soul", "Hero's Soul", "+1 basic attack damage now, plus +1 for every enemy hero that has died."),
+  U("warming_up", "Warming Up", "Gain +1 basic attack damage every time you basic attack. This stacks."),
+  U("the_last_dance", "The Last Dance", "If you basic attack an enemy at or below 15 hp, they automatically die if you roll a 4, 5, or 6."),
+  U("big_boy_pants", "Put Your Big Boy Pants On", "+5 max hp and heal 5 hp now. Removing it loses the 5 hp and returns to normal max health."),
+  U("necromancers_touch", "Necromancer's Touch", "+2 basic attack damage now, plus +1 for every hero that has died."),
+  U("too_cool", "Too Cool for School", "Gain 1 ultimate token for every unique enemy you damage each turn."),
+  U("vampires_appetite", "Vampire's Appetite", "Gain ¼ of the health you damage an enemy for."),
+  U("cub_scout", "Cub Scout Badge", "+1 armor for every upgrade this character has."),
+  U("eagle_scout", "Eagle Scout Badge", "+1 basic attack damage and +1 armor for every upgrade this character has."),
+  U("stubborn_ox", "As Stubborn as an Ox", "+3 armor when below ½ health."),
+  U("stronger_than_looks", "Stronger than you look", "Basic attacks push enemies back 2 spaces."),
+  U("prodigy", "Prodigy", "Ultimate cooldown reduced by 1."),
+  U("boy_scout", "Boy Scout Badge", "+1 basic attack damage for every upgrade this character has."),
+  U("vengeful_shadows", "Vengeful Shadows", "Every time an ally hero reaches 0 hp, gain +1 movement and +3 BA damage. This stacks, and cannot be applied retroactively."),
+  U("sore_winner", "Sore Winner", "Do +2 basic attack damage when above ½ hp."),
+  U("double_tap", "Double Tap", "If you hit an enemy with a basic attack, you attack them again if you roll a 4, 5, or 6 — free of action points."),
+  U("blackjack", "Blackjack", "Each time you BA, roll a die: a 6 doubles the damage."),
+  U("running_shoes", "Running Shoes", "+2 movement."),
+  U("juggernaut", "Juggernaut", "+8 max hp, heal 8 hp now, -1 movement."),
+  U("overtrained", "Overtrained", "Your ultimate and tactical abilities do not cost an action point."),
+  U("shanks_prerogative", "Shank's Prerogative", "Every time you kill a summon, it becomes part of your team."),
+  U("shanks_scythe", "Shank's Scythe", "+4 BA damage. Heal the lowest-health character on your team by 2 every time your team kills an enemy."),
+  U("scatterbrained", "Scatterbrained", "Do ½ BA damage, but damage all enemies within range when you basic attack."),
+  U("inspiration", "Inspiration", "When a hero dies you may immediately basic attack without it costing an action point."),
+  U("rule_breaker", "Rule Breaker", "Attacks from this character ignore all abilities, events, upgrades or items that prevent enemy characters from being attacked."),
+  U("boxing_glove", "Boxing Glove", "Punching does not cost an action."),
+  U("bounty_hunter", "Bounty Hunter", "Do +3 BA damage to the enemy hero with the highest BA damage."),
+  U("perfect_patient", "Perfect Patient", "Any healing that happens to the hero holding this upgrade is doubled."),
+  U("hide_and_seek", "Hide and Seek", "If there are no enemies within 8 spaces of you at the end of your turn, your tactical is available."),
+  U("overcharged", "Overcharged", "You may use your ultimate before you have enough tokens: lose 5 hp per missing token."),
+  U("better_luck_next_time", "Better Luck Next Time", "Enemies hit with a basic attack discard one ultimate token (not if you hit the same enemy on 2 turns in a row)."),
+  U("double_strike", "Double Strike", "Basic attack twice every turn — the attacks must target different enemies, and the second counts as a separate action."),
+  U("dig_deeper", "Dig Deeper", "+1 action every turn."),
+  U("anger_issues", "Anger Issues", "If you lost health since your last turn, do +2 basic attack damage."),
+  U("dance_with_devil", "Dance with the Devil", "Lose ½ of your current hp but do 2x basic attack damage."),
+  U("shank_you_very_much", "Shank You Very Much", "Enemy characters your team kills get turned into zombies."),
+
+  I("dig_deep", "Dig Deep", "Get 2 extra actions for 1 turn."),
+  I("energy_bar", "Energy Bar", "Get 2x movement for 1 turn."),
+  I("stun_gun", "Stun Gun", "When used, the enemy you basic attack misses their next turn."),
+  I("chrono_stone", "Chrono Stone", "Gain 2 ultimate tokens."),
+  I("shield_of_dishonor", "Shield of Dishonor", "You cannot take basic attack damage until the start of your next turn."),
+  I("sigil_of_death", "Sigil of Death", "10R: the character hit takes +2 damage from all sources until after their next turn."),
+  I("chaos_potion", "Chaos Potion", "Double basic attack damage for 1 turn (all buffs are applied before doubling)."),
+  I("not_done_yet", "You're Not Done Yet", "Summon a zombie of any dead hero within 1 space of you.")
+];
+
+export const UPGRADE_CATALOG = {};
+export const ITEM_CATALOG = {};
+LIST.forEach((c) => {
+  if (c.type === "upgrade") UPGRADE_CATALOG[c.id] = c;
+  else ITEM_CATALOG[c.id] = c;
+});
+
+export const UPGRADE_IDS = Object.keys(UPGRADE_CATALOG);
+export const ITEM_IDS = Object.keys(ITEM_CATALOG);
+
+// how many copies of each card the physical deck holds
+export const CARD_COPIES = { dig_deep: 3, energy_bar: 3, stun_gun: 3, chrono_stone: 3, shield_of_dishonor: 3, sigil_of_death: 3, chaos_potion: 3, not_done_yet: 3 };
+
+// ---------------------------------------------------------------- lookups
+
+export function hasUpgrade(piece, id) {
+  return !!piece && (piece.upgrades || []).includes(id);
+}
+
+export function upgradeCount(piece) {
+  return piece && piece.upgrades ? piece.upgrades.length : 0;
+}
+
+export function hasItem(hero, id) {
+  return !!hero && (hero.items || []).includes(id);
+}
+
+export function slots(hero) {
+  let n = SLOTS_DEFAULT + ((hero.flags && hero.flags.extraSlots) || 0);
+  if (hasUpgrade(hero, "greed")) n += 2;
+  return n;
+}
+
+export function freeSlot(hero) {
+  return slots(hero) - upgradeCount(hero);
+}
+
+export function calming(piece) {
+  return hasUpgrade(piece, "calming_experience");
+}
+
+// ---------------------------------------------------------------- static modifiers
+
+export function moveBonus(hero) {
+  if (!hero || hero.kind !== "hero") return 0;
+  let m = 0;
+  if (hasUpgrade(hero, "running_shoes")) m += 2;
+  if (hasUpgrade(hero, "juggernaut")) m -= 1;
+  if (hasUpgrade(hero, "adrenaline_rush")) m += hero.hp > hero.maxHp / 2 ? 1 : 3;
+  return m;
+}
+
+export function rangeBonus(hero) {
+  if (!hero || hero.kind !== "hero") return 0;
+  return hasUpgrade(hero, "longshot") ? 2 : 0;
+}
+
+export function armorBonus(hero) {
+  if (!hero || hero.kind !== "hero") return 0;
+  let a = 0;
+  if (hasUpgrade(hero, "big_boned")) a += 2;
+  if (hasUpgrade(hero, "cub_scout")) a += upgradeCount(hero);
+  if (hasUpgrade(hero, "eagle_scout")) a += upgradeCount(hero);
+  if (hasUpgrade(hero, "stubborn_ox") && hero.hp < hero.maxHp / 2) a += 3;
+  return a;
+}
+
+export function ultCostReduce(hero) {
+  if (!hero || hero.kind !== "hero") return 0;
+  return hasUpgrade(hero, "prodigy") ? 1 : 0;
+}
+
+export function extraActions(hero) {
+  return hasUpgrade(hero, "dig_deeper") ? 1 : 0;
+}
+
+export function freeAbility(hero, kind) {
+  if (hasUpgrade(hero, "overtrained")) return true;
+  return false;
+}
+
+export function freePunch(hero) {
+  return hasUpgrade(hero, "boxing_glove");
+}
+
+export function doubleHeal(hero) {
+  return hasUpgrade(hero, "perfect_patient");
+}
+
+export function ignoresProtection(piece) {
+  return hasUpgrade(piece, "rule_breaker");
+}
+
+export function canOvercharge(piece) {
+  return hasUpgrade(piece, "overcharged");
+}
+
+export function extraBasicAttackLeft(piece) {
+  if (!hasUpgrade(piece, "double_strike")) return false;
+  return ((piece.flags && piece.flags.baCount) || 0) < 2;
+}
+
+export function incomingBonus(s, target, sourceType) {
+  let b = 0;
+  (target.effects || []).forEach((e) => {
+    if (e.kind === "vuln") b += e.value || 2;
+  });
+  const shrine = target.flags && target.flags.shrineCursed;
+  if (shrine && sourceType === "basic") b += 3;
+  return b;
+}
+
+// ---------------------------------------------------------------- attacking
+
+export function baBonus(K, s, hero, target, dist) {
+  if (!hero || hero.kind !== "hero") return 0;
+  let b = 0;
+  const enemiesAlive = Object.values(s.heroes).filter((h) => h.alive && h.playerId !== hero.playerId);
+  if (hasUpgrade(hero, "slayer_leviathans") && target && target.kind === "hero" && target.hp > 20) b += 4;
+  if (hasUpgrade(hero, "summoners_rift")) {
+    if (target && target.kind === "summon") b += 3;
+    else if (target && target.kind === "hero") b += 1;
+  }
+  if (hasUpgrade(hero, "far_sighted") && dist) b += Math.floor(dist / 2);
+  if (hasUpgrade(hero, "lifelong_learner")) b += (hero.flags && hero.flags.lifelong) || 0;
+  if (hasUpgrade(hero, "no_witnesses") && target && target.kind === "hero") {
+    const allies = Object.values(s.heroes).filter((h) => h.alive && h.playerId === target.playerId && h.id !== target.id);
+    if (allies.every((a) => K.cheb(a.pos, target.pos) > 5)) b += 2;
+  }
+  if (hasUpgrade(hero, "stopping_power")) {
+    const r = K.roll(s);
+    if (r >= 4) {
+      b += 3;
+      K.log(s, `Stopping Power — rolled ${r}, +3 basic attack damage.`);
+    }
+  }
+  if (hasUpgrade(hero, "rival") && target && hero.flags && hero.flags.rivalId === target.id) b += 3;
+  if (hasUpgrade(hero, "bionic_fear") && target && K.cheb(hero.pos, target.pos) <= 2) b += 2;
+  if (hasUpgrade(hero, "temper_tantrum")) b += hero.hp > hero.maxHp / 2 ? 2 : 4;
+  if (hasUpgrade(hero, "sore_winner") && hero.hp > hero.maxHp / 2) b += 2;
+  if (hasUpgrade(hero, "anger_issues") && hero.flags && hero.flags.lostHealth) b += 2;
+  if (hasUpgrade(hero, "vengeance")) b += 2 * Object.values(s.heroes).filter((h) => h.playerId === hero.playerId && !h.alive).length;
+  if (hasUpgrade(hero, "heros_soul")) b += 1 + Object.values(s.heroes).filter((h) => h.playerId !== hero.playerId && !h.alive).length;
+  if (hasUpgrade(hero, "necromancers_touch")) b += 2 + Object.values(s.heroes).filter((h) => !h.alive).length;
+  if (hasUpgrade(hero, "warming_up")) b += (hero.flags && hero.flags.warming) || 0;
+  if (hasUpgrade(hero, "boy_scout")) b += upgradeCount(hero);
+  if (hasUpgrade(hero, "eagle_scout")) b += upgradeCount(hero);
+  if (hasUpgrade(hero, "shanks_scythe")) b += 4;
+  if (hasUpgrade(hero, "vengeful_shadows")) b += 3 * ((hero.flags && hero.flags.vengeful) || 0);
+  if (hasUpgrade(hero, "bounty_hunter") && target && target.kind === "hero" && enemiesAlive.length) {
+    const top = Math.max(...enemiesAlive.map((e) => K.baValue(e)));
+    if (K.baValue(target) === top) b += 3;
+  }
+  return b;
+}
+
+export function baMultiplier(hero, dmg) {
+  let d = dmg;
+  if (hasUpgrade(hero, "dance_with_devil")) d *= 2;
+  if (hasUpgrade(hero, "scatterbrained")) d = Math.floor(d / 2);
+  if (hasUpgrade(hero, "blackjack")) {
+    // the printed card has you call a lucky number; the engine rolls it for you
+    if (K_LAST_ROLL === 6) d *= 2;
+  }
+  return Math.max(0, Math.floor(d));
+}
+
+// baMultiplier has no state access, so the engine hands it the Blackjack die
+let K_LAST_ROLL = 0;
+export function blackjackRoll(K, s, hero) {
+  K_LAST_ROLL = 0;
+  if (!hasUpgrade(hero, "blackjack")) return 0;
+  const r = K.roll(s);
+  K_LAST_ROLL = r;
+  if (r === 6) K.log(s, "Blackjack — the lucky number comes up 6! Double damage.");
+  return r;
+}
+
+// everything that happens after a basic attack lands
+export function afterBasicAttack(K, s, hero, target, dmg) {
+  if (!hero || hero.kind !== "hero") return;
+  if (hasUpgrade(hero, "warming_up")) {
+    hero.flags.warming = (hero.flags.warming || 0) + 1;
+    K.log(s, `${hero.name} is Warming Up — +${hero.flags.warming} basic attack damage.`);
+  }
+  if (hasUpgrade(hero, "too_cool") && target) {
+    hero.flags.tcHits = hero.flags.tcHits || [];
+    if (!hero.flags.tcHits.includes(target.id)) {
+      hero.flags.tcHits.push(target.id);
+      hero.ultimateTokens += 1;
+      K.log(s, `Too Cool for School — ${hero.name} gains 1 ultimate token for damaging a new enemy.`);
+    }
+  }
+  if (!target || !target.alive) return;
+  if (hasUpgrade(hero, "better_luck_next_time") && target.kind === "hero") {
+    if (hero.flags.blTarget === target.id) {
+      hero.flags.blTarget = null;
+      K.log(s, `Better Luck Next Time — the same enemy was hit on consecutive turns, so no token is lost.`);
+    } else {
+      hero.flags.blTarget = target.id;
+      target.ultimateTokens = Math.max(0, target.ultimateTokens - 1);
+      K.log(s, `${target.name} discards 1 ultimate token (Better Luck Next Time).`);
+    }
+  }
+  if (hasUpgrade(hero, "professional_shooter")) {
+    const r = K.roll(s);
+    if (r >= 5) {
+      K.log(s, `Professional Shooter — rolled ${r}, draw 2 cards!`);
+      for (let i = 0; i < 2; i++) {
+        const c = K.drawFromDeck(s);
+        if (c) K.resolveCard(s, c, hero.name);
+      }
+    }
+  }
+  if (hero.flags && hero.flags.stunGun && target.kind === "hero") {
+    hero.flags.stunGun = false;
+    K.addEffect(s, target, { kind: "stun" });
+    K.log(s, `${target.name} is zapped by the Stun Gun and will miss their next turn.`);
+  }
+  if (hasUpgrade(hero, "stronger_than_looks") && target.pos) {
+    const dx = Math.sign(target.pos.x - hero.pos.x);
+    const dy = Math.sign(target.pos.y - hero.pos.y);
+    if (dx || dy) {
+      K.log(s, `Stronger than you look — ${target.name} is pushed back 2 spaces.`);
+      K.pushPiece(s, { kind: target.kind, id: target.id }, dx, dy, 2);
+    }
+  }
+  if (hasUpgrade(hero, "shrapnel") && target.pos) {
+    K.allPieces(s).forEach((q) => {
+      if (q.playerId === hero.playerId || q.id === target.id || !q.pos) return;
+      if (K.cheb(q.pos, target.pos) <= 3) {
+        K.log(s, `Shrapnel catches ${q.name} for ${Math.floor(dmg / 2)}.`);
+        K.applyDamage(s, { kind: q.kind, id: q.id }, Math.floor(dmg / 2), "card", { kind: "hero", id: hero.id }, "Shrapnel");
+      }
+    });
+  }
+  if (hasUpgrade(hero, "scatterbrained")) {
+    const range = K.effRange(s, hero);
+    K.allPieces(s).forEach((q) => {
+      if (q.playerId === hero.playerId || q.id === target.id || !q.pos) return;
+      if (K.cheb(hero.pos, q.pos) <= range) {
+        K.log(s, `Scatterbrained — the blow also reaches ${q.name}.`);
+        K.applyDamage(s, { kind: q.kind, id: q.id }, dmg, "basic", { kind: "hero", id: hero.id }, "Scatterbrained");
+      }
+    });
+  }
+  if (hasUpgrade(hero, "fiery_personality")) {
+    K.allPieces(s).forEach((q) => {
+      if (q.playerId === hero.playerId || !q.pos) return;
+      if (K.cheb(q.pos, hero.pos) <= 3 && !q.burnedThisTurn) {
+        q.burnedThisTurn = true;
+        K.log(s, `Fiery Personality burns ${q.name} for 2.`);
+        K.applyDamage(s, { kind: q.kind, id: q.id }, 2, "card", { kind: "hero", id: hero.id }, "Fiery Personality");
+      }
+    });
+  }
+  if (hasUpgrade(hero, "the_last_dance") && target.kind === "hero" && target.alive && target.hp <= 15) {
+    const r = K.roll(s);
+    if (r >= 4) {
+      K.log(s, `The Last Dance — rolled ${r}, ${target.name} falls.`);
+      K.applyDamage(s, { kind: "hero", id: target.id }, target.hp + 1, "card", { kind: "hero", id: hero.id }, "The Last Dance");
+    }
+  }
+  if (hasUpgrade(hero, "double_tap") && target.alive && target.pos) {
+    const r = K.roll(s);
+    if (r >= 4) {
+      K.log(s, `Double Tap — rolled ${r}, ${hero.name} strikes again for free.`);
+      K.applyDamage(s, { kind: target.kind, id: target.id }, K.resolveBA(s, hero), "basic", { kind: "hero", id: hero.id }, "Double Tap");
+    }
+  }
+  // Orcs for Hire: steal an upgrade or item from the victim
+  if (hero.flags && hero.flags.orcsHire && target.kind === "hero") {
+    hero.flags.orcsHire = false;
+    const stolen = (target.upgrades || [])[0] || (target.items || [])[0] || null;
+    if (stolen) {
+      if ((target.upgrades || []).includes(stolen)) target.upgrades = target.upgrades.filter((u) => u !== stolen);
+      else target.items = (target.items || []).filter((u) => u !== stolen);
+      if (UPGRADE_CATALOG[stolen]) {
+        if (freeSlot(hero) > 0) hero.upgrades.push(stolen);
+      } else if ((hero.items || []).length < MAX_ITEMS) {
+        hero.items.push(stolen);
+      }
+      const card = UPGRADE_CATALOG[stolen] || ITEM_CATALOG[stolen];
+      K.log(s, `Orcs for Hire — ${hero.name} takes "${card ? card.name : stolen}" from ${target.name}.`);
+    } else {
+      K.log(s, `Orcs for Hire — ${target.name} has nothing to take.`);
+    }
+  }
+}
+
+// ---------------------------------------------------------------- damage taken / dealt
+
+export function onDamageDealt(K, s, attackerRef, amount) {
+  if (!attackerRef || attackerRef.kind !== "hero" || amount <= 0) return;
+  const a = s.heroes[attackerRef.id];
+  if (!a || !a.alive) return;
+  if (hasUpgrade(a, "vampires_appetite")) {
+    const heal = Math.max(1, Math.floor(amount / 4));
+    K.heal(s, { kind: "hero", id: a.id }, heal);
+  }
+}
+
+export function onDamageTaken(K, s, target, amount, attackerRef) {
+  if (!target || amount <= 0) return;
+  // Punch Buggy, No Punch Back
+  if (hasUpgrade(target, "punch_buggy") && attackerRef && (attackerRef.kind === "hero" || attackerRef.kind === "summon")) {
+    K.log(s, `Punch Buggy, No Punch Back — ${target.name} hits back for 2.`);
+    K.applyDamage(s, attackerRef, 2, "card", { kind: target.kind, id: target.id }, "Punch Buggy, No Punch Back");
+  }
+  // Risk it for the Biscuit
+  if (hasUpgrade(target, "risk_biscuit")) target.flags.riskDraw = (target.flags.riskDraw || 0) + 1;
+  // Anger Issues bookkeeping
+  target.flags.lostHealth = true;
+}
+
+export function preventDeath(K, s, hero) {
+  if (!hero || hero.kind !== "hero" || !hasUpgrade(hero, "dreams_nightmares")) return false;
+  hero.upgrades = hero.upgrades.filter((u) => u !== "dreams_nightmares");
+  hero.hp = Math.min(hero.maxHp, 15);
+  K.addEffect(s, hero, { kind: "ba", value: 3 });
+  K.log(s, `Dreams and Nightmares! ${hero.name} claws back to ${hero.hp} hp with +3 basic attack damage — the upgrade is spent.`);
+  return true;
+}
+
+// ---------------------------------------------------------------- kills and deaths
+
+export function onSummonDeath(K, s, summon, attackerRef, deathPos) {
+  if (!attackerRef || attackerRef.kind !== "hero") return;
+  const killer = s.heroes[attackerRef.id];
+  if (!killer || !killer.alive) return;
+  if (!hasUpgrade(killer, "shanks_prerogative")) return;
+  summon.alive = true;
+  summon.hp = Math.max(1, Math.floor(summon.maxHp / 2));
+  summon.pos = deathPos || { x: 0, y: 0 };
+  summon.playerId = killer.playerId;
+  summon.ownerId = killer.id;
+  K.log(s, `${killer.name}'s Shank's Prerogative turns the slain ${summon.name} to their side with ${summon.hp} hp.`);
+}
+
+export function onEnemyHeroDeath(K, s, victim, attackerRef) {
+  if (!attackerRef || (attackerRef.kind !== "hero" && attackerRef.kind !== "summon")) return;
+  const killer = attackerRef.kind === "hero" ? s.heroes[attackerRef.id] : null;
+  const killerTeam = killer ? killer.playerId : null;
+  if (!killerTeam || killerTeam === victim.playerId) return;
+  const team = Object.values(s.heroes).filter((h) => h.alive && h.playerId === killerTeam);
+  team.forEach((h) => {
+    if (hasUpgrade(h, "battle_forged")) K.heal(s, { kind: "hero", id: h.id }, 4);
+    if (hasUpgrade(h, "shanks_scythe")) {
+      const lowest = Object.values(s.heroes)
+        .filter((q) => q.alive && q.playerId === h.playerId)
+        .sort((a, b) => a.hp - b.hp)[0];
+      if (lowest) K.heal(s, { kind: "hero", id: lowest.id }, 2);
+    }
+  });
+  // Greed: take one of the dead hero's upgrades
+  const greedy = team.find((h) => hasUpgrade(h, "greed") && freeSlot(h) > 0);
+  if (greedy && (victim.upgrades || []).length && !calming(victim)) {
+    const taken = victim.upgrades.shift();
+    greedy.upgrades.push(taken);
+    K.log(s, `Greed — ${greedy.name} claims the dead hero's ${UPGRADE_CATALOG[taken] ? UPGRADE_CATALOG[taken].name : taken}.`);
+  }
+  // Rival: pick a new one when the marked hero dies
+  team.forEach((h) => {
+    if (hasUpgrade(h, "rival") && h.flags.rivalId === victim.id) {
+      h.flags.rivalId = null;
+      const next = Object.values(s.heroes).find((q) => q.alive && q.playerId !== h.playerId);
+      if (next) {
+        h.flags.rivalId = next.id;
+        K.log(s, `${h.name}'s Rival is now ${next.name}.`);
+      }
+    }
+  });
+  // Blood Bounty
+  if (s.bloodBountyTeam === killerTeam) {
+    s.bloodBountyTeam = null;
+    const idx = s.deck.map((c, i) => [c, i]).reverse().find(([c]) => UPGRADE_CATALOG[c] && UPGRADE_CATALOG[c].starred);
+    if (idx) {
+      const [cardId, at] = idx;
+      s.deck.splice(at, 1);
+      const hero = team[0];
+      if (hero) {
+        K.log(s, `Blood Bounty is claimed — ${hero.name}'s team draws the starred upgrade "${UPGRADE_CATALOG[cardId].name}".`);
+        equipPrompt(K, s, killerTeam, cardId);
+      }
+    }
+  }
+}
+
+export function onAllyDeath(K, s, dead) {
+  if (!dead || dead.kind !== "hero") return;
+  const team = Object.values(s.heroes).filter((h) => h.alive && h.playerId === dead.playerId && h.id !== dead.id);
+  team.forEach((h) => {
+    if (hasUpgrade(h, "vengeful_shadows")) {
+      h.flags.vengeful = (h.flags.vengeful || 0) + 1;
+      h.movement += 1;
+      K.log(s, `Vengeful Shadows — ${h.name} gains +1 movement and +3 BA damage (stack ${h.flags.vengeful}).`);
+    }
+    if (hasUpgrade(h, "inspiration") && !h.flags.extraBA) {
+      h.flags.extraBA = 1;
+      K.log(s, `Inspiration — ${h.name} may make a basic attack without spending an action.`);
+    }
+  });
+  // Ultimate Fan keeps healing the team from beyond the grave
+  team.forEach((h) => {
+    if (hasUpgrade(dead, "ultimate_fan")) {
+      const p = s.players.find((pl) => pl.id === dead.playerId);
+      if (p) {
+        p.fanHeal = 2;
+        K.log(s, `Ultimate Fan — ${dead.name}'s team heals 2 hp at the start of each of their turns for the rest of the game.`);
+      }
+    }
+  });
+  // Sacred Promise
+  const owner = s.sacredPromiseTeam;
+  if (owner && owner !== dead.playerId) {
+    s.sacredPromiseTeam = null;
+    const team2 = Object.values(s.heroes).filter((h) => h.alive && h.playerId === owner);
+    team2.forEach((h) => K.heal(s, { kind: "hero", id: h.id }, 4));
+    K.log(s, `Sacred Promise kept — the team heals 4 hp each.`);
+  } else if (owner === dead.playerId) {
+    s.sacredPromiseTeam = null;
+    K.log(s, "Sacred Promise is broken — the next hero to die was on the promise-keeper's team.");
+  }
+  // Zone of Healing locks are released when a hero dies inside the zone
+  (s.objects || []).forEach((o) => {
+    if (o.type !== "healing_zone" || !dead.pos || !o.zone) return;
+    if (K.zoneAt(dead.pos.x, dead.pos.y) === o.zone) {
+      K.log(s, `A hero has died in the Zone of Healing — everyone may leave it now.`);
+      o.lockLifted = true;
+      Object.values(s.heroes).forEach((h) => {
+        if (h.alive) h.effects = (h.effects || []).filter((e) => !(e.kind === "zoneLock" && e.fromHealZone));
+      });
+    }
+  });
+}
+
+// ---------------------------------------------------------------- turn hooks
+
+export function onOwnTurnStart(K, s, hero, playerId) {
+  hero.flags.lostHealth = false;
+  hero.flags.tcHits = [];
+  hero.burnedThisTurn = false;
+  if (hero.flags.riskDraw > 0) {
+    const n = hero.flags.riskDraw;
+    hero.flags.riskDraw = 0;
+    for (let i = 0; i < n; i++) {
+      const c = K.drawFromDeck(s);
+      if (c) K.resolveCard(s, c, hero.name);
+    }
+    K.log(s, `Risk it for the Biscuit — ${hero.name} draws ${n} extra card${n === 1 ? "" : "s"}.`);
+  }
+  const p = s.players.find((pl) => pl.id === hero.playerId);
+  if (p && p.fanHeal) K.heal(s, { kind: "hero", id: hero.id }, p.fanHeal);
+  // Zone of Healing: roll a 6 to be released
+  if (hero.effects && hero.effects.some((e) => e.kind === "zoneLock" && e.fromHealZone)) {
+    const r = K.roll(s);
+    if (r === 6) {
+      hero.effects = hero.effects.filter((e) => !(e.kind === "zoneLock" && e.fromHealZone));
+      K.log(s, `${hero.name} rolls a 6 and may leave the Zone of Healing.`);
+    }
+  }
+}
+
+export function endOfTurn(K, s, player) {
+  Object.values(s.heroes).forEach((h) => {
+    if (!h.alive || h.playerId !== player.id) return;
+    if (hasUpgrade(h, "hide_and_seek")) {
+      if (hasUpgrade(h, "calming_experience")) return;
+      const close = K.allPieces(s).some((q) => q.playerId !== h.playerId && h.pos && q.pos && K.cheb(q.pos, h.pos) <= 8);
+      if (!close) {
+        h.tacticalUsed = false;
+        K.log(s, `Hide and Seek — ${h.name}'s tactical is available again.`);
+      }
+    }
+  });
+}
+
+// ---------------------------------------------------------------- ultimate hooks
+
+export function onUltimateUsed(K, s, user) {
+  Object.values(s.heroes).forEach((h) => {
+    if (!h.alive) return;
+    if (hasUpgrade(h, "lifelong_learner")) h.flags.lifelong = (h.flags.lifelong || 0) + 1;
+    if (hasUpgrade(h, "wakeup_call")) {
+      h.ultimateTokens += 1;
+      K.log(s, `Wakeup Call — ${h.name} gains 1 ultimate token.`);
+    }
+    if (hasUpgrade(h, "pill_popper") && h.id !== user.id) K.heal(s, { kind: "hero", id: h.id }, 1);
+  });
+}
+
+export function payOvercharge(K, s, hero, missing) {
+  if (missing <= 0) return;
+  if (!canOvercharge(hero)) return;
+  K.log(s, `Overcharged — ${hero.name} pays ${5 * missing} hp for the missing token${missing === 1 ? "" : "s"}.`);
+  K.applyDamage(s, { kind: "hero", id: hero.id }, 5 * missing, "card", null, "Overcharged");
+}
+
+// ---------------------------------------------------------------- equipping
+
+function cardName(cardId) {
+  const c = UPGRADE_CATALOG[cardId] || ITEM_CATALOG[cardId];
+  return c ? c.name : cardId;
+}
+
+export function equipPrompt(K, s, playerId, cardId) {
+  const card = UPGRADE_CATALOG[cardId] || ITEM_CATALOG[cardId];
+  if (!card) {
+    s.discard.push(cardId);
+    return;
+  }
+  const isUpgrade = card.type === "upgrade";
+  const heroes = Object.values(s.heroes).filter((h) => h.alive && h.playerId === playerId);
+  const able = heroes.filter((h) => (isUpgrade ? freeSlot(h) > 0 : (h.items || []).length < MAX_ITEMS));
+  K.log(s, `${card.type === "upgrade" ? "Upgrade" : "Item"} drawn: "${card.name}" — ${card.text}`);
+  if (!able.length) {
+    s.discard.push(cardId);
+    K.log(s, `No character has room for "${card.name}", so it goes to the discard pile.`);
+    return;
+  }
+  const options = able.map((h) => ({
+    key: h.id,
+    label: `${h.name}${isUpgrade ? ` (${upgradeCount(h)}/${slots(h)} upgrades)` : ` (${(h.items || []).length}/${MAX_ITEMS} items)`}`
+  }));
+  options.push({ key: "discard", label: "Send it to the discard pile" });
+  s.pendingChoice = {
+    type: "options",
+    playerId,
+    prompt: `${card.name} — ${card.text} Who takes it?`,
+    options,
+    meta: { about: "equip", cardId }
+  };
+}
+
+export function applyEquipChoice(K, s, action) {
+  const pc = s.pendingChoice;
+  const cardId = pc.meta.cardId;
+  const card = UPGRADE_CATALOG[cardId] || ITEM_CATALOG[cardId];
+  s.pendingChoice = null;
+  if (action.choiceKey === "discard") {
+    s.discard.push(cardId);
+    K.log(s, `"${card.name}" goes to the discard pile.`);
+    return null;
+  }
+  const hero = s.heroes[action.choiceKey];
+  if (!hero || !hero.alive) return "That hero is gone.";
+  if (card.type === "upgrade") {
+    if (freeSlot(hero) <= 0) return `${hero.name} has no free upgrade slot.`;
+    hero.upgrades.push(cardId);
+    applyEquipEffect(K, s, hero, cardId);
+  } else {
+    if ((hero.items || []).length >= MAX_ITEMS) return `${hero.name} cannot carry another item.`;
+    hero.items = hero.items || [];
+    hero.items.push(cardId);
+    K.log(s, `${hero.name} takes the item "${card.name}".`);
+  }
+  return null;
+}
+
+function applyEquipEffect(K, s, hero, cardId) {
+  if (cardId === "big_boy_pants") {
+    hero.maxHp += 5;
+    hero.hp += 5;
+  }
+  if (cardId === "juggernaut") {
+    hero.maxHp += 8;
+    hero.hp += 8;
+  }
+  if (cardId === "dance_with_devil") {
+    hero.hp = Math.max(1, Math.ceil(hero.hp / 2));
+    K.log(s, `${hero.name} pays half their health to the devil — now ${hero.hp} hp, but double basic attack damage.`);
+  }
+  if (cardId === "rival") {
+    const enemies = Object.values(s.heroes).filter((h) => h.alive && h.playerId !== hero.playerId);
+    if (enemies.length) {
+      s.pendingChoice = {
+        type: "options",
+        playerId: hero.playerId,
+        prompt: `Rival — who is ${hero.name}'s rival (+3 basic attack damage against them)?`,
+        options: enemies.map((e) => ({ key: e.id, label: `${e.name} (${e.hp} hp)` })),
+        meta: { about: "rival", heroId: hero.id }
+      };
+      K.log(s, `${hero.name} takes the upgrade "${UPGRADE_CATALOG[cardId].name}".`);
+      return;
+    }
+  }
+  K.log(s, `${hero.name} equips "${UPGRADE_CATALOG[cardId].name}" (${upgradeCount(hero)}/${slots(hero)} slots).`);
+}
+
+export function applyRivalChoice(K, s, action) {
+  const pc = s.pendingChoice;
+  const hero = s.heroes[pc.meta.heroId];
+  const target = s.heroes[action.choiceKey];
+  s.pendingChoice = null;
+  if (!hero || !target) return "That hero is gone.";
+  hero.flags.rivalId = target.id;
+  K.log(s, `${hero.name}'s Rival is ${target.name} — +3 basic attack damage against them.`);
+  return null;
+}
+
+// ---------------------------------------------------------------- items
+
+// items that need a target ask for one before resolving
+export function itemNeedsTarget(itemId) {
+  return itemId === "sigil_of_death" || itemId === "not_done_yet";
+}
+
+export function useItem(K, s, action) {
+  const hero = s.heroes[action.pieceId];
+  if (!hero || !hero.alive) return "That hero is not on the board.";
+  if (hero.playerId !== action.playerId) return "That character is not on your team.";
+  const itemId = action.itemId;
+  if (!hasItem(hero, itemId)) return "That character is not carrying that item.";
+  const item = ITEM_CATALOG[itemId];
+  if (!item) return "Unknown item.";
+  if (itemNeedsTarget(itemId) && !action.targetId && !action.pos) {
+    if (itemId === "sigil_of_death") {
+      const targets = K.allPieces(s).filter((q) => q.playerId !== hero.playerId && q.alive && q.pos && (q.kind === "hero" || q.kind === "summon") && K.cheb(hero.pos, q.pos) <= 10);
+      if (!targets.length) return "No enemy is within 10 spaces for the Sigil of Death.";
+      s.pendingChoice = {
+        type: "options",
+        playerId: hero.playerId,
+        prompt: "Sigil of Death — choose the character within 10 spaces to mark (+2 damage from all sources until after their next turn).",
+        options: targets.map((t) => ({ key: t.kind + ":" + t.id, label: `${t.name} (${t.hp} hp)` })),
+        meta: { about: "itemTarget", heroId: hero.id, itemId }
+      };
+      return null;
+    }
+    const dead = Object.values(s.heroes).filter((h) => !h.alive && h.flags && h.flags.wasHero);
+    const deadAny = Object.values(s.heroes).filter((h) => !h.alive && !h.flags.zombified);
+    const pool = deadAny.length ? deadAny : dead;
+    if (!pool.length) return "No hero has died yet — there is no zombie to raise.";
+    s.pendingChoice = {
+      type: "options",
+      playerId: hero.playerId,
+      prompt: "You're Not Done Yet — choose the dead hero to raise as a zombie beside you.",
+      options: pool.map((t) => ({ key: t.id, label: t.name })),
+      meta: { about: "itemTarget", heroId: hero.id, itemId }
+    };
+    return null;
+  }
+  hero.items = (hero.items || []).filter((i) => i !== itemId);
+  s.discard.push(itemId);
+  K.log(s, `${hero.name} uses "${item.name}" — ${item.text}`);
+  switch (itemId) {
+    case "dig_deep":
+      hero.actionsLeft += 2;
+      K.log(s, `${hero.name} gains 2 extra actions.`);
+      return null;
+    case "energy_bar":
+      K.addEffect(s, hero, { kind: "moveMult", value: 2, untilOwnTurnStartOf: hero.playerId });
+      return null;
+    case "chrono_stone":
+      hero.ultimateTokens += 2;
+      K.log(s, `${hero.name} gains 2 ultimate tokens.`);
+      return null;
+    case "shield_of_dishonor":
+      K.addEffect(s, hero, { kind: "baImmune", untilOwnTurnStartOf: hero.playerId });
+      return null;
+    case "chaos_potion":
+      K.addEffect(s, hero, { kind: "baX2", untilOwnTurnStartOf: hero.playerId });
+      return null;
+    case "stun_gun":
+      hero.flags.stunGun = true;
+      K.log(s, `${hero.name} readies the Stun Gun — the next enemy they basic attack misses their next turn.`);
+      return null;
+    case "sigil_of_death": {
+      const [kind, id] = String(action.targetId || "").split(":");
+      const target = K.getPiece(s, kind, id);
+      if (!target || !target.alive) return "That target is gone.";
+      if (K.cheb(hero.pos, target.pos) > 10) return "That target is out of range (10R).";
+      const nextId = K.nextTurnPlayerId(s);
+      K.addEffect(s, target, { kind: "vuln", value: 2, untilOwnTurnStartOf: nextId });
+      K.log(s, `${target.name} is marked by the Sigil of Death — +2 damage from all sources.`);
+      return null;
+    }
+    case "not_done_yet": {
+      const dead = s.heroes[action.targetId];
+      if (!dead) return "That hero is no longer available.";
+      const spot = K.randomFreeNear(s, hero.pos, 1, true) || hero.pos;
+      const zombie = K.summonUnit(s, hero, "skeleton_pirate", spot);
+      zombie.name = "Zombie " + dead.name;
+      zombie.hp = 10;
+      zombie.maxHp = 10;
+      zombie.actions = 4;
+      zombie.actionsLeft = 4;
+      zombie.baDamage = JSON.parse(JSON.stringify(dead.baDamage || { type: "fixed", value: 3 }));
+      zombie.range = dead.range || 1;
+      zombie.movement = 2;
+      K.log(s, `A zombie of ${dead.name} claws out of the ground beside ${hero.name} — 10 hp, 4 actions.`);
+      return null;
+    }
+    default:
+      return null;
+  }
+}
+
+export function applyItemTargetChoice(K, s, action) {
+  const pc = s.pendingChoice;
+  s.pendingChoice = null;
+  return useItem(K, s, { ...action, pieceId: pc.meta.heroId, itemId: pc.meta.itemId, targetId: action.choiceKey });
+}

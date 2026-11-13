@@ -73,6 +73,24 @@ export default function HeroCard({ state, piece, compact }) {
               {`+${piece.effects.filter((e) => e.kind === "ba").reduce((a, e) => a + e.value, 0)} BA bonus (permanent bonuses included)`}
             </div>
           )}
+          {(piece.upgrades || []).length > 0 && (
+            <div className="flex flex-wrap gap-1">
+              {piece.upgrades.map((u) => (
+                <span key={u} className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-[#7D684A] text-white" title={(state.catalog.cards[u] || {}).text}>
+                  {(state.catalog.cards[u] || { name: u }).name}
+                </span>
+              ))}
+            </div>
+          )}
+          {(piece.items || []).length > 0 && (
+            <div className="flex flex-wrap gap-1">
+              {piece.items.map((it, i) => (
+                <span key={it + i} className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-[#3C5885] text-white" title={(state.catalog.cards[it] || {}).text}>
+                  Item: {(state.catalog.cards[it] || { name: it }).name}
+                </span>
+              ))}
+            </div>
+          )}
           {statuses(piece, state).length > 0 && (
             <div className="flex flex-wrap gap-1">
               {statuses(piece, state).map((s, i) => (

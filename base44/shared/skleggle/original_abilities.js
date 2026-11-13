@@ -166,8 +166,31 @@ export const TACTICALS_9 = {
 };
 
 export const ULTIMATES_9 = {
-  upgrade_master: () =>
-    "Starred upgrades are not implemented yet (full deck pending from the designer).",
+  upgrade_master: (tk, s, action, piece) => {
+    tk.consumeAbility(s, action, "ultimate");
+    const idx = s.deck.map((c, i) => [c, i]).reverse().find(([c]) => {
+      const card = s.catalog.cards[c];
+      return card && card.type === "upgrade" && card.starred;
+    });
+    if (!idx) {
+      tk.log(s, `${piece.name} reaches for a starred upgrade — the deck has none left.`);
+      return null;
+    }
+    const [cardId, at] = idx;
+    s.deck.splice(at, 1);
+    tk.log(s, `${piece.name}'s Gift from the Stars draws the starred upgrade "${s.catalog.cards[cardId].name}".`);
+    tk.setOptions(s, {
+      type: "options",
+      playerId: piece.playerId,
+      prompt: `Gift from the Stars — who takes "${s.catalog.cards[cardId].name}"?`,
+      options: Object.values(s.heroes)
+        .filter((h) => h.alive && h.playerId === piece.playerId)
+        .map((h) => ({ key: h.id, label: `${h.name} (${(h.upgrades || []).length} upgrades)` }))
+        .concat([{ key: "discard", label: "Send it to the discard pile" }]),
+      meta: { about: "equip", cardId }
+    });
+    return null;
+  },
   monk_clazo: (tk, s, action, piece) => {
     tk.consumeAbility(s, action, "ultimate");
     tk.log(s, `${piece.name} unleashes BAD KARMA! All enemy heroes take damage equal to their own basic attack.`);

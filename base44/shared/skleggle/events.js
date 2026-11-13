@@ -1,7 +1,9 @@
 // Skleggle Battlegrounds — Event card effects.
-// Every function here runs on the server engine's state. Cards that need the
-// upgrade/item deck (which is not built yet) are listed in PENDING_EVENTS and
-// simply show their printed text when drawn.
+// Every event in the printed deck has an effect here. Cards that hand out
+// upgrades or items use the upgrade module's equip prompts, so the same
+// choices the drawer sees when a card is drawn work for events too.
+
+import { UPGRADE_CATALOG, ITEM_CATALOG, equipPrompt, hasUpgrade } from "./upgrades.js";
 
 const NEGATIVE_KINDS = ["stun", "curse", "abilityLock", "banBA", "cursedGround", "baHalf", "focus", "zoneLock"];
 
@@ -35,6 +37,16 @@ function ask(s, playerId, prompt, options, meta) {
   s.pendingChoice = { type: "options", playerId, prompt, options, meta: { about: "event", ...meta } };
 }
 
+function numberedSquare(s, zone) {
+  const sq = (s.numberedSpaces || []).find((n) => n.zone === zone) || (s.numberedSpaces || [])[0];
+  return sq ? { x: sq.x, y: sq.y } : null;
+}
+
+function cardName(id) {
+  const c = UPGRADE_CATALOG[id] || ITEM_CATALOG[id];
+  return c ? c.name : id;
+}
+
 export const EVENT_EFFECTS = {
   blessed_poor(K, s) {
     const healed = aliveHeroes(s).filter((h) => !(h.upgrades || []).length);
@@ -47,8 +59,7 @@ export const EVENT_EFFECTS = {
     let count = 0;
     aliveHeroes(s).forEach((h) => {
       const allies = teamHeroes(s, h.playerId).filter((a) => a.id !== h.id);
-      const isolated = allies.every((a) => K.cheb(a.pos, h.pos) > 5);
-      if (isolated) {
+      if (allies.every((a) => K.cheb(a.pos, h.pos) > 5)) {
         h.ultimateTokens += 1;
         count++;
         K.log(s, `${h.name} is more than 5 spaces from every ally — +1 ultimate token.`);
@@ -70,6 +81,8 @@ export const EVENT_EFFECTS = {
 
   prayer_to_gods(K, s) {
     const owner = drawerId(s);
+    s.negateAffliction = s.negateAffliction || {};
+    s.negateAffliction[owner] = true;
     const team = teamHeroes(s, owner).concat(Object.values(s.summons).filter((m) => m.alive && m.playerId === owner));
     let cleared = 0;
     team.forEach((p) => {
@@ -77,7 +90,7 @@ export const EVENT_EFFECTS = {
       p.effects = (p.effects || []).filter((e) => !NEGATIVE_KINDS.includes(e.kind));
       cleared += before - p.effects.length;
     });
-    K.log(s, `The gods answer — ${cleared} negative affliction${cleared === 1 ? "" : "s"} lifted from ${s.players.find((p) => p.id === owner).name}'s team.`);
+    K.log(s, `The gods answer — ${cleared} negative affliction${cleared === 1 ? "" : "s"} lifted, and the next one applied to the team is negated.`);
     s.discard.push("prayer_to_gods");
   },
 
@@ -88,13 +101,9 @@ export const EVENT_EFFECTS = {
       s.discard.push("selfish_deity");
       return;
     }
-    ask(
-      s,
-      owner,
-      "Selfish Deity — choose the character who becomes immune to basic attacks (they lose 5 hp).",
-      heroOptions(team),
-      { eventId: "selfish_deity" }
-    );
+    ask(s, owner, "Selfish Deity — choose the character who becomes immune to basic attacks (they lose 5 hp).", heroOptions(team), {
+      eventId: "selfish_deity"
+    });
   },
 
   weight_of_world(K, s) {
@@ -155,9 +164,7 @@ export const EVENT_EFFECTS = {
       s.discard.push("lightning_strike");
       return;
     }
-    ask(s, owner, "Lightning Strike — choose the enemy hero to hit for 7 hp.", heroOptions(enemies), {
-      eventId: "lightning_strike"
-    });
+    ask(s, owner, "Lightning Strike — choose the enemy hero to hit for 7 hp.", heroOptions(enemies), { eventId: "lightning_strike" });
   },
 
   gas_leak(K, s) {
@@ -178,9 +185,7 @@ export const EVENT_EFFECTS = {
       s.discard.push("orb_of_anomaly");
       return;
     }
-    ask(s, owner, "Orb of Anomaly — choose the hero who is teleported away.", heroOptions(team), {
-      eventId: "orb_of_anomaly"
-    });
+    ask(s, owner, "Orb of Anomaly — choose the hero who is teleported away.", heroOptions(team), { eventId: "orb_of_anomaly" });
   },
 
   naturally_gifted(K, s) {
@@ -263,12 +268,7 @@ export const EVENT_EFFECTS = {
       s.discard.push("bank_heist");
       return;
     }
-    s.pendingChoice = {
-      type: "umDraw",
-      playerId: owner,
-      cards,
-      meta: { eventPick: 1, about: "bankHeist" }
-    };
+    s.pendingChoice = { type: "umDraw", playerId: owner, cards, meta: { eventPick: 1, about: "bankHeist" } };
   },
 
   gamblers_paradise(K, s) {
@@ -285,12 +285,7 @@ export const EVENT_EFFECTS = {
       s.discard.push("gamblers_paradise");
       return;
     }
-    s.pendingChoice = {
-      type: "umDraw",
-      playerId: owner,
-      cards,
-      meta: { eventPick: 2, about: "gamblersParadise" }
-    };
+    s.pendingChoice = { type: "umDraw", playerId: owner, cards, meta: { eventPick: 2, about: "gamblersParadise" } };
   },
 
   sacrifice_to_gods(K, s) {
@@ -300,10 +295,13 @@ export const EVENT_EFFECTS = {
       s.discard.push("sacrifice_to_gods");
       return;
     }
-    ask(s, owner, "Sacrifice to the gods — let it pass, or pick the hero who becomes a demigod (their allies die).", [
-      ...heroOptions(team),
-      { key: "skip", label: "Let this event pass" }
-    ], { eventId: "sacrifice_to_gods" });
+    ask(
+      s,
+      owner,
+      "Sacrifice to the gods — let it pass, or pick the hero who becomes a demigod (their allies die).",
+      [...heroOptions(team), { key: "skip", label: "Let this event pass" }],
+      { eventId: "sacrifice_to_gods" }
+    );
   },
 
   power_up(K, s) {
@@ -317,29 +315,242 @@ export const EVENT_EFFECTS = {
       eventId: "power_up",
       step: "hero"
     });
+  },
+
+  // ---------------------------------------------------------------- upgrades & items
+
+  dirty_high_roller(K, s) {
+    const owner = drawerId(s);
+    const team = teamHeroes(s, owner);
+    if (!team.length) {
+      s.discard.push("dirty_high_roller");
+      return;
+    }
+    ask(s, owner, "Dirty High Roller — choose the hero who gets +1 upgrade slot.", heroOptions(team), { eventId: "dirty_high_roller" });
+  },
+
+  your_lucky_day(K, s) {
+    const owner = drawerId(s);
+    const team = teamHeroes(s, owner);
+    let removed = 0;
+    team.forEach((h) => {
+      (h.upgrades || []).forEach((u) => s.discard.push(u));
+      removed += (h.upgrades || []).length;
+      h.upgrades = [];
+    });
+    K.log(s, `Your Lucky Day — ${removed} upgrade${removed === 1 ? "" : "s"} discarded. Drawing until the first upgrade appears.`);
+    let found = null;
+    while (!found && s.deck.length) {
+      const c = K.drawFromDeck(s);
+      if (!c) break;
+      if (UPGRADE_CATALOG[c]) {
+        found = c;
+        break;
+      }
+      if (c === "zoe") {
+        K.applyZoeEvent(s, c, "Your Lucky Day");
+        continue;
+      }
+      if (!EVENT_EFFECTS[c] && c !== "zoe") s.discard.push(c);
+    }
+    s.discard.push("your_lucky_day");
+    if (!found) {
+      K.log(s, "The deck held no upgrade — the event ends.");
+      return;
+    }
+    equipPrompt(K, s, owner, found);
+  },
+
+  cheat_code(K, s) {
+    const owner = drawerId(s);
+    K.log(s, "Cheat Code — drawing until a starred card appears. Zones of Extinction activate immediately.");
+    let found = null;
+    let guard = 0;
+    while (guard++ < 60) {
+      const c = K.drawFromDeck(s);
+      if (!c) break;
+      const up = UPGRADE_CATALOG[c];
+      if (c === "zoe") {
+        K.applyZoeEvent(s, c, "Cheat Code");
+        continue;
+      }
+      if (up && up.starred) {
+        found = c;
+        break;
+      }
+      s.discard.push(c);
+      K.log(s, `"${cardName(c)}" is ignored.`);
+    }
+    s.discard.push("cheat_code");
+    if (found) equipPrompt(K, s, owner, found);
+    else K.log(s, "No starred card turned up — the deck is exhausted.");
+  },
+
+  slot_machine(K, s) {
+    const owner = drawerId(s);
+    const others = opponentPlayers(s, owner);
+    if (!others.length) {
+      s.discard.push("slot_machine");
+      return;
+    }
+    const cards = [];
+    for (let i = 0; i < 3; i++) {
+      const c = K.drawFromDeck(s);
+      if (!c) break;
+      cards.push(c);
+    }
+    if (!cards.length) {
+      s.discard.push("slot_machine");
+      return;
+    }
+    const rival = others[0];
+    s.pendingChoice = {
+      type: "options",
+      playerId: rival.id,
+      prompt: `Slot Machine — choose which of these three cards ${s.players.find((p) => p.id === owner).name} receives (or which event happens to them).`,
+      options: cards.map((c) => ({ key: c, label: `${(UPGRADE_CATALOG[c] || ITEM_CATALOG[c] || { name: c }).name} (${(UPGRADE_CATALOG[c] || ITEM_CATALOG[c] || { type: "event" }).type})` })),
+      meta: { about: "event", eventId: "slot_machine", ownerId: owner, cards }
+    };
+  },
+
+  troll_tax(K, s) {
+    let count = 0;
+    Object.values(s.heroes).forEach((h) => {
+      if (!h.alive) return;
+      const kept = [];
+      (h.upgrades || []).forEach((u) => {
+        if (UPGRADE_CATALOG[u] && UPGRADE_CATALOG[u].starred) {
+          s.discard.push(u);
+          count++;
+        } else kept.push(u);
+      });
+      h.upgrades = kept;
+    });
+    K.log(s, `Troll Tax — ${count} starred upgrade${count === 1 ? "" : "s"} sent to the discard pile.`);
+    s.discard.push("troll_tax");
+  },
+
+  orcs_for_hire(K, s) {
+    const owner = drawerId(s);
+    teamHeroes(s, owner).forEach((h) => {
+      h.flags.orcsHire = true;
+    });
+    K.log(s, "Orcs for Hire — your heroes will take an upgrade or item from the next hero they basic attack.");
+    s.discard.push("orcs_for_hire");
+  },
+
+  blood_bounty(K, s) {
+    s.bloodBountyTeam = drawerId(s);
+    K.log(s, "Blood Bounty — the first team to kill an enemy hero draws a starred upgrade.");
+    s.discard.push("blood_bounty");
+  },
+
+  sacred_promise(K, s) {
+    s.sacredPromiseTeam = drawerId(s);
+    K.log(s, "Sacred Promise — if the next hero to die is not on this team, all of its heroes heal 4 hp.");
+    s.discard.push("sacred_promise");
+  },
+
+  blessed_existence(K, s) {
+    const owner = drawerId(s);
+    s.blessings = s.blessings || [];
+    s.blessings.push({ playerId: owner, round: s.round + 3, heroes: teamHeroes(s, owner).map((h) => h.id) });
+    K.log(s, "Blessed Existence — if every hero on the team is still alive in 3 rounds, the whole team heals 5 hp.");
+    s.discard.push("blessed_existence");
+  },
+
+  shanks_revenge(K, s) {
+    s.shanksRevenge = true;
+    K.log(s, "Shank's Revenge — the next character killed rises as a zombie for the team who killed them.");
+    s.discard.push("shanks_revenge");
+  },
+
+  thunderstorm(K, s) {
+    s.players.forEach((p) => {
+      if (p.eliminated) return;
+      const r = K.roll(s);
+      if (r <= 2) {
+        K.log(s, `${p.name} rolls ${r} — lightning strikes their whole team for 5 and they cannot move next turn!`);
+        teamHeroes(s, p.id).forEach((h) => {
+          K.applyDamage(s, { kind: "hero", id: h.id }, 5, "card", null, "Thunderstorm");
+          if (h.alive) K.addEffect(s, h, { kind: "moveMult", value: 0, untilOwnTurnStartOf: p.id });
+        });
+      } else {
+        K.log(s, `${p.name} rolls ${r} — the storm passes over their team.`);
+      }
+    });
+    s.discard.push("thunderstorm");
+  },
+
+  // ---------------------------------------------------------------- board events
+
+  pop_up_shop(K, s) {
+    const z = K.roll(s);
+    const pos = numberedSquare(s, z);
+    if (!pos) {
+      s.discard.push("pop_up_shop");
+      return;
+    }
+    (s.objects || []).push({ id: "o" + s.nextId++, type: "shop", x: pos.x, y: pos.y, zone: z, playerId: drawerId(s), untilOwnTurnStartOf: drawerId(s) });
+    K.log(s, `Pop-up Shop — a shop appears on numbered square ${z} at (${pos.x}, ${pos.y}). Anyone who gets a hero there before the drawer's next turn draws 3 cards.`);
+    s.discard.push("pop_up_shop");
+  },
+
+  surprise_party(K, s) {
+    const z = K.roll(s);
+    const pos = numberedSquare(s, z);
+    if (!pos) {
+      s.discard.push("surprise_party");
+      return;
+    }
+    (s.objects || []).push({ id: "o" + s.nextId++, type: "party", x: pos.x, y: pos.y, zone: z, playerId: drawerId(s), untilOwnTurnStartOf: drawerId(s) });
+    K.log(s, `Surprise Party — the party appears on numbered square ${z} at (${pos.x}, ${pos.y}). Anyone there before the drawer's next turn heals 5 and gains +2 BA damage for all their heroes.`);
+    s.discard.push("surprise_party");
+  },
+
+  celestial_shrine(K, s) {
+    const z = K.roll(s);
+    const pos = numberedSquare(s, z);
+    if (!pos) {
+      s.discard.push("celestial_shrine");
+      return;
+    }
+    (s.objects || []).push({ id: "o" + s.nextId++, type: "shrine", x: pos.x, y: pos.y, zone: z });
+    K.log(s, `Celestial Shrine — the shrine stands on numbered square ${z} at (${pos.x}, ${pos.y}). The first character there is immune to enemy tacticals and ultimates for the rest of the game, but takes +3 damage from basic attacks.`);
+    s.discard.push("celestial_shrine");
+  },
+
+  race_against_time(K, s) {
+    const z = K.roll(s);
+    (s.objects || []).push({ id: "o" + s.nextId++, type: "race", zone: z, reached: [] });
+    K.log(s, `Race Against Time — Zone ${z} is live. The first hero from each team to reach it within 1 turn gets their ultimate.`);
+    s.discard.push("race_against_time");
+  },
+
+  zone_of_healing(K, s) {
+    const z = K.roll(s);
+    (s.objects || []).push({ id: "o" + s.nextId++, type: "healing_zone", zone: z, lockLifted: false });
+    K.log(s, `Zone of Healing — Zone ${z}. Heroes who reach it heal 4 hp, but must stay until a hero dies there or until they roll a 6 at the start of their turn.`);
+    s.discard.push("zone_of_healing");
+  },
+
+  swap_meet(K, s) {
+    const owner = drawerId(s);
+    const mine = teamHeroes(s, owner).filter((h) => (h.upgrades || []).length);
+    if (!mine.length) {
+      K.log(s, "Swap Meet — your heroes have no upgrades to swap.");
+      s.discard.push("swap_meet");
+      return;
+    }
+    ask(s, owner, "Swap Meet — choose which of your heroes gives up an upgrade.", heroOptions(mine), {
+      eventId: "swap_meet",
+      step: "mine"
+    });
   }
 };
 
-// cards that wait on the upgrade / item deck
-export const PENDING_EVENTS = [
-  "dirty_high_roller",
-  "your_lucky_day",
-  "pop_up_shop",
-  "cheat_code",
-  "surprise_party",
-  "slot_machine",
-  "sacred_promise",
-  "swap_meet",
-  "blessed_existence",
-  "thunderstorm",
-  "troll_tax",
-  "orcs_for_hire",
-  "celestial_shrine",
-  "race_against_time",
-  "zone_of_healing",
-  "blood_bounty",
-  "shanks_revenge"
-];
+// no event cards are waiting on anything any more
+export const PENDING_EVENTS = [];
 
 const POWER_OPTIONS = [
   { key: "ba", label: "+3 basic attack damage" },
@@ -360,6 +571,55 @@ export function applyEventChoice(K, s, action) {
       step: "attribute",
       heroId: hero.id
     });
+    return null;
+  }
+
+  // Swap Meet runs over three questions before anything moves
+  if (meta.eventId === "swap_meet" && meta.step === "mine") {
+    const hero = s.heroes[action.choiceKey];
+    if (!hero || !(hero.upgrades || []).length) return "That hero has no upgrades.";
+    const enemies = opponentPlayers(s, pc.playerId).flatMap((p) => teamHeroes(s, p.id)).filter((h) => (h.upgrades || []).length);
+    if (!enemies.length) {
+      s.pendingChoice = null;
+      K.log(s, "Swap Meet — no enemy hero is holding an upgrade.");
+      s.discard.push("swap_meet");
+      return null;
+    }
+    s.pendingChoice = {
+      type: "options",
+      playerId: pc.playerId,
+      prompt: `Swap Meet — which of ${hero.name}'s upgrades do you trade away?`,
+      options: hero.upgrades.map((u) => ({ key: u, label: cardName(u) })),
+      meta: { about: "event", eventId: "swap_meet", step: "which", heroId: hero.id }
+    };
+    return null;
+  }
+  if (meta.eventId === "swap_meet" && meta.step === "which") {
+    const mine = s.heroes[meta.heroId];
+    if (!mine) return "That hero is gone.";
+    const enemies = opponentPlayers(s, pc.playerId).flatMap((p) => teamHeroes(s, p.id)).filter((h) => (h.upgrades || []).length);
+    s.pendingChoice = {
+      type: "options",
+      playerId: pc.playerId,
+      prompt: "Swap Meet — choose the enemy hero to swap with (their first upgrade is taken).",
+      options: enemies.map((h) => ({ key: h.id, label: `${h.name} — ${cardName(h.upgrades[0])}` })),
+      meta: { about: "event", eventId: "swap_meet", step: "them", heroId: mine.id, upgradeId: action.choiceKey }
+    };
+    return null;
+  }
+  if (meta.eventId === "swap_meet" && meta.step === "them") {
+    const mine = s.heroes[meta.heroId];
+    const theirHero = s.heroes[action.choiceKey];
+    s.pendingChoice = null;
+    if (!mine || !theirHero) return "That hero is gone.";
+    const theirUpgrade = (theirHero.upgrades || [])[0];
+    if (!theirUpgrade) return "That hero has no upgrade to swap.";
+    mine.upgrades = mine.upgrades.filter((u) => u !== meta.upgradeId);
+    theirHero.upgrades = theirHero.upgrades.filter((u) => u !== theirUpgrade);
+    mine.upgrades.push(theirUpgrade);
+    theirHero.upgrades.push(meta.upgradeId);
+    K.log(s, `Swap Meet — ${mine.name} takes "${cardName(theirUpgrade)}" and ${theirHero.name} takes "${cardName(meta.upgradeId)}".`);
+    s.discard.push("swap_meet");
     return null;
   }
 
@@ -388,6 +648,7 @@ export function applyEventChoice(K, s, action) {
       if (!hero || !hero.alive) return "That hero is gone.";
       K.log(s, `Lightning strikes ${hero.name} for 7 hp!`);
       K.applyDamage(s, { kind: "hero", id: hero.id }, 7, "card", null, "Lightning Strike");
+      hero.flags.noEquip = true;
       s.discard.push("lightning_strike");
       return null;
     }
@@ -420,8 +681,8 @@ export function applyEventChoice(K, s, action) {
       hero.maxHp += hp;
       hero.hp += hp;
       if (ba > 0) K.addEffect(s, hero, { kind: "ba", value: ba });
-      hero.flags.upgradeSlots = (hero.flags.upgradeSlots || 0) + 2;
-      K.log(s, `${hero.name} is now a DEMIGOD — +${hp} hp and +${ba} basic attack damage. The other gods are watching.`);
+      hero.flags.extraSlots = (hero.flags.extraSlots || 0) + 2;
+      K.log(s, `${hero.name} is now a DEMIGOD — +${hp} hp, +${ba} basic attack damage and +2 upgrade slots.`);
       s.discard.push("sacrifice_to_gods");
       return null;
     }
@@ -444,7 +705,116 @@ export function applyEventChoice(K, s, action) {
       s.discard.push("power_up");
       return null;
     }
+    case "dirty_high_roller": {
+      if (!hero || !hero.alive) return "That hero is gone.";
+      hero.flags.extraSlots = (hero.flags.extraSlots || 0) + 1;
+      K.log(s, `${hero.name} gains +1 upgrade slot.`);
+      s.discard.push("dirty_high_roller");
+      return null;
+    }
+    case "slot_machine": {
+      const chosen = action.choiceKey;
+      const owner = meta.ownerId;
+      (meta.cards || []).forEach((c) => {
+        if (c !== chosen) s.discard.push(c);
+      });
+      K.log(s, `Slot Machine — ${s.players.find((p) => p.id === owner).name} is given "${cardName(chosen)}".`);
+      if (UPGRADE_CATALOG[chosen] || ITEM_CATALOG[chosen]) equipPrompt(K, s, owner, chosen);
+      else K.resolveCard(s, chosen, s.players.find((p) => p.id === owner).name);
+      return null;
+    }
     default:
       return null;
   }
+}
+
+// board objects (shop, party, shrine, race, healing zone) react when a
+// character arrives on their square
+export function onEnterBoardObject(K, s, piece) {
+  if (!piece.alive || !piece.pos) return;
+  (s.objects || []).forEach((o) => {
+    if (o.type === "shop" && !o.used && piece.pos.x === o.x && piece.pos.y === o.y) {
+      o.used = true;
+      K.log(s, `${piece.name} reaches the Pop-up Shop — 3 cards are drawn.`);
+      for (let i = 0; i < 3; i++) {
+        const c = K.drawFromDeck(s);
+        if (c) K.resolveCard(s, c, piece.name);
+      }
+      s.objects = s.objects.filter((q) => q.id !== o.id);
+    }
+    if (o.type === "party" && !o.used && piece.pos.x === o.x && piece.pos.y === o.y) {
+      o.used = true;
+      K.log(s, `${piece.name} reaches the Surprise Party!`);
+      Object.values(s.heroes).forEach((h) => {
+        if (h.alive && h.playerId === piece.playerId) {
+          K.heal(s, { kind: "hero", id: h.id }, 5);
+          K.addEffect(s, h, { kind: "ba", value: 2 });
+        }
+      });
+      s.objects = s.objects.filter((q) => q.id !== o.id);
+    }
+    if (o.type === "shrine" && !o.used && piece.pos.x === o.x && piece.pos.y === o.y) {
+      o.used = true;
+      piece.flags.shrineImmune = true;
+      piece.flags.shrineCursed = true;
+      K.log(s, `${piece.name} reaches the Celestial Shrine — immune to enemy tacticals and ultimates for the rest of the game, but takes +3 damage from basic attacks.`);
+      s.objects = s.objects.filter((q) => q.id !== o.id);
+    }
+    if (o.type === "race" && !(o.reached || []).includes(piece.playerId) && K.zoneAt(piece.pos.x, piece.pos.y) === o.zone) {
+      o.reached = o.reached || [];
+      o.reached.push(piece.playerId);
+      const hero = s.heroes[piece.id];
+      if (hero) {
+        const def = K.defOf(s, hero);
+        hero.ultimateTokens = def && def.ultimate.cap === null ? hero.ultimateTokens + 1 : def.ultimate.cooldown;
+        K.log(s, `${piece.name} wins the Race Against Time for their team — their ultimate is ready!`);
+      }
+      if (o.reached.length >= s.players.filter((p) => !p.eliminated).length) s.objects = s.objects.filter((q) => q.id !== o.id);
+    }
+    if (o.type === "healing_zone" && !o.lockLifted && K.zoneAt(piece.pos.x, piece.pos.y) === o.zone) {
+      if (!(piece.effects || []).some((e) => e.kind === "zoneLock" && e.fromHealZone)) {
+        K.heal(s, { kind: piece.kind, id: piece.id }, 4);
+        K.addEffect(s, piece, { kind: "zoneLock", zone: o.zone, fromHealZone: true, untilOwnTurnStartOf: piece.playerId });
+        K.log(s, `${piece.name} reaches the Zone of Healing — +4 hp, but must stay until a hero dies here or they roll a 6.`);
+      }
+    }
+  });
+}
+
+// upkeep for timed board events, called when a turn begins
+export function boardEventsTurnStart(K, s, player) {
+  (s.objects || []).forEach((o) => {
+    if (o.untilOwnTurnStartOf === player.id && (o.type === "shop" || o.type === "party")) {
+      o.expired = true;
+    }
+  });
+  s.objects = (s.objects || []).filter((o) => !o.expired);
+  // Blessed Existence matures 3 rounds after the event
+  (s.blessings || []).forEach((b) => {
+    if (b.round > s.round) return;
+    b.done = true;
+    const p = s.players.find((pl) => pl.id === b.playerId);
+    if (!p) return;
+    const alive = Object.values(s.heroes).filter((h) => h.alive && h.playerId === b.playerId);
+    if (alive.length === b.heroes.length) {
+      alive.forEach((h) => K.heal(s, { kind: "hero", id: h.id }, 5));
+      K.log(s, `Blessed Existence — ${p.name}'s team survived 3 rounds, so every hero heals 5 hp.`);
+    } else {
+      K.log(s, `Blessed Existence — ${p.name}'s team lost a hero, so the blessing fades.`);
+    }
+  });
+  s.blessings = (s.blessings || []).filter((b) => !b.done);
+}
+
+// helpers the engine uses for events that follow-up on later actions
+export function applyNegatedAffliction(s, playerId) {
+  if (s.negateAffliction && s.negateAffliction[playerId]) {
+    s.negateAffliction[playerId] = false;
+    return true;
+  }
+  return false;
+}
+
+export function hasShankRevenge(s, playerId) {
+  return !!s.shanksRevenge;
 }

@@ -1,5 +1,5 @@
 import React from "react";
-import { Move, Sword, Grab, Zap, Star, Flame, EyeOff, Dices, Hand, HeartPulse, Undo2, FlameKindling } from "lucide-react";
+import { Move, Sword, Grab, Zap, Star, Flame, EyeOff, Dices, Hand, HeartPulse, Undo2, FlameKindling, FlaskConical } from "lucide-react";
 import { heroDef, effMovement, ultCost, ABILITY_UI, EXTRAS } from "@/lib/skleggle";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -131,6 +131,15 @@ export default function ActionBar({ state, piece, busy, mode, onSetMode, onAct }
         />
       )}
       <CampfireBtn state={state} piece={piece} mode={mode} onSetMode={onSetMode} />
+      {(piece.items || []).map((itemId, i) => (
+        <Btn
+          key={itemId + i}
+          onClick={() => onAct({ type: "useItem", playerId: piece.playerId, pieceId: piece.id, itemId })}
+          icon={FlaskConical}
+          label={`Use ${(state.catalog.cards[itemId] || { name: itemId }).name}`}
+          disabled={busy}
+        />
+      ))}
       {def.id === "the_inspector" && (
         <span className="text-[10px] text-muted-foreground basis-full">
           {piece.flags && piece.flags.lastAttacked

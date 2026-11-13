@@ -7,7 +7,8 @@
 import { PLAYABLE_HEROES, ZOMBIE_STATS, SUMMONS } from "./heroes.js";
 import { applyOverrides } from "./roster.js";
 import { CARD_CATALOG, buildDeck, PENDING_DECK_NOTE } from "./cards.js";
-import { EVENT_EFFECTS, PENDING_EVENTS } from "./events.js";
+import { EVENT_EFFECTS, PENDING_EVENTS, onEnterBoardObject, boardEventsTurnStart } from "./events.js";
+import * as UP from "./upgrades.js";
 import { NEW_TACTICALS, NEW_ULTIMATES, EXTRA_ACTIONS, applyChoice } from "./abilities.js";
 import { TACTICALS_9, ULTIMATES_9 } from "./original_abilities.js";
 
@@ -41,7 +42,12 @@ export const AMBIGUITIES = [
   "Olaf's Rest Cycle grants +1 tactical token when he skips acting (or +1 ultimate token when the tactical is full).",
   "The roster flags Jitter and Emerson's ultimates as copied from Uno, and Oathsmith/Howey duplicate Luminara/Bite Bite's text — implemented as written pending designer clarification.",
   "Ambrosia's basic attack is 5 damage to an enemy; the +2 HP ally-heal alternative is the Heal Ally button.",
-  "Buildings now spawn automatically each game: six 3×2 buildings and one 4×5 building at random locations with random orientation; they never overlap and never cover a numbered space."
+  "Buildings now spawn automatically each game: six 3×2 buildings and one 4×5 building at random locations with random orientation; they never overlap and never cover a numbered space.",
+  "The full card deck is in play: 38 Event cards, 62 Upgrades and 8 Items (three copies of each item) plus the host's Zone of Extinction count. Flip Flop, Blacksmith's Sale and Blacksmith's Present are not in the deck.",
+  "Upgrades are permanent and each hero starts with 2 upgrade slots (Dirty High Roller +1, Greed +2, a demigod +2); items are single use and a hero can carry 2. A drawn upgrade or item asks which hero takes it, and goes to the discard pile if nobody has room.",
+  "Upgrade simplifications: Blackjack rolls its own die (a 6 doubles the damage) instead of calling a lucky number; Double Tap, The Last Dance and Professional Shooter roll automatically; Inspiration's free basic attack only works on the holder's own turn; Your Lucky Day discards every upgrade on the team and equips the first upgrade found in the deck; Troll Tax strips starred upgrades from every hero, and because the star graphic could not be read from the PDF the starred upgrades are the engine's best reading of the deck.",
+  "Board events (Pop-up Shop, Surprise Party, Celestial Shrine, Race Against Time, Zone of Healing) place a marker on the numbered square or zone rolled and resolve when a character arrives; shops and parties last until the drawer's next turn.",
+  "Item simplifications: Shield of Dishonor and Chaos Potion last until the holder's next turn, Stun Gun arms the holder's next basic attack, and You're Not Done Yet raises a 10 hp / 4 action zombie of the chosen dead hero beside the holder."
 ];
 
 export function zoneAt(x, y) {
@@ -142,6 +148,16 @@ function hasEffect(p, kind) {
 }
 
 function addEffect(s, piece, eff) {
+  const NEG = ["stun", "curse", "abilityLock", "banBA", "cursedGround", "baHalf", "focus"];
+  if (eff.kind === "stun" && UP.calming(piece)) {
+    log(s, `${piece.name}'s Calming Experience shrugs off the stun.`);
+    return;
+  }
+  if (piece.playerId && NEG.includes(eff.kind) && s.negateAffliction && s.negateAffliction[piece.playerId]) {
+    s.negateAffliction[piece.playerId] = false;
+    log(s, `The gods shield ${piece.name} — ${eff.kind} is negated.`);
+    return;
+  }
   piece.effects = piece.effects || [];
   piece.effects.push(eff);
 }
@@ -153,6 +169,7 @@ function effMovement(s, piece) {
     const valk = Object.values(s.heroes).find((h) => h.alive && h.defId === "valkyrie" && h.playerId === piece.playerId && h.id !== piece.id);
     if (valk) m += 1;
   }
+  m += UP.moveBonus(piece);
   (piece.effects || []).forEach((e) => {
     if (e.kind === "moveAdd") m += e.value;
   });
@@ -179,6 +196,7 @@ function effRange(s, piece) {
   let r = piece.range;
   const swift = Object.values(s.heroes).find((h) => h.alive && h.defId === "swift_arrow" && h.playerId === piece.playerId && h.id !== piece.id);
   if (swift) r += 1;
+  r += UP.rangeBonus(piece);
   (s.objects || []).forEach((o) => {
     if (o.type === "lantern" && o.playerId === piece.playerId && cheb({ x: o.x, y: o.y }, piece.pos) <= 2) r += 3;
   });
@@ -193,6 +211,7 @@ function effRange(s, piece) {
 function effArmor(s, piece, attackerRef, sourceType) {
   let a = piece.armor || 0;
   if (piece.kind !== "hero") return a;
+  a += UP.armorBonus(piece);
   Object.values(s.heroes).forEach((h) => {
     if (h.alive && h.defId === "turtinator" && h.playerId === piece.playerId && h.id !== piece.id && cheb(h.pos, piece.pos) <= 2) a += 2;
   });
@@ -217,6 +236,7 @@ function ultCost(s, piece) {
   if (inspector) cost = Math.max(1, cost - 1);
   const discount = (piece.flags && piece.flags.ultDiscount) || 0;
   if (discount) cost = Math.max(1, cost - discount);
+  cost = Math.max(1, cost - UP.ultCostReduce(piece));
   return cost;
 }
 
@@ -283,6 +303,7 @@ function heal(s, ref, amount) {
   if (ref.kind !== "hero" && ref.kind !== "summon") return;
   const p = getPiece(s, ref.kind, ref.id);
   if (!p || !p.alive || amount <= 0) return;
+  if (p.kind === "hero" && UP.doubleHeal(p)) amount *= 2;
   if (p.kind === "hero" && p.defId !== "hex") {
     const pool = Object.values(s.heroes).find((h) => h.alive && h.playerId === p.playerId && h.defId === "hex");
     if (pool) return heal(s, { kind: "hero", id: pool.id }, amount);
@@ -432,6 +453,10 @@ function applyDamage(s, targetRef, amount, sourceType, attackerRef, note) {
     log(s, `${p.name} is invulnerable — no damage.`);
     return 0;
   }
+  if (p.kind === "hero" && p.flags && p.flags.shrineImmune && (sourceType === "tactical" || sourceType === "ultimate")) {
+    log(s, `The Celestial Shrine protects ${p.name} from ${sourceLabel(sourceType)} abilities.`);
+    return 0;
+  }
   // Apollo's Slip asks his owner before ANY damage lands — not just basic attacks
   if (p.kind === "hero" && p.defId === "apollo" && (sourceType === "tactical" || sourceType === "ultimate") && !p.flags.slipDone && amount > 0 && !s.pendingChoice && !s.pendingPos) {
     const aDef = defOf(s, p);
@@ -516,7 +541,7 @@ function applyDamage(s, targetRef, amount, sourceType, attackerRef, note) {
     }
     return amount;
   }
-  let dmg = modAmount;
+  let dmg = modAmount + UP.incomingBonus(s, p, sourceType);
   const def = defOf(s, p);
   if (sourceType === "basic") {
     dmg -= effArmor(s, p, attackerRef, sourceType);
@@ -536,6 +561,10 @@ function applyDamage(s, targetRef, amount, sourceType, attackerRef, note) {
   p.hp -= dmg;
   log(s, `${p.name} takes ${dmg} damage (${sourceLabel(sourceType)}${note ? ", " + note : ""}) — ${Math.max(0, p.hp)}hp left.`);
   if (dmg > 0) afterDamageTaken(s, p, dmg, sourceType, attackerRef);
+  if (dmg > 0) {
+    UP.onDamageDealt(TK, s, attackerRef, dmg);
+    UP.onDamageTaken(TK, s, p, dmg, attackerRef);
+  }
   if (p.hp <= 0) killPiece(s, targetRef, attackerRef, sourceType);
   return dmg;
 }
@@ -632,6 +661,7 @@ function killPiece(s, ref, attackerRef, sourceType) {
   if (ref.kind === "wall" || ref.kind === "object") return;
   const p = getPiece(s, ref.kind, ref.id);
   if (!p || !p.alive) return;
+  if (p.kind === "hero" && UP.preventDeath(TK, s, p)) return;
   const def = defOf(s, p);
   // Captain Redfoot's Last Stand: 4 final actions before removal
   if (p.kind === "hero" && def && def.id === "captain_redfoot" && !p.flags.lastStandUsed) {
@@ -651,7 +681,12 @@ function killPiece(s, ref, attackerRef, sourceType) {
   if (p.kind === "hero" && def && def.id !== "shank" && !p.flags.zombified && attackerRef && attackerRef.kind !== "wall" && attackerRef.kind !== "object") {
     const attacker = getPiece(s, attackerRef.kind, attackerRef.id);
     const shank = attacker && attacker.playerId !== p.playerId
-      ? Object.values(s.heroes).find((h) => h.alive && h.defId === "shank" && h.playerId === attacker.playerId)
+      ? Object.values(s.heroes).find(
+          (h) =>
+            h.alive &&
+            h.playerId === attacker.playerId &&
+            (h.defId === "shank" || UP.hasUpgrade(h, "shank_you_very_much") || s.shanksRevenge)
+        )
       : null;
     if (shank) {
       const controllable =
@@ -692,7 +727,12 @@ function killPiece(s, ref, attackerRef, sourceType) {
   p.hp = 0;
   p.pos = null;
   log(s, `${p.name} has been eliminated!`);
-  if (p.kind === "summon") return;
+  if (p.kind === "summon") {
+    UP.onSummonDeath(TK, s, p, attackerRef, deathPos);
+    return;
+  }
+  UP.onEnemyHeroDeath(TK, s, p, attackerRef);
+  UP.onAllyDeath(TK, s, p);
   // Hex's shared vitality: when the pool dies, the whole team goes with it
   if (def && def.id === "hex") {
     Object.values(s.heroes).forEach((h) => {
@@ -817,6 +857,7 @@ function onEnterSquare(s, piece) {
   if (c && c.playerId !== piece.playerId && !(piece.kind === "hero" && piece.underground)) {
     applyDamage(s, { kind: piece.kind, id: piece.id }, 4, "coal", null, "stepping into hot coals");
   }
+  onEnterBoardObject(TK, s, piece);
 }
 
 function respawn(s, piece) {
@@ -1116,6 +1157,7 @@ function instantiateHero(s, def, playerId) {
     zoeStreak: 0,
     underground: false,
     upgrades: [],
+    items: [],
     itemId: null,
     dmgFrom: {},
     flags: {}
@@ -1185,6 +1227,7 @@ function startTurn(s, playerIndex) {
   const player = s.players[playerIndex];
   s.turn = { playerIndex, step: "draw" };
   s.turnCount++;
+  boardEventsTurnStart(TK, s, player);
   if (playerIndex === 0) s.round = Math.floor((s.turnCount - 1) / s.players.length) + 1;
   log(s, `— ${player.name}'s turn (round ${s.round}) —`, player.id);
   // expiring objects (smoke)
@@ -1202,7 +1245,7 @@ function startTurn(s, playerIndex) {
     if (h.tacticalTokens < def.tactical.cooldown) h.tacticalTokens++;
     const ultCap = def.ultimate.cap === null ? 999 : def.ultimate.cooldown;
     if (h.ultimateTokens < ultCap) h.ultimateTokens++;
-    h.actionsLeft = 4;
+    h.actionsLeft = 4 + UP.extraActions(h);
     h.movesUsed = 0;
     h.basicAttackUsed = false;
     h.punchUsed = false;
@@ -1210,6 +1253,9 @@ function startTurn(s, playerIndex) {
     h.itemUsed = false;
     h.tacticalUsed = false;
     h.ultimateUsed = false;
+    h.flags.baCount = 0;
+    h.flags.noEquip = false;
+    UP.onOwnTurnStart(TK, s, h, player.id);
     h.effects = (h.effects || []).filter((e) => !(e.untilOwnTurnStartOf === player.id));
     h.flags.actedThisTurn = false;
     h.flags.freeMove = 0; // unused territorial moves expire
@@ -1367,6 +1413,18 @@ function findEventCanceler(s) {
 function resolveCard(s, cardId, contextText) {
   const card = s.catalog.cards[cardId];
   if (!card) return;
+  // A card that needs an answer waits its turn: only one prompt is on the table
+  if (s.pendingChoice) {
+    s.cardQueue = s.cardQueue || [];
+    s.cardQueue.push(cardId);
+    return;
+  }
+  // Upgrades and items are equipped rather than resolved
+  if (card.type === "upgrade" || card.type === "item") {
+    const owner = s.turn ? s.players[s.turn.playerIndex].id : null;
+    UP.equipPrompt(TK, s, owner, cardId);
+    return;
+  }
   if (card.type === "event" && card.id === "zoe") {
     log(s, `${contextText} draws "${card.name}"!`);
     const canceler = findEventCanceler(s);
@@ -1392,7 +1450,7 @@ function resolveCard(s, cardId, contextText) {
     fn(TK, s, card, contextText);
     return;
   }
-  log(s, PENDING_EVENTS.includes(cardId) ? `"${card.name}" needs the upgrade and item deck, which is not in the game yet — nothing to change.` : `"${card.name}" has no effect yet.`);
+  log(s, PENDING_EVENTS.includes(cardId) ? `"${card.name}" has no scripted effect — nothing changes.` : `"${card.name}" has no effect yet.`);
   s.discard.push(cardId);
 }
 
@@ -1433,6 +1491,14 @@ function doChooseDrawnCard(s, action) {
   const card = s.catalog.cards[action.cardId];
   if (action.choice === "activate") {
     resolveCard(s, action.cardId, s.players.find((p) => p.id === pc.playerId).name);
+    if (s.pendingChoice && s.pendingChoice !== pc) {
+      // the chosen card opened its own question (an upgrade to equip) — the
+      // revealed cards that were not kept go to the discard pile
+      pc.cards.forEach((c) => {
+        if (c !== action.cardId) s.discard.push(c);
+      });
+      return null;
+    }
   } else {
     s.discard.push(action.cardId);
     log(s, `${s.players.find((p) => p.id === pc.playerId).name} discards "${card ? card.name : action.cardId}".`);
@@ -1678,9 +1744,10 @@ function doBasicAttack(s, action) {
   const freeBA = isRamses;
   // extra basic attacks granted by Commandeer are spent before the hero's own
   const usingExtra = !freeBA && !isSwift && (piece.flags.extraBA || 0) > 0;
+  const doubleStrike = UP.extraBasicAttackLeft(piece);
   if (!freeBA && !isSwift && !usingExtra) {
     if (piece.actionsLeft < 1) return "No actions left.";
-    if (piece.basicAttackUsed) return "This character already used their basic attack this turn.";
+    if (piece.basicAttackUsed && !doubleStrike) return "This character already used their basic attack this turn.";
   }
   if (isSwift && (piece.flags.baShots || 0) >= 3) return "Swift Arrow already shot 3 times this turn.";
   const t = enemyRef(s, action);
@@ -1697,11 +1764,12 @@ function doBasicAttack(s, action) {
     // possession lets the victim strike their own allies — but never Hex's team
     if (possessed && target.playerId === s.players[s.turn.playerIndex].id) return "A possessed hero cannot attack the possessing team.";
     if (target.kind === "hero" && target.underground) return "That target is underground and cannot be attacked.";
-    if (hasEffect(target, "invisible")) return `${target.name} is invisible and cannot be hit.`;
-    if (hasEffect(target, "baImmune")) return `${target.name} is shielded — basic attacks are blocked right now.`;
-    const ban = (piece.effects || []).find((e) => e.kind === "banBA" && e.vsPlayerId === target.playerId);
+    const ruleBreaker = UP.ignoresProtection(piece);
+    if (!ruleBreaker && hasEffect(target, "invisible")) return `${target.name} is invisible and cannot be hit.`;
+    if (!ruleBreaker && hasEffect(target, "baImmune")) return `${target.name} is shielded — basic attacks are blocked right now.`;
+    const ban = !ruleBreaker && (piece.effects || []).find((e) => e.kind === "banBA" && e.vsPlayerId === target.playerId);
     if (ban) return `${piece.name}'s blade is bound — they cannot basic attack that team this turn.`;
-    if (target.kind === "hero" && target.defId === "hex" && target.playerId !== piece.playerId) {
+    if (!ruleBreaker && target.kind === "hero" && target.defId === "hex" && target.playerId !== piece.playerId) {
       const totem = (s.objects || []).find((o) => o.type === "totem" && o.playerId === target.playerId);
       if (totem) return `${target.name}'s Totem must be destroyed first.`;
     }
@@ -1742,7 +1810,10 @@ function doBasicAttack(s, action) {
   // damage
   let dmg = resolveBA(s, piece);
   if (target && target.kind === "hero") dmg += baBonusVs(s, piece, target);
+  UP.blackjackRoll(TK, s, piece);
+  dmg += UP.baBonus(TK, s, piece, target, target && target.pos ? cheb(piece.pos, target.pos) : 0);
   dmg = applyBaMult(s, piece, dmg);
+  dmg = UP.baMultiplier(piece, dmg);
   const dmgNote = piece.baDamage.type === "dice" ? " (rolled)" : "";
   // The Inspector's Copycat remembers who was last basic attacked
   if (piece.kind === "hero" && target && target.kind === "hero") {
@@ -1775,6 +1846,8 @@ function doBasicAttack(s, action) {
     }
   }
   applyDamage(s, t.ref, dmg, "basic", { kind: piece.kind, id: piece.id }, `${piece.name}'s basic attack${dmgNote}`);
+  if (UP.hasUpgrade(piece, "double_strike")) piece.flags.baCount = (piece.flags.baCount || 0) + 1;
+  UP.afterBasicAttack(TK, s, piece, target, dmg);
   // Ramses grows stronger with every basic attack
   if (isRamses && piece.alive) {
     piece.baDamage.value += 1;
@@ -1851,7 +1924,7 @@ function doPunch(s, action) {
   if (usingExtra) piece.flags.extraPunch--;
   else {
     piece.punchUsed = true;
-    piece.actionsLeft--;
+    if (!UP.freePunch(piece)) piece.actionsLeft--;
   }
   log(s, `${piece.name} punches ${target.name}!`);
   applyDamage(s, t.ref, dmg, "punch", { kind: piece.kind, id: piece.id }, `${piece.name}'s punch`);
@@ -1884,7 +1957,7 @@ function guardAbility(s, action, kind) {
   const tokens = kind === "tactical" ? piece.tacticalTokens : piece.ultimateTokens;
   const isMaggieUlt = kind === "ultimate" && def.id === "maggie";
   const cost = kind === "tactical" ? ab.cooldown : ultCost(s, piece);
-  if (!isMaggieUlt && tokens < cost) return `Not enough tokens: needs ${cost}, has ${tokens}. (Cooldown ${cost}.)`;
+  if (!isMaggieUlt && tokens < cost && !UP.canOvercharge(piece)) return `Not enough tokens: needs ${cost}, has ${tokens}. (Cooldown ${cost}.)`;
   if (isMaggieUlt && tokens < 1) return "Maggie has no ultimate tokens yet.";
   return null;
 }
@@ -1898,12 +1971,17 @@ function consumeAbility(s, action, kind) {
     piece.tacticalUsed = true;
   } else {
     if (!possessed) {
+      const cost = ultCost(s, piece);
+      const missing = def.ultimate.cap === null ? 0 : Math.max(0, cost - piece.ultimateTokens);
       if (def.ultimate.cap === null) piece.ultimateTokens = 0;
-      else piece.ultimateTokens = Math.max(0, piece.ultimateTokens - ultCost(s, piece));
+      else piece.ultimateTokens = Math.max(0, piece.ultimateTokens - cost);
+      if (missing > 0) UP.payOvercharge(TK, s, piece, missing);
+      if (!piece.alive) return;
     }
     piece.ultimateUsed = true;
+    UP.onUltimateUsed(TK, s, piece);
   }
-  piece.actionsLeft--;
+  if (!UP.freeAbility(piece, kind)) piece.actionsLeft--;
 }
 
 function validateTargetEnemy(s, piece, action, maxRange, kind) {
@@ -2050,6 +2128,7 @@ function doEndTurn(s, action) {
   Object.values(s.heroes).forEach((h) => {
     if (h.alive && h.playerId === player.id) h.dmgFrom = {};
   });
+  UP.endOfTurn(TK, s, player);
   // Crazy Eyes' Frenzy ends if he finishes his turn far from every enemy
   Object.values(s.heroes).forEach((h) => {
     if (!h.alive || h.playerId !== player.id || h.defId !== "crazy_eyes" || !h.flags.frenzy) return;
@@ -2169,6 +2248,8 @@ const TK = {
     s.pendingChoice = choice;
   },
   runTactical: runTacticalByDef,
+  resolveCard: (s2, id, ctx) => resolveCard(s2, id, ctx),
+  baValue,
   applyZoeEvent,
   checkTwoTeamZoe,
   resolveBA,
@@ -2210,6 +2291,12 @@ export function applyAction(state, action) {
   const s = clone(state);
   try {
     if (!action || !action.type) return { ok: false, error: "No action given.", state };
+    // cards held behind an earlier choice resolve as soon as the table is clear
+    if (!s.pendingChoice && (s.cardQueue || []).length) {
+      const nextCard = s.cardQueue.shift();
+      resolveCard(s, nextCard, s.turn ? s.players[s.turn.playerIndex].name : "The deck");
+      if (s.pendingChoice) return { ok: true, state: s };
+    }
     if (s.pendingChoice && !PENDING_ALLOWED[action.type]) {
       return { ok: false, error: "A choice must be resolved first.", state };
     }
@@ -2264,7 +2351,7 @@ export function applyAction(state, action) {
         err = doResolvePos(s, action);
         break;
       case "useItem":
-        err = "No disposable items exist yet — the full deck is pending from the designer.";
+        err = UP.useItem(TK, s, action);
         break;
       default:
         err = "Unknown action type: " + action.type;

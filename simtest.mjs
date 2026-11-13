@@ -1,7 +1,24 @@
 import { createGame, applyAction, BOARD_W, BOARD_H } from "./base44/shared/skleggle/engine.js";
 
 let s;
+// The deck now hands out upgrades and items, which ask who takes them. The
+// simulation answers every prompt it meets with the first option.
+const settle = (force) => {
+  let guard = 0;
+  const deckPrompt = (pc) => force || (pc.meta && ["equip", "rival", "itemTarget"].includes(pc.meta.about));
+  while (s.pendingChoice && deckPrompt(s.pendingChoice) && guard++ < 8) {
+    const pc = s.pendingChoice;
+    const a =
+      pc.type === "umDraw"
+        ? { type: "chooseDrawnCard", playerId: pc.playerId, cardId: pc.cards[0], choice: "activate" }
+        : { type: "chooseOption", playerId: pc.playerId, choiceKey: pc.options[0].key };
+    const r = applyAction(s, a);
+    if (!r.ok) break;
+    s = r.state;
+  }
+};
 const step = (a) => {
+  settle(a.type === "endTurn");
   const r = applyAction(s, a);
   if (!r.ok) {
     console.log("FAIL:", JSON.stringify(a).slice(0, 140), "->", r.error);
@@ -88,6 +105,10 @@ function setup(p0Pool, p1Pool, zoeCards = 0) {
     s = createGame({ players: [{ name: "A", color: "#DC2626" }, { name: "B", color: "#2563EB" }], zoeCards });
     if (!s.buildings.some((b) => b.x < 8 && b.y < 8)) break;
   }
+  // these scenarios test the rules engine, not the card deck, so the deck is
+  // emptied to keep every game identical
+  s.deck = [];
+  s.discard = [];
   step({ type: "rollFirstDraft", playerId: "p0" });
   const pools = { p0: [...p0Pool], p1: [...p1Pool] };
   let guard = 0;
