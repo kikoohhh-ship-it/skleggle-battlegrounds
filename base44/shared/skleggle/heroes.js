@@ -231,7 +231,7 @@ export const HEROES = [
   {
     id: "camo",
     name: "Camo",
-    art: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/d16145a96_generated_image.png",
+    art: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/fa62495f2_generated_image.png",
     hp: 50,
     movement: 4,
     range: 5,
