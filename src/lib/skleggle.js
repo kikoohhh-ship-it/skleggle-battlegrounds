@@ -121,6 +121,21 @@ export function heroDef(state, piece) {
   return state.catalog.heroes.find((d) => d.id === piece.defId);
 }
 
+// current transparent sprite art — read live so games already in progress pick
+// up art updates too (their saved catalog still holds the older images)
+export const SPRITE_ART = {
+  camo: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/29b9ca20f_generated_1bc17842.png",
+  ian: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/fe4626212_generated_e8fb06bb.png",
+  c137: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/f3b2b5f12_generated_de2ae2fe.png",
+  crazy_eyes: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/354f81edb_generated_7323eeb8.png",
+  apollo: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/09a8a20d1_generated_70835c6d.png",
+  telly: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/c034d7260_generated_1c8ba66e.png"
+};
+
+export const heroArt = (def) => (def ? SPRITE_ART[def.id] || def.art || null : null);
+
+export const isSprite = (def) => !!(def && (SPRITE_ART[def.id] || def.sprite));
+
 export function hasEff(piece, kind) {
   return (piece.effects || []).some((e) => e.kind === kind);
 }

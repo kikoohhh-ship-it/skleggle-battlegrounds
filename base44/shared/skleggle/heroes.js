@@ -231,7 +231,7 @@ export const HEROES = [
   {
     id: "camo",
     name: "Camo",
-    art: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/abe9f7190_generated_85047da2.png",
+    art: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/29b9ca20f_generated_1bc17842.png",
     sprite: true,
     hp: 50,
     movement: 4,
@@ -245,7 +245,7 @@ export const HEROES = [
   {
     id: "ian",
     name: "Ian",
-    art: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/80a7fee3a_generated_d382403b.png",
+    art: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/fe4626212_generated_e8fb06bb.png",
     sprite: true,
     hp: 45,
     movement: 4,
@@ -423,7 +423,7 @@ export const HEROES = [
   {
     id: "c137",
     name: "C-137",
-    art: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/04dcdfa20_generated_82dae276.png",
+    art: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/f3b2b5f12_generated_de2ae2fe.png",
     sprite: true,
     hp: 60,
     movement: 2,

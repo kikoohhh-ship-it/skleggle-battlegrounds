@@ -1,7 +1,7 @@
 import React from "react";
 import { Heart, Footprints, Crosshair, Swords, Shield, Sparkles } from "lucide-react";
 import { Image } from "@/components/ui/image";
-import { heroDef, baLabel, initials, statuses, effRange, effMovement, baValue } from "@/lib/skleggle";
+import { heroDef, heroArt, isSprite, baLabel, initials, statuses, effRange, effMovement, baValue } from "@/lib/skleggle";
 import { cn } from "@/lib/utils";
 
 // Character card inspector: art window, stat bar, and ability text,
@@ -65,8 +65,13 @@ export default function HeroCard({ state, piece, compact }) {
           </span>
         </div>
         <div className={compact ? "h-24" : "h-40"}>
-          {def.art ? (
-            <Image src={def.art} alt={def.name} className="w-full h-full object-cover object-top" />
+          {heroArt(def) ? (
+            <Image
+              src={heroArt(def)}
+              alt={def.name}
+              className={isSprite(def) ? "w-full h-full object-contain p-1" : "w-full h-full object-cover object-top"}
+              style={isSprite(def) ? { imageRendering: "pixelated" } : undefined}
+            />
           ) : (
             <div className={"w-full h-full flex items-center justify-center bg-gradient-to-br from-[#C8B58F] to-[#8B7355] " + (compact ? "text-2xl" : "text-4xl")}>
               <span className="font-serif font-black text-white/90 drop-shadow">{initials(def.name)}</span>

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Skull, Flame, Plus, Minus, Maximize } from "lucide-react";
-import { BOARD_W, BOARD_H, CELL, ZONE_COLORS, zoneAt, k, initials, statuses, losBlocked, heroDef } from "@/lib/skleggle";
+import { BOARD_W, BOARD_H, CELL, ZONE_COLORS, zoneAt, k, initials, statuses, losBlocked, heroDef, heroArt, isSprite } from "@/lib/skleggle";
 import { Image } from "@/components/ui/image";
 import { cn } from "@/lib/utils";
 
@@ -417,9 +417,9 @@ export default function Board({ state, highlights, onCell, onHover, selectedId }
                 boxShadow: rings.length ? rings.join(", ") : undefined
               }}
             >
-              {p.kind === "hero" && heroDef(state, p)?.sprite ? (
+              {p.kind === "hero" && isSprite(heroDef(state, p)) ? (
                 <Image
-                  src={heroDef(state, p).art}
+                  src={heroArt(heroDef(state, p))}
                   alt={p.name}
                   className={cn("object-contain transition-all", p.underground && "opacity-50")}
                   style={{
@@ -449,9 +449,9 @@ export default function Board({ state, highlights, onCell, onHover, selectedId }
                     borderStyle: p.underground ? "dashed" : "solid"
                   }}
                 >
-                  {p.kind === "hero" && heroDef(state, p)?.art ? (
+                  {p.kind === "hero" && heroArt(heroDef(state, p)) ? (
                     <Image
-                      src={heroDef(state, p).art}
+                      src={heroArt(heroDef(state, p))}
                       alt={p.name}
                       className="w-full h-full rounded-full object-cover object-top bg-black/20"
                       style={{ imageRendering: "pixelated" }}

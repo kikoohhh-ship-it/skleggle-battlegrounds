@@ -3,12 +3,14 @@ import OpenAI from 'npm:openai@6.45.0';
 
 // Fixed, bounded prompt catalog — the caller only names a hero id.
 const PROMPTS = {
+  camo:
+    "8-bit pixel art character sprite, single standalone full-body figure centered: an original chameleon commando, green and brown mottled camouflaged skin, large turreted eyes, curling striped tail, tactical vest and boots, compact rifle slung, alert crouched stance. Chunky large pixels, limited flat palette, crisp dark outline, front facing, no ground, no shadow, no text, transparent background.",
   ian:
-    "8-bit pixel art character sprite, single standalone full-body figure centered: an original Viking warrior with long spiky golden-blonde hair sparking with electric blue lightning, fur and leather Viking armor, runic round shield, crackling electrical energy around his fists, confident heroic stance. Chunky large pixels, limited flat palette, crisp dark outline, front facing, no ground, no shadow, no props behind, no text, transparent background.",
+    "8-bit pixel art character sprite, single standalone full-body figure centered: an original bare-handed Viking brawler with long spiky golden-blonde hair sparking with electric blue lightning, fur and leather Viking armor, studded bracers, no shield and no weapon, crackling electrical energy around both fists raised in a confident heroic stance. Chunky large pixels, limited flat palette, crisp dark outline, front facing, no ground, no shadow, no held objects, no text, transparent background.",
   telly:
     "8-bit pixel art character sprite, single standalone full-body figure centered: an original stealthy assassin with dark brown skin, black hooded outfit with cloth wraps, gripping glowing blue-hued throwing knives, faint blue teleportation energy wisps swirling around him, agile crouched stance. Chunky large pixels, limited flat palette, crisp dark outline, front facing, no ground, no shadow, no text, transparent background.",
   c137:
-    "8-bit pixel art character sprite, single standalone full-body figure centered: an original weathered space bounty-hunter battle droid, scratched gray and steel-blue armor plating, domed helmet with dark T-shaped visor slit, short cloth cape, ammo bandolier, long blaster rifle held low. Chunky large pixels, limited flat metallic palette, crisp dark outline, front facing, no ground, no shadow, no text, transparent background.",
+    "8-bit pixel art character sprite, single standalone full-body figure centered: an original very skinny lanky humanoid robot, thin spindly limbs, narrow exposed ribbed torso and piston joints, small slim head with a single glowing red optic, scratched gray and steel-blue metal, short cloth cape, holding a slim blaster pistol. Chunky large pixels, limited flat metallic palette, crisp dark outline, front facing, no ground, no shadow, no text, transparent background.",
   crazy_eyes:
     "8-bit pixel art character sprite, single standalone full-body figure centered: an original crazed rabid panda standing upright on two legs, black and white fur with ragged messy patches, glowing blood-red eyes, jagged wild toothy grin, drool, hunched aggressive stance. Chunky large pixels, limited flat palette, crisp dark outline, front facing, no ground, no shadow, no text, transparent background.",
   apollo:
