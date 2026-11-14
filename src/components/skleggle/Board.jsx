@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Skull, Flame, Plus, Minus, Maximize } from "lucide-react";
-import { BOARD_W, BOARD_H, CELL, ZONE_COLORS, zoneAt, k, initials, statuses, losBlocked } from "@/lib/skleggle";
+import { BOARD_W, BOARD_H, CELL, ZONE_COLORS, zoneAt, k, initials, statuses, losBlocked, heroDef } from "@/lib/skleggle";
+import { Image } from "@/components/ui/image";
 import { cn } from "@/lib/utils";
 
 const ZONE_LIST = [
@@ -418,7 +419,7 @@ export default function Board({ state, highlights, onCell, onHover, selectedId }
             >
               <div
                 className={cn(
-                  "rounded-full flex items-center justify-center text-white shadow-lg border-2 transition-all",
+                  "rounded-full flex items-center justify-center text-white shadow-lg border-2 transition-all p-[2px] overflow-hidden",
                   selectedId === p.id && "ring-4 ring-white/90 z-10",
                   p.underground && "opacity-50"
                 )}
@@ -430,7 +431,18 @@ export default function Board({ state, highlights, onCell, onHover, selectedId }
                   borderStyle: p.underground ? "dashed" : "solid"
                 }}
               >
-                {p.kind === "summon" ? <Skull className="w-4 h-4" /> : <span className="font-extrabold" style={{ fontSize: 11 }}>{initials(p.name)}</span>}
+                {p.kind === "hero" && heroDef(state, p)?.art ? (
+                  <Image
+                    src={heroDef(state, p).art}
+                    alt={p.name}
+                    className="w-full h-full rounded-full object-cover object-top bg-black/20"
+                    style={{ imageRendering: "pixelated" }}
+                  />
+                ) : p.kind === "summon" ? (
+                  <Skull className="w-4 h-4" />
+                ) : (
+                  <span className="font-extrabold" style={{ fontSize: 11 }}>{initials(p.name)}</span>
+                )}
               </div>
               <div className="h-1.5 mt-0.5 rounded-full bg-black/40 overflow-hidden">
                 <div
