@@ -589,7 +589,7 @@ function applyDamage(s, targetRef, amount, sourceType, attackerRef, note) {
   if (dmg > 0) afterDamageTaken(s, p, dmg, sourceType, attackerRef);
   if (dmg > 0) {
     UP.onDamageDealt(TK, s, attackerRef, dmg);
-    UP.onDamageTaken(TK, s, p, dmg, attackerRef);
+    UP.onDamageTaken(TK, s, p, dmg, attackerRef, sourceType);
   }
   if (p.hp <= 0) killPiece(s, targetRef, attackerRef, sourceType);
   return dmg;
@@ -1672,7 +1672,9 @@ function doMovePath(s, action) {
   }
   const path = action.path || [];
   if (!path.length) return "No path given.";
-  const freeMove = (piece.flags.freeMove || 0) > 0;
+  // a free move comes from Territorial or from Scaredy Cat
+  const scaredyMove = piece.kind === "hero" && UP.hasUpgrade(piece, "scaredy_cat") && !!piece.flags.scaredyMove;
+  const freeMove = (piece.flags.freeMove || 0) > 0 || scaredyMove;
   if (piece.actionsLeft < 1 && !freeMove) return "No action points left to move.";
   const budget = effMovement(s, piece);
   if (path.length > budget) return `A move action covers up to ${budget} square${budget === 1 ? "" : "s"}.`;
@@ -1725,8 +1727,13 @@ function doMovePath(s, action) {
     }
   }
   if (freeMove) {
-    piece.flags.freeMove--;
-    log(s, `${piece.name} uses a free territorial move.`);
+    if ((piece.flags.freeMove || 0) > 0) {
+      piece.flags.freeMove--;
+      log(s, `${piece.name} uses a free territorial move.`);
+    } else {
+      piece.flags.scaredyMove = false;
+      log(s, `${piece.name} scurries away — Scaredy Cat pays for the move.`);
+    }
   } else {
     piece.actionsLeft--;
   }

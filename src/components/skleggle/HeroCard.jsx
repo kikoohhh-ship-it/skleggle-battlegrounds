@@ -1,7 +1,7 @@
 import React from "react";
 import { Heart, Footprints, Crosshair, Swords, Shield, Sparkles } from "lucide-react";
 import { Image } from "@/components/ui/image";
-import { heroDef, baLabel, initials, statuses, effRange, baValue } from "@/lib/skleggle";
+import { heroDef, baLabel, initials, statuses, effRange, effMovement, baValue } from "@/lib/skleggle";
 import { cn } from "@/lib/utils";
 
 // Character card inspector: art window, stat bar, and ability text,
@@ -23,8 +23,20 @@ export default function HeroCard({ state, piece, compact }) {
   // effective range folds in every bonus the engine would apply right now
   const er = effRange(state, piece);
   const rangeLabel = er === piece.range ? piece.range : er > 900 ? "∞" : `${piece.range}→${er}`;
+  // live comparisons the equipped upgrades need
+  const enemiesAlive = Object.values(state.heroes).filter((h) => h.alive && h.playerId !== piece.playerId);
+  const topBa = enemiesAlive.length ? Math.max(...enemiesAlive.map(baValue)) : null;
+  const topBaNames = topBa === null ? [] : enemiesAlive.filter((h) => baValue(h) === topBa).map((h) => h.name);
+  const deadEnemies = Object.values(state.heroes).filter((h) => !h.alive && h.playerId !== piece.playerId).length;
+  // Bounty Hunter and Hero's Soul spell out what they are worth right now
+  const upgradeName = (u) => {
+    const base = (state.catalog.cards[u] || { name: u }).name;
+    if (u === "bounty_hunter" && topBa !== null) return `${base} (top BA: ${topBaNames.join(", ")} ${topBa})`;
+    if (u === "heros_soul") return `${base} (+${1 + deadEnemies} BA)`;
+    return base;
+  };
   // Henry's Big Game Hunter compares against the live enemy team
-  const enemyHeroes = def && def.id === "henry" ? Object.values(state.heroes).filter((h) => h.alive && h.playerId !== piece.playerId) : [];
+  const enemyHeroes = def && def.id === "henry" ? enemiesAlive : [];
   const henryInfo =
     enemyHeroes.length > 0
       ? (() => {
@@ -63,7 +75,7 @@ export default function HeroCard({ state, piece, compact }) {
         </div>
         <div className="flex flex-wrap gap-1 px-2 py-1.5">
           {stat(Heart, "HP", `${piece.hp}/${piece.maxHp}`)}
-          {stat(Footprints, "Move", piece.movement)}
+          {stat(Footprints, "Move", effMovement(state, piece) === piece.movement ? piece.movement : `${piece.movement}→${effMovement(state, piece)}`)}
           {stat(Crosshair, "Range", rangeLabel)}
           {stat(Swords, "BA", baLabel(piece))}
           {stat(Shield, "Armor", piece.armor || 0)}
@@ -96,7 +108,7 @@ export default function HeroCard({ state, piece, compact }) {
             <div className="flex flex-wrap gap-1">
               {piece.upgrades.map((u) => (
                 <span key={u} className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-[#7D684A] text-white" title={[(state.catalog.cards[u] || {}).name, (state.catalog.cards[u] || {}).text].filter(Boolean).join(" — ")}>
-                  {(state.catalog.cards[u] || { name: u }).name}
+                  {upgradeName(u)}
                 </span>
               ))}
             </div>
@@ -109,7 +121,7 @@ export default function HeroCard({ state, piece, compact }) {
                   const c = state.catalog.cards[u] || {};
                   return (
                     <li key={u}>
-                      <b>{c.name || u}</b>
+                      <b>{upgradeName(u)}</b>
                       {c.text ? ` — ${c.text}` : ""}
                     </li>
                   );

@@ -109,6 +109,17 @@ export function hasEff(piece, kind) {
   return (piece.effects || []).some((e) => e.kind === kind);
 }
 
+// upgrade-driven movement (running shoes, juggernaut, adrenaline rush)
+export function upgradeMoveBonus(piece) {
+  if (!piece || piece.kind !== "hero") return 0;
+  const has = (id) => (piece.upgrades || []).includes(id);
+  let m = 0;
+  if (has("running_shoes")) m += 2;
+  if (has("juggernaut")) m -= 1;
+  if (has("adrenaline_rush")) m += piece.hp > piece.maxHp / 2 ? 1 : 3;
+  return m;
+}
+
 export function effMovement(state, piece) {
   let m = piece.movement;
   if (piece.kind === "hero") {
@@ -116,6 +127,7 @@ export function effMovement(state, piece) {
       (h) => h.alive && h.defId === "valkyrie" && h.playerId === piece.playerId && h.id !== piece.id
     );
     if (valk) m += 1;
+    m += upgradeMoveBonus(piece);
   }
   (piece.effects || []).forEach((e) => {
     if (e.kind === "moveAdd") m += e.value;
@@ -204,7 +216,8 @@ export function losBlocked(state, from, to, ignoreTerrain) {
 // steps, passes through characters, blocked by buildings/walls unless
 // underground; Senshi wraps across edges).
 export function reachable(state, piece, underground) {
-  const budget = piece.actionsLeft >= 1 || (piece.flags && piece.flags.freeMove > 0) ? effMovement(state, piece) : 0;
+  const freebie = !!(piece.flags && (piece.flags.freeMove > 0 || piece.flags.scaredyMove));
+  const budget = piece.actionsLeft >= 1 || freebie ? effMovement(state, piece) : 0;
   const startKey = k(piece.pos.x, piece.pos.y);
   const map = { [startKey]: { x: piece.pos.x, y: piece.pos.y, parentKey: null } };
   if (budget < 1) return { budget: 0, map };
@@ -328,6 +341,7 @@ const STATUS = {
   zoneLock: { label: "Zone-Locked", cls: "bg-red-800 text-white" },
   banBA: { label: "Blade Bound", cls: "bg-rose-700 text-white" },
   focus: { label: "Focus Fire", cls: "bg-orange-600 text-white" },
+  vuln: { label: "Sigil of Death", cls: "bg-rose-900 text-white" },
   baX2: { label: "2× BA", cls: "bg-emerald-600 text-white" },
   baHalf: { label: "½ Damage", cls: "bg-stone-500 text-white" }
 };
@@ -363,7 +377,7 @@ export function statuses(piece, state) {
   }
   if (flags.frenzy) out.push({ label: "Frenzy", cls: "bg-red-600 text-white" });
   if (flags.sleeping) out.push({ label: "Deep Sleep", cls: "bg-indigo-500 text-white" });
-  if (flags.freeMove > 0) out.push({ label: "Free Move", cls: "bg-teal-600 text-white" });
+  if (flags.freeMove > 0 || flags.scaredyMove) out.push({ label: "Free Move", cls: "bg-teal-600 text-white" });
   if (flags.lastStand > 0) out.push({ label: "Last Stand ×" + flags.lastStand, cls: "bg-red-700 text-white" });
   return out;
 }

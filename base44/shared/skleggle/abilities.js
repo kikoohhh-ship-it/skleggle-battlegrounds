@@ -5,7 +5,7 @@
 
 import { SUMMONS } from "./heroes.js";
 import { applyEventChoice } from "./events.js";
-import { applyEquipChoice, applyRivalChoice, applyItemTargetChoice, shareableUpgrades, applySharedUpgrade } from "./upgrades.js";
+import { applyEquipChoice, applyRivalChoice, applyItemTargetChoice, shareableUpgrades, applySharedUpgrade, applyOrcsHireChoice } from "./upgrades.js";
 
 const self = (p) => ({ kind: p.kind, id: p.id });
 
@@ -959,6 +959,8 @@ export function applyChoice(tk, s, action) {
   if (meta.about === "equip") return applyEquipChoice(tk, s, action);
   if (meta.about === "rival") return applyRivalChoice(tk, s, action);
   if (meta.about === "itemTarget") return applyItemTargetChoice(tk, s, action);
+  // Orcs for Hire: which of the victim's cards the attacker takes
+  if (meta.about === "orcsHire") return applyOrcsHireChoice(tk, s, action);
 
   // Upgrade Master's Gauntlet of Advancement — the shared upgrade
   if (meta.about === "gauntlet") {

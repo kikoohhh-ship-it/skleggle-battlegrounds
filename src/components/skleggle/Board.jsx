@@ -279,6 +279,30 @@ export default function Board({ state, highlights, onCell, onHover, selectedId }
               }}
             />
           ))}
+          {/* surprise party marker */}
+          {state.objects.filter((o) => o.type === "party").map((o) => (
+            <div
+              key={o.id}
+              className="absolute pointer-events-none flex items-center justify-center rounded-md animate-pulse"
+              style={{
+                left: o.x * CELL + 1,
+                top: o.y * CELL + 1,
+                width: CELL - 2,
+                height: CELL - 2,
+                background: "radial-gradient(circle, #FDE68A, #DB2777)",
+                border: "2px solid #BE185D",
+                boxShadow: "0 0 14px rgba(219,39,119,.9)"
+              }}
+            >
+              <span style={{ fontSize: 16, lineHeight: 1 }}>🎉</span>
+              <span
+                className="absolute -top-2 left-1/2 -translate-x-1/2 text-[6px] font-black bg-pink-700 text-white px-1 rounded"
+                style={{ whiteSpace: "nowrap" }}
+              >
+                PARTY
+              </span>
+            </div>
+          ))}
           {/* aura overlays: Turtinator's shell circle + lantern buff radius */}
           {pieces.filter((q) => q.kind === "hero" && q.defId === "turtinator").map((q) => {
             const r = (q.effects || []).some((e) => e.kind === "baImmune") ? 3 : 2;
@@ -360,7 +384,27 @@ export default function Board({ state, highlights, onCell, onHover, selectedId }
               );
             })}
           {/* pieces */}
-          {pieces.map((p) => (
+          {pieces.map((p) => {
+            // concentric rings: lantern buff (amber), Fiery Personality (orange),
+            // Sigil of Death (red)
+            const lit = pieces.some((l) => l.kind === "hero" && l.defId === "lantern_keeper" && l.playerId !== p.playerId && !losBlocked(state, l.pos, p.pos, false));
+            const fiery = (p.upgrades || []).includes("fiery_personality");
+            const sigil = (p.effects || []).some((e) => e.kind === "vuln");
+            let spread = 0;
+            const rings = [];
+            if (lit) {
+              spread += 3;
+              rings.push(`0 0 0 ${spread}px rgba(234,179,8,.85)`);
+            }
+            if (fiery) {
+              spread += 3;
+              rings.push(`0 0 0 ${spread}px rgba(249,115,22,.95)`);
+            }
+            if (sigil) {
+              spread += 3;
+              rings.push(`0 0 0 ${spread}px rgba(190,18,60,.95)`);
+            }
+            return (
             <div
               key={p.id}
               className="absolute pointer-events-none"
@@ -369,9 +413,7 @@ export default function Board({ state, highlights, onCell, onHover, selectedId }
                 top: p.pos.y * CELL + 2,
                 width: CELL - 8,
                 borderRadius: 999,
-                boxShadow: pieces.some((l) => l.kind === "hero" && l.defId === "lantern_keeper" && l.playerId !== p.playerId && !losBlocked(state, l.pos, p.pos, false))
-                  ? "0 0 0 3px rgba(234,179,8,.85), 0 0 12px rgba(234,179,8,.8)"
-                  : undefined
+                boxShadow: rings.length ? rings.join(", ") : undefined
               }}
             >
               <div
@@ -409,7 +451,8 @@ export default function Board({ state, highlights, onCell, onHover, selectedId }
                 </span>
               ))}
             </div>
-          ))}
+            );
+          })}
         </div>
       </div>
       {/* zoom controls */}

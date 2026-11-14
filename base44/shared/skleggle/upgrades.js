@@ -292,7 +292,7 @@ export function baBonus(K, s, hero, target, dist) {
   if (hasUpgrade(hero, "bionic_fear") && target && K.cheb(hero.pos, target.pos) <= 2) b += 2;
   if (hasUpgrade(hero, "temper_tantrum")) b += hero.hp > hero.maxHp / 2 ? 2 : 4;
   if (hasUpgrade(hero, "sore_winner") && hero.hp > hero.maxHp / 2) b += 2;
-  if (hasUpgrade(hero, "anger_issues") && hero.flags && hero.flags.lostHealth) b += 2;
+  if (hasUpgrade(hero, "anger_issues") && hero.flags && (hero.flags.angerActive || hero.flags.lostHealth)) b += 2;
   if (hasUpgrade(hero, "vengeance")) b += 2 * Object.values(s.heroes).filter((h) => h.playerId === hero.playerId && !h.alive).length;
   if (hasUpgrade(hero, "heros_soul")) b += 1 + Object.values(s.heroes).filter((h) => h.playerId !== hero.playerId && !h.alive).length;
   if (hasUpgrade(hero, "necromancers_touch")) b += 2 + Object.values(s.heroes).filter((h) => !h.alive).length;
@@ -422,24 +422,59 @@ export function afterBasicAttack(K, s, hero, target, dmg) {
       K.applyDamage(s, { kind: target.kind, id: target.id }, K.resolveBA(s, hero), "basic", { kind: "hero", id: hero.id }, "Double Tap");
     }
   }
-  // Orcs for Hire: steal an upgrade or item from the victim
+  // Orcs for Hire: the attacker's owner picks which card to take from the victim
   if (hero.flags && hero.flags.orcsHire && target.kind === "hero") {
     hero.flags.orcsHire = false;
-    const stolen = (target.upgrades || [])[0] || (target.items || [])[0] || null;
-    if (stolen) {
-      if ((target.upgrades || []).includes(stolen)) target.upgrades = target.upgrades.filter((u) => u !== stolen);
-      else target.items = (target.items || []).filter((u) => u !== stolen);
-      if (UPGRADE_CATALOG[stolen]) {
-        if (freeSlot(hero) > 0) hero.upgrades.push(stolen);
-      } else if ((hero.items || []).length < MAX_ITEMS) {
-        hero.items.push(stolen);
-      }
-      const card = UPGRADE_CATALOG[stolen] || ITEM_CATALOG[stolen];
-      K.log(s, `Orcs for Hire — ${hero.name} takes "${card ? card.name : stolen}" from ${target.name}.`);
+    const options = [];
+    if (!calming(target) && freeSlot(hero) > 0) {
+      (target.upgrades || []).forEach((u) => options.push({ key: u, label: `Upgrade: ${cardName(u)}` }));
+    }
+    if ((hero.items || []).length < MAX_ITEMS) {
+      (target.items || []).forEach((i) => options.push({ key: i, label: `Item: ${cardName(i)}` }));
+    }
+    if (options.length) {
+      options.push({ key: "skip", label: "Take nothing" });
+      s.pendingChoice = {
+        type: "options",
+        playerId: hero.playerId,
+        prompt: `Orcs for Hire — choose the card ${hero.name} takes from ${target.name}.`,
+        options,
+        meta: { about: "orcsHire", heroId: hero.id, targetId: target.id }
+      };
+      K.log(s, `Orcs for Hire — ${hero.name} may take a card from ${target.name}.`);
     } else {
-      K.log(s, `Orcs for Hire — ${target.name} has nothing to take.`);
+      K.log(s, `Orcs for Hire — ${target.name} has nothing ${hero.name} can take right now.`);
     }
   }
+}
+
+export function applyOrcsHireChoice(K, s, action) {
+  const pc = s.pendingChoice;
+  s.pendingChoice = null;
+  const hero = s.heroes[pc.meta.heroId];
+  const victim = s.heroes[pc.meta.targetId];
+  if (!hero || !hero.alive) return null;
+  if (action.choiceKey === "skip") {
+    K.log(s, `${hero.name} takes nothing${victim ? " from " + victim.name : ""}.`);
+    return null;
+  }
+  if (!victim) return "That hero is gone.";
+  if ((victim.upgrades || []).includes(action.choiceKey)) {
+    if (freeSlot(hero) <= 0) return `${hero.name} has no free upgrade slot.`;
+    victim.upgrades = victim.upgrades.filter((u) => u !== action.choiceKey);
+    hero.upgrades.push(action.choiceKey);
+    K.log(s, `Orcs for Hire — ${hero.name} takes "${cardName(action.choiceKey)}" from ${victim.name}.`);
+    return null;
+  }
+  if ((victim.items || []).includes(action.choiceKey)) {
+    if ((hero.items || []).length >= MAX_ITEMS) return `${hero.name} cannot carry another item.`;
+    victim.items = victim.items.filter((i) => i !== action.choiceKey);
+    hero.items = hero.items || [];
+    hero.items.push(action.choiceKey);
+    K.log(s, `Orcs for Hire — ${hero.name} takes the item "${cardName(action.choiceKey)}" from ${victim.name}.`);
+    return null;
+  }
+  return "That card is no longer there.";
 }
 
 // ---------------------------------------------------------------- damage taken / dealt
@@ -454,8 +489,19 @@ export function onDamageDealt(K, s, attackerRef, amount) {
   }
 }
 
-export function onDamageTaken(K, s, target, amount, attackerRef) {
+export function onDamageTaken(K, s, target, amount, attackerRef, sourceType) {
   if (!target || amount <= 0) return;
+  // Scaredy Cat: being basic attacked with an enemy close by lets them move
+  // without spending an action point
+  if (sourceType === "basic" && hasUpgrade(target, "scaredy_cat") && target.pos) {
+    const close = K.allPieces(s).some(
+      (q) => q.playerId !== target.playerId && q.pos && K.cheb(q.pos, target.pos) <= 5
+    );
+    if (close) {
+      target.flags.scaredyMove = true;
+      K.log(s, `Scaredy Cat — ${target.name} may move without spending an action point this turn.`);
+    }
+  }
   // Punch Buggy, No Punch Back
   if (hasUpgrade(target, "punch_buggy") && attackerRef && (attackerRef.kind === "hero" || attackerRef.kind === "summon")) {
     K.log(s, `Punch Buggy, No Punch Back — ${target.name} hits back for 2.`);
@@ -591,6 +637,8 @@ export function onAllyDeath(K, s, dead) {
 // ---------------------------------------------------------------- turn hooks
 
 export function onOwnTurnStart(K, s, hero, playerId) {
+  // Anger Issues looks back at the health lost since this hero's last turn
+  hero.flags.angerActive = !!hero.flags.lostHealth;
   hero.flags.lostHealth = false;
   hero.flags.tcHits = [];
   hero.burnedThisTurn = false;
@@ -618,12 +666,15 @@ export function onOwnTurnStart(K, s, hero, playerId) {
 export function endOfTurn(K, s, player) {
   Object.values(s.heroes).forEach((h) => {
     if (!h.alive || h.playerId !== player.id) return;
+    h.flags.scaredyMove = false;
     if (hasUpgrade(h, "hide_and_seek")) {
       if (hasUpgrade(h, "calming_experience")) return;
       const close = K.allPieces(s).some((q) => q.playerId !== h.playerId && h.pos && q.pos && K.cheb(q.pos, h.pos) <= 8);
       if (!close) {
+        const def = K.defOf(s, h);
         h.tacticalUsed = false;
-        K.log(s, `Hide and Seek — ${h.name}'s tactical is available again.`);
+        if (def) h.tacticalTokens = Math.max(h.tacticalTokens, def.tactical.cooldown);
+        K.log(s, `Hide and Seek — ${h.name}'s tactical is ready again.`);
       }
     }
   });
@@ -833,15 +884,17 @@ export function useItem(K, s, action) {
       if (!dead) return "That hero is no longer available.";
       const spot = K.randomFreeNear(s, hero.pos, 1, true) || hero.pos;
       const zombie = K.summonUnit(s, hero, "skeleton_pirate", spot);
-      zombie.name = "Zombie " + dead.name;
+      // the zombie fights exactly like the dead hero did, only with 10 hp
+      zombie.summonKey = "zombie";
+      zombie.name = dead.name + " (zombie)";
       zombie.hp = 10;
       zombie.maxHp = 10;
       zombie.actions = 4;
       zombie.actionsLeft = 4;
       zombie.baDamage = JSON.parse(JSON.stringify(dead.baDamage || { type: "fixed", value: 3 }));
       zombie.range = dead.range || 1;
-      zombie.movement = 2;
-      K.log(s, `A zombie of ${dead.name} claws out of the ground beside ${hero.name} — 10 hp, 4 actions.`);
+      zombie.movement = dead.movement || 2;
+      K.log(s, `A zombie of ${dead.name} claws out of the ground beside ${hero.name} — it acts exactly like ${dead.name} did, with 10 hp.`);
       return null;
     }
     default:
