@@ -3,8 +3,10 @@
 // by the rules engine before anything is saved.
 //
 // Hotseat games are open to visitors: a game can be created and played without
-// an account. The endpoint only ever touches the two Skleggle entities, and
-// roster writes still require the creator token.
+// an account. Online games add a lobby code and one secret seat token per
+// player: the token decides which seat the browser may act for. The endpoint
+// only ever touches the two Skleggle entities, and roster writes still require
+// the creator token.
 
 import { createClientFromRequest } from "npm:@base44/sdk@0.8.54";
 import { createGame, applyAction } from "../../shared/skleggle/engine.js";
@@ -18,9 +20,23 @@ import { deckEditorView } from "../../shared/skleggle/deck.js";
 const CREATOR_PASSWORD = "Skleggle$100";
 const CREATOR_TOKEN = "skleggle-creator-7c41a9";
 
-const PUBLIC_TYPES = ["createGame", "getState", "action", "listGames", "getRoster", "getDeck", "rosterUnlock"];
+const PUBLIC_TYPES = [
+  "createGame",
+  "createLobby",
+  "joinLobby",
+  "getLobby",
+  "startGame",
+  "getState",
+  "action",
+  "listGames",
+  "getRoster",
+  "getDeck",
+  "rosterUnlock"
+];
 const CREATOR_TYPES = ["saveRoster", "resetHero", "saveDeck"];
 const GAME_ID = /^[A-Za-z0-9_-]{1,64}$/;
+const TEAM_COLORS = ["#DC2626", "#2563EB", "#16A34A", "#EAB308", "#7C3AED", "#EA580C", "#0891B2", "#DB2777"];
+const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
 export default async function (req) {
   try {
@@ -52,19 +68,113 @@ export default async function (req) {
       const state = createGame({ ...config, heroOverrides: overrides, deckOverrides });
       const rec = await db.SkleggleGame.create({
         status: "active",
+        mode: "hotseat",
         state
       });
       return Response.json({ ok: true, gameId: rec.id, state });
     }
 
-    if (payload.type === "listGames") {
-      const page = await db.SkleggleGame.filter({}, { sort: "-created_date", limit: 6 });
-      const games = ((page && page.items) || []).map((g) => ({
-        id: g.id,
-        status: g.status,
-        phase: (g.state && g.state.phase) || "",
-        players: ((g.state && g.state.players) || []).map((p) => ({ name: p.name, color: p.color }))
+    // ------------------------------------------------------------ online lobby
+
+    if (payload.type === "createLobby") {
+      const teams = Math.max(2, Math.min(8, Number(payload.teams) || 2));
+      const hostName = cleanName(payload.hostName);
+      if (!hostName) return Response.json({ error: "Enter your name." }, { status: 400 });
+      const overrides = await db.HeroOverride.list();
+      const deckOverrides = await db.DeckOverride.list();
+      const seats = Array.from({ length: teams }, (_, i) => ({
+        name: i === 0 ? hostName : "Open seat " + (i + 1),
+        color: TEAM_COLORS[i]
       }));
+      const state = createGame({
+        players: seats,
+        cardsPerTurn: payload.cardsPerTurn,
+        heroOverrides: overrides,
+        deckOverrides
+      });
+      state.players.forEach((p, i) => {
+        p.claimed = i === 0;
+        p.seatToken = i === 0 ? newToken() : null;
+      });
+      const code = await uniqueCode(db);
+      const rec = await db.SkleggleGame.create({ status: "lobby", mode: "online", code, state });
+      return Response.json({
+        ok: true,
+        gameId: rec.id,
+        code,
+        token: state.players[0].seatToken,
+        playerId: state.players[0].id
+      });
+    }
+
+    if (payload.type === "joinLobby") {
+      const code = String(payload.code || "").trim().toUpperCase();
+      const name = cleanName(payload.name);
+      if (!code) return Response.json({ error: "Enter the lobby code." }, { status: 400 });
+      if (!name) return Response.json({ error: "Enter your name." }, { status: 400 });
+      const found = await db.SkleggleGame.filter({ code });
+      const rec = found[0];
+      if (!rec) return Response.json({ error: "No game with that code." }, { status: 404 });
+      if (rec.status !== "lobby") return Response.json({ error: "That game has already started." }, { status: 400 });
+      const state = rec.state;
+      const seat = (state.players || []).find((p) => !p.claimed);
+      if (!seat) return Response.json({ error: "That lobby is full." }, { status: 400 });
+      seat.claimed = true;
+      seat.name = name;
+      seat.seatToken = newToken();
+      await db.SkleggleGame.update(rec.id, { state });
+      return Response.json({ ok: true, gameId: rec.id, code, token: seat.seatToken, playerId: seat.id });
+    }
+
+    if (payload.type === "getLobby") {
+      if (!isGameId(payload.gameId)) return Response.json({ error: "Missing game id" }, { status: 400 });
+      const rec = await loadGame(db, payload.gameId);
+      if (!rec) return Response.json({ error: "Game not found" }, { status: 404 });
+      const seat = seatFor(rec.state, payload.token);
+      return Response.json({
+        ok: true,
+        status: rec.status,
+        mode: rec.mode || "hotseat",
+        code: rec.code || "",
+        phase: (rec.state && rec.state.phase) || "",
+        you: seat ? seat.id : null,
+        players: ((rec.state && rec.state.players) || []).map((p) => ({
+          id: p.id,
+          name: p.name,
+          color: p.color,
+          claimed: !!p.claimed
+        }))
+      });
+    }
+
+    if (payload.type === "startGame") {
+      if (!isGameId(payload.gameId)) return Response.json({ error: "Missing game id" }, { status: 400 });
+      const rec = await loadGame(db, payload.gameId);
+      if (!rec) return Response.json({ error: "Game not found" }, { status: 404 });
+      if (rec.status !== "lobby") return Response.json({ error: "That game has already started." }, { status: 400 });
+      const seat = seatFor(rec.state, payload.token);
+      const host = (rec.state.players || [])[0];
+      if (!seat || !host || seat.id !== host.id) {
+        return Response.json({ error: "Only the host can start the game." }, { status: 403 });
+      }
+      const claimed = (rec.state.players || []).filter((p) => p.claimed).length;
+      if (claimed < 2) return Response.json({ error: "Wait for at least one more player to join." }, { status: 400 });
+      await db.SkleggleGame.update(payload.gameId, { status: "active" });
+      return Response.json({ ok: true, state: publicState(rec.state) });
+    }
+
+    // ------------------------------------------------------------ roster / deck
+
+    if (payload.type === "listGames") {
+      const page = await db.SkleggleGame.filter({}, { sort: "-created_date", limit: 8 });
+      const games = ((page && page.items) || [])
+        .filter((g) => g.status !== "lobby")
+        .map((g) => ({
+          id: g.id,
+          status: g.status,
+          phase: (g.state && g.state.phase) || "",
+          players: ((g.state && g.state.players) || []).map((p) => ({ name: p.name, color: p.color }))
+        }));
       return Response.json({ ok: true, games });
     }
 
@@ -83,7 +193,7 @@ export default async function (req) {
       if (payload.creatorToken !== CREATOR_TOKEN) return Response.json({ ok: false, error: "Creator access is locked." });
       const cardId = payload.cardId;
       if (typeof cardId !== "string" || !CARD_CATALOG[cardId]) return Response.json({ ok: false, error: "Unknown card." });
-      const values: Record<string, number> = {};
+      const values = {};
       if (payload.values && typeof payload.values === "object") {
         Object.entries(payload.values).forEach(([k, v]) => {
           const n = Number(v);
@@ -141,11 +251,21 @@ export default async function (req) {
       return Response.json({ ok: true, heroes: applyOverrides(PLAYABLE_HEROES, overrides), overrideIds: overrides.map((o) => o.heroId) });
     }
 
+    // ------------------------------------------------------------ play
+
     if (payload.type === "getState") {
       if (!isGameId(payload.gameId)) return Response.json({ error: "Missing game id" }, { status: 400 });
       const rec = await loadGame(db, payload.gameId);
       if (!rec) return Response.json({ error: "Game not found" }, { status: 404 });
-      return Response.json({ ok: true, state: rec.state });
+      const seat = seatFor(rec.state, payload.token);
+      return Response.json({
+        ok: true,
+        state: publicState(rec.state),
+        mode: rec.mode || "hotseat",
+        code: rec.code || "",
+        status: rec.status,
+        you: seat ? seat.id : null
+      });
     }
 
     if (payload.type === "action") {
@@ -155,11 +275,20 @@ export default async function (req) {
       }
       const rec = await loadGame(db, payload.gameId);
       if (!rec) return Response.json({ error: "Game not found" }, { status: 404 });
+      if (rec.status === "lobby") return Response.json({ error: "The game has not started yet." }, { status: 400 });
+      // an online game only accepts actions from the seat holding the token
+      if ((rec.mode || "hotseat") === "online") {
+        const seat = seatFor(rec.state, payload.token);
+        if (!seat) return Response.json({ error: "You are not seated in this game." }, { status: 403 });
+        if (payload.action.playerId !== seat.id) {
+          return Response.json({ error: "It is not your turn." }, { status: 403 });
+        }
+      }
       const result = applyAction(rec.state, payload.action);
       if (!result.ok) return Response.json({ ok: false, error: result.error });
       const status = result.state.phase === "finished" ? "finished" : "active";
       await db.SkleggleGame.update(payload.gameId, { state: result.state, status });
-      return Response.json({ ok: true, state: result.state });
+      return Response.json({ ok: true, state: publicState(result.state) });
     }
 
     return Response.json({ error: "Unknown payload type" }, { status: 400 });
@@ -167,6 +296,43 @@ export default async function (req) {
     console.error("skleggleAction failed", error);
     return Response.json({ error: (error && error.message) || "Unexpected error" }, { status: 500 });
   }
+}
+
+function cleanName(name) {
+  return typeof name === "string" ? name.trim().slice(0, 24) : "";
+}
+
+function newToken() {
+  return crypto.randomUUID().replace(/-/g, "");
+}
+
+function newCode() {
+  let code = "";
+  for (let i = 0; i < 5; i++) code += CODE_ALPHABET[Math.floor(Math.random() * CODE_ALPHABET.length)];
+  return code;
+}
+
+async function uniqueCode(db) {
+  for (let i = 0; i < 6; i++) {
+    const code = newCode();
+    const existing = await db.SkleggleGame.filter({ code });
+    if (!existing.length) return code;
+  }
+  return newCode();
+}
+
+function seatFor(state, token) {
+  if (!token || typeof token !== "string" || !state || !state.players) return null;
+  return state.players.find((p) => p.seatToken && p.seatToken === token) || null;
+}
+
+// seat tokens never leave the server
+function publicState(state) {
+  const s = JSON.parse(JSON.stringify(state));
+  (s.players || []).forEach((p) => {
+    delete p.seatToken;
+  });
+  return s;
 }
 
 function isGameId(id) {

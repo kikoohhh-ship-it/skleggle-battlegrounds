@@ -7,6 +7,9 @@ import { AuthProvider, useAuth } from '@/lib/AuthContext';
 import UserNotRegisteredError from '@/components/UserNotRegisteredError';
 import ScrollToTop from './components/ScrollToTop';
 import Home from './pages/Home';
+import PlayPage from './pages/PlayPage';
+import LobbyPage from './pages/LobbyPage';
+import HotseatPage from './pages/HotseatPage';
 import GamePage from './pages/GamePage';
 import EditorPage from './pages/EditorPage';
 import Login from './pages/Login';
@@ -46,6 +49,9 @@ const AuthenticatedApp = () => {
       <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route path="/reset-password" element={<ResetPassword />} />
       <Route path="/" element={<Home />} />
+      <Route path="/play" element={<PlayPage />} />
+      <Route path="/lobby/:id" element={<LobbyPage />} />
+      <Route path="/hotseat" element={<HotseatPage />} />
       <Route path="/game/:id" element={<GamePage />} />
       <Route path="/editor" element={<EditorPage />} />
       <Route path="*" element={<PageNotFound />} />

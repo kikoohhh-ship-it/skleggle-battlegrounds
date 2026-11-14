@@ -31,6 +31,7 @@ import {
   ABILITY_UI,
   EXTRAS
 } from "@/lib/skleggle";
+import { seatTokenFor } from "@/lib/online";
 
 export default function GamePage() {
   const { id } = useParams();
@@ -44,13 +45,19 @@ export default function GamePage() {
   const [hover, setHover] = useState(null);
   const [placeSel, setPlaceSel] = useState(null);
 
+  const token = seatTokenFor(id);
+  const [meta, setMeta] = useState({ mode: "hotseat", you: null, code: "" });
+
   useEffect(() => {
     let live = true;
-    skGetState(id)
+    skGetState(id, token)
       .then((r) => {
         if (!live) return;
         if (r.error) setError(r.error);
-        else setState(r.state);
+        else {
+          setState(r.state);
+          setMeta({ mode: r.mode || "hotseat", you: r.you || null, code: r.code || "" });
+        }
       })
       .catch((e) => setError(e.message || "Could not load the game."));
     return () => {
@@ -58,11 +65,24 @@ export default function GamePage() {
     };
   }, [id]);
 
+  // online games live on the server: keep every player's board in sync
+  useEffect(() => {
+    if (meta.mode !== "online") return;
+    const timer = setInterval(() => {
+      skGetState(id, token)
+        .then((r) => {
+          if (!r.error && r.state) setState(r.state);
+        })
+        .catch(() => {});
+    }, 3500);
+    return () => clearInterval(timer);
+  }, [id, meta.mode]);
+
   const act = async (action) => {
     if (busy) return false;
     setBusy(true);
     try {
-      const r = await skDoAction(id, action);
+      const r = await skDoAction(id, action, token);
       if (r.error) {
         toast({ title: "Invalid action", description: r.error, variant: "destructive" });
         return false;
@@ -78,6 +98,26 @@ export default function GamePage() {
   };
 
   const currentPlayer = state && state.turn ? state.players[state.turn.playerIndex] : null;
+  const online = meta.mode === "online";
+  const mySeat = meta.you;
+  const draftSeatId = state && state.phase === "draft" && state.draft.order ? state.draft.order[state.draft.pickNo] : null;
+  const placeSeatId =
+    state && state.phase === "placement" ? (state.heroes[state.placement.sequence[state.placement.index]] || {}).playerId : null;
+  const pendingOwner = state ? (state.pendingChoice ? state.pendingChoice.playerId : state.pendingPos ? state.pendingPos.playerId : null) : null;
+  const myChoice = !pendingOwner || !online || pendingOwner === mySeat;
+  const turnSeatId = state && state.turn ? state.players[state.turn.playerIndex].id : null;
+  const canControl =
+    !online ||
+    !state ||
+    (state.phase === "draft"
+      ? !state.draft.order || draftSeatId === mySeat
+      : state.phase === "placement"
+      ? placeSeatId === mySeat
+      : turnSeatId === mySeat);
+  const waitingOn =
+    online && state && !(canControl && myChoice)
+      ? state.players.find((pl) => pl.id === (state.phase === "draft" ? draftSeatId : state.phase === "placement" ? placeSeatId : pendingOwner || turnSeatId))
+      : null;
   const selPiece = sel ? getPiece(state, sel) : null;
   const possession = state && state.turn ? state.turn.possession : null;
   const possessedHero = possession ? state.heroes[possession.heroId] : null;
@@ -256,6 +296,10 @@ export default function GamePage() {
   // ---------------------------------------------------------------- cell clicks
   const onCell = async (x, y) => {
     if (!state || busy) return;
+    if (online && !myChoice) return;
+    if (online && !canControl) {
+      if (mode || state.phase === "placement" || state.pendingPos) return;
+    }
     if (state.phase === "draft") return;
     if (state.phase === "placement") {
       const slot = state.heroes[state.placement.sequence[state.placement.index]];
@@ -572,6 +616,16 @@ export default function GamePage() {
           </span>
         )}
         {mode && mode.label && <span className="text-sm font-semibold text-[#3C5885]">{mode.label}</span>}
+        {online && meta.code && (
+          <span className="text-xs font-bold text-[#8B4513] bg-[#8B4513]/10 border border-[#8B4513]/30 rounded-full px-2 py-0.5">
+            Lobby {meta.code}
+          </span>
+        )}
+        {online && waitingOn && (
+          <span className="text-sm font-bold text-slate-700 bg-slate-200 border border-slate-300 rounded-full px-3 py-0.5">
+            Waiting for {waitingOn.name}…
+          </span>
+        )}
         {state.pendingPos && (
           <span className="text-sm font-bold text-purple-700 bg-purple-100 border border-purple-300 rounded-full px-3 py-0.5">
             {state.players.find((pl) => pl.id === state.pendingPos.playerId)?.name}: {state.pendingPos.prompt}
@@ -604,7 +658,7 @@ export default function GamePage() {
         )}
         <div className="ml-auto flex gap-2 items-center">
           {busy && <span className="text-xs text-muted-foreground animate-pulse">working…</span>}
-          {state.phase === "playing" && state.turn.step === "actions" && (
+          {state.phase === "playing" && state.turn.step === "actions" && (!online || currentPlayer.id === mySeat) && (
             <Button size="sm" onClick={() => act({ type: "endTurn", playerId: currentPlayer.id })}>
               End Turn
             </Button>
@@ -629,12 +683,16 @@ export default function GamePage() {
             {!state.draft.order ? (
               <div className="text-center py-10 space-y-3">
                 <p className="text-muted-foreground">Decide who drafts first by rolling the dice:</p>
-                <Button onClick={() => act({ type: "rollFirstDraft", playerId: state.players[0].id })} disabled={busy}>
+                <Button onClick={() => act({ type: "rollFirstDraft", playerId: mySeat || state.players[0].id })} disabled={busy}>
                   <Dices className="w-4 h-4 mr-1" /> Roll for first draft pick
                 </Button>
               </div>
+            ) : online && draftSeatId !== mySeat ? (
+              <div className="text-center py-10 text-muted-foreground">
+                Waiting for {state.players.find((p) => p.id === draftSeatId)?.name || "the other team"} to pick…
+              </div>
             ) : (
-              <DraftPanel state={state} busy={busy} onPick={(defId) => act({ type: "draftPick", playerId: state.draft.order[state.draft.pickNo], defId })} />
+              <DraftPanel state={state} busy={busy} onPick={(defId) => act({ type: "draftPick", playerId: mySeat || state.draft.order[state.draft.pickNo], defId })} />
             )}
           </div>
           <div className="space-y-3">
@@ -668,7 +726,7 @@ export default function GamePage() {
                 </div>
               </div>
             )}
-            {state.phase === "playing" && state.turn.step === "draw" && currentPlayer && (
+            {state.phase === "playing" && state.turn.step === "draw" && currentPlayer && (!online || currentPlayer.id === mySeat) && (
               <div className="rounded-lg border border-[#B45309] bg-orange-50 px-3 py-2 flex items-center gap-2 flex-wrap">
                 <span className="text-sm font-semibold text-[#B45309]">{currentPlayer.name}: draw your cards, or skip the draw step.</span>
                 <Button size="sm" onClick={() => act({ type: "drawCards", playerId: currentPlayer.id })} disabled={busy}>
@@ -730,7 +788,7 @@ export default function GamePage() {
       )}
 
       {/* pending Upgrade Master choice */}
-      {state.pendingChoice && state.pendingChoice.type === "umDraw" && (
+      {state.pendingChoice && state.pendingChoice.type === "umDraw" && myChoice && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
           <div className="bg-[#E8E3D3] rounded-xl border-4 border-[#B89C6F] p-4 max-w-md w-full space-y-3 shadow-2xl">
             <h3 className="font-serif font-black text-lg text-black">Gambler's Fortune</h3>
@@ -757,7 +815,7 @@ export default function GamePage() {
       )}
 
       {/* generic pending choice (buff picks, zone picks, event cancels) */}
-      {state.pendingChoice && state.pendingChoice.type === "options" && (
+      {state.pendingChoice && state.pendingChoice.type === "options" && myChoice && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
           <div className="bg-[#E8E3D3] rounded-xl border-4 border-[#B89C6F] p-4 max-w-md w-full space-y-3 shadow-2xl">
             <h3 className="font-serif font-black text-lg text-black">Choose</h3>

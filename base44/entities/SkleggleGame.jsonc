@@ -5,13 +5,34 @@
     "status": {
       "type": "string",
       "enum": [
+        "lobby",
         "active",
         "finished"
+      ],
+      "enumColors": [
+        "yellow",
+        "green",
+        "gray"
       ],
       "default": "active"
     },
     "state": {
       "type": "object"
+    },
+    "code": {
+      "type": "string"
+    },
+    "mode": {
+      "type": "string",
+      "enum": [
+        "hotseat",
+        "online"
+      ],
+      "enumColors": [
+        "blue",
+        "purple"
+      ],
+      "default": "hotseat"
     }
   },
   "required": [

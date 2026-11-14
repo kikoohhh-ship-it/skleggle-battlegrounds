@@ -31,12 +31,28 @@ export async function skCreateGame(config) {
   const r = await base44.functions.invoke("skleggleAction", { type: "createGame", config });
   return r.data;
 }
-export async function skGetState(gameId) {
-  const r = await base44.functions.invoke("skleggleAction", { type: "getState", gameId });
+export async function skGetState(gameId, token) {
+  const r = await base44.functions.invoke("skleggleAction", { type: "getState", gameId, token });
   return r.data;
 }
-export async function skDoAction(gameId, action) {
-  const r = await base44.functions.invoke("skleggleAction", { type: "action", gameId, action });
+export async function skDoAction(gameId, action, token) {
+  const r = await base44.functions.invoke("skleggleAction", { type: "action", gameId, action, token });
+  return r.data;
+}
+export async function skCreateLobby({ hostName, teams, cardsPerTurn }) {
+  const r = await base44.functions.invoke("skleggleAction", { type: "createLobby", hostName, teams, cardsPerTurn });
+  return r.data;
+}
+export async function skJoinLobby(code, name) {
+  const r = await base44.functions.invoke("skleggleAction", { type: "joinLobby", code, name });
+  return r.data;
+}
+export async function skGetLobby(gameId, token) {
+  const r = await base44.functions.invoke("skleggleAction", { type: "getLobby", gameId, token });
+  return r.data;
+}
+export async function skStartGame(gameId, token) {
+  const r = await base44.functions.invoke("skleggleAction", { type: "startGame", gameId, token });
   return r.data;
 }
 export async function skListGames() {
