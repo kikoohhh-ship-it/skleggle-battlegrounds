@@ -66,12 +66,13 @@ export default function DraftPanel({ state, busy, onPick }) {
             >
               <div className="relative bg-[#E8E3D3] m-0.5 rounded border border-[#7D684A]/50 overflow-hidden">
                 {/* sprite only */}
-                <div className="h-32 flex items-center justify-center p-1 pb-4">
+                <div className="h-44 flex items-center justify-center p-1 pb-4">
                   {heroArt(def) ? (
                     <Image
                       src={heroArt(def)}
                       alt={def.name}
-                      className={isSprite(def) ? "max-h-full max-w-full object-contain" : "w-full h-full object-cover object-top"}
+                      fittingType={isSprite(def) ? "fit" : "fill"}
+                      className={isSprite(def) ? "w-full h-full" : "w-full h-full object-cover object-top"}
                       style={isSprite(def) ? { imageRendering: "pixelated" } : undefined}
                     />
                   ) : (
