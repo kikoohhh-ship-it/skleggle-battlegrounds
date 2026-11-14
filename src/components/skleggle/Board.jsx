@@ -417,33 +417,52 @@ export default function Board({ state, highlights, onCell, onHover, selectedId }
                 boxShadow: rings.length ? rings.join(", ") : undefined
               }}
             >
-              <div
-                className={cn(
-                  "rounded-full flex items-center justify-center text-white shadow-lg border-2 transition-all p-[2px] overflow-hidden",
-                  selectedId === p.id && "ring-4 ring-white/90 z-10",
-                  p.underground && "opacity-50"
-                )}
-                style={{
-                  width: CELL - 8,
-                  height: CELL - 8,
-                  background: colorOf(p),
-                  borderColor: "rgba(255,255,255,.85)",
-                  borderStyle: p.underground ? "dashed" : "solid"
-                }}
-              >
-                {p.kind === "hero" && heroDef(state, p)?.art ? (
-                  <Image
-                    src={heroDef(state, p).art}
-                    alt={p.name}
-                    className="w-full h-full rounded-full object-cover object-top bg-black/20"
-                    style={{ imageRendering: "pixelated" }}
-                  />
-                ) : p.kind === "summon" ? (
-                  <Skull className="w-4 h-4" />
-                ) : (
-                  <span className="font-extrabold" style={{ fontSize: 11 }}>{initials(p.name)}</span>
-                )}
-              </div>
+              {p.kind === "hero" && heroDef(state, p)?.sprite ? (
+                <Image
+                  src={heroDef(state, p).art}
+                  alt={p.name}
+                  className={cn("object-contain transition-all", p.underground && "opacity-50")}
+                  style={{
+                    width: CELL - 2,
+                    height: CELL - 2,
+                    marginLeft: -3,
+                    marginTop: -4,
+                    imageRendering: "pixelated",
+                    filter:
+                      selectedId === p.id
+                        ? "drop-shadow(0 0 3px rgba(255,255,255,.95)) drop-shadow(1px 2px 1px rgba(0,0,0,.55))"
+                        : "drop-shadow(1px 2px 1px rgba(0,0,0,.55))"
+                  }}
+                />
+              ) : (
+                <div
+                  className={cn(
+                    "rounded-full flex items-center justify-center text-white shadow-lg border-2 transition-all p-[2px] overflow-hidden",
+                    selectedId === p.id && "ring-4 ring-white/90 z-10",
+                    p.underground && "opacity-50"
+                  )}
+                  style={{
+                    width: CELL - 8,
+                    height: CELL - 8,
+                    background: colorOf(p),
+                    borderColor: "rgba(255,255,255,.85)",
+                    borderStyle: p.underground ? "dashed" : "solid"
+                  }}
+                >
+                  {p.kind === "hero" && heroDef(state, p)?.art ? (
+                    <Image
+                      src={heroDef(state, p).art}
+                      alt={p.name}
+                      className="w-full h-full rounded-full object-cover object-top bg-black/20"
+                      style={{ imageRendering: "pixelated" }}
+                    />
+                  ) : p.kind === "summon" ? (
+                    <Skull className="w-4 h-4" />
+                  ) : (
+                    <span className="font-extrabold" style={{ fontSize: 11 }}>{initials(p.name)}</span>
+                  )}
+                </div>
+              )}
               <div className="h-1.5 mt-0.5 rounded-full bg-black/40 overflow-hidden">
                 <div
                   className="h-full rounded-full transition-all"
