@@ -245,7 +245,8 @@ export const HEROES = [
   {
     id: "ian",
     name: "Ian",
-    art: null,
+    art: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/80a7fee3a_generated_d382403b.png",
+    sprite: true,
     hp: 45,
     movement: 4,
     range: 2,
@@ -258,7 +259,8 @@ export const HEROES = [
   {
     id: "crazy_eyes",
     name: "Crazy Eyes",
-    art: null,
+    art: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/354f81edb_generated_7323eeb8.png",
+    sprite: true,
     hp: 55,
     movement: 3,
     range: 2,
@@ -380,7 +382,8 @@ export const HEROES = [
   {
     id: "apollo",
     name: "Apollo",
-    art: null,
+    art: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/09a8a20d1_generated_70835c6d.png",
+    sprite: true,
     hp: 45,
     movement: 4,
     range: 3,
@@ -393,7 +396,8 @@ export const HEROES = [
   {
     id: "telly",
     name: "Telly",
-    art: null,
+    art: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/c034d7260_generated_1c8ba66e.png",
+    sprite: true,
     hp: 50,
     movement: 3,
     range: 11,
@@ -419,7 +423,8 @@ export const HEROES = [
   {
     id: "c137",
     name: "C-137",
-    art: null,
+    art: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/04dcdfa20_generated_82dae276.png",
+    sprite: true,
     hp: 60,
     movement: 2,
     range: 10,
