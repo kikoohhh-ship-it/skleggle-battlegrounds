@@ -4,7 +4,7 @@ import OpenAI from 'npm:openai@6.45.0';
 // Fixed, bounded prompt catalog — the caller only names a hero id.
 const PROMPTS = {
   camo:
-    "8-bit pixel art character sprite, single standalone full-body figure centered: an original chameleon commando, green and brown mottled camouflaged skin, large turreted eyes, curling striped tail, tactical vest and boots, compact rifle slung, alert crouched stance. Chunky large pixels, limited flat palette, crisp dark outline, front facing, no ground, no shadow, no text, transparent background.",
+    "8-bit pixel art character sprite, single standalone full-body figure centered: an original chameleon cowboy, mottled green and brown camouflaged reptilian skin, large turreted eyes, curling striped tail, wide-brimmed tan cowboy hat, dusty poncho and gun belt, revolver in holster, lit cigarette in the corner of his mouth with a small curl of smoke, relaxed gunslinger stance. Chunky large pixels, limited flat palette, crisp dark outline, front facing, no ground, no shadow, no text, transparent background.",
   ian:
     "8-bit pixel art character sprite, single standalone full-body figure centered: an original bare-handed Viking brawler with long spiky golden-blonde hair sparking with electric blue lightning, fur and leather Viking armor, studded bracers, no shield and no weapon, crackling electrical energy around both fists raised in a confident heroic stance. Chunky large pixels, limited flat palette, crisp dark outline, front facing, no ground, no shadow, no held objects, no text, transparent background.",
   telly:

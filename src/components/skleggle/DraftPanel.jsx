@@ -61,20 +61,17 @@ export default function DraftPanel({ state, busy, onPick }) {
               key={def.id}
               disabled={!clickable}
               onClick={() => onPick(def.id)}
-              className={"text-left rounded-lg overflow-hidden border-2 " + (clickable ? "border-[#7D684A] hover:scale-[1.02] hover:border-[#3C5885] transition-transform" : "border-[#7D684A]/30 opacity-40 cursor-not-allowed")}
+              className={"group relative text-left rounded-lg overflow-hidden border-2 " + (clickable ? "border-[#7D684A] hover:border-[#3C5885]" : "border-[#7D684A]/30 opacity-40 cursor-not-allowed")}
               style={{ background: "#B89C6F" }}
             >
-              <div className="bg-[#E8E3D3] m-0.5 rounded border border-[#7D684A]/50">
-                <div className="px-1.5 py-1 font-serif font-black text-black text-xs flex justify-between">
-                  <span>{def.name}</span>
-                  {!inPool && <span className="text-[9px] text-[#7B4E8C]">drafted</span>}
-                </div>
-                <div className={isSprite(def) ? "h-24 p-1" : "h-20"}>
+              <div className="relative bg-[#E8E3D3] m-0.5 rounded border border-[#7D684A]/50 overflow-hidden">
+                {/* sprite only */}
+                <div className="h-32 flex items-center justify-center p-1 pb-4">
                   {heroArt(def) ? (
                     <Image
                       src={heroArt(def)}
                       alt={def.name}
-                      className={isSprite(def) ? "w-full h-full object-contain" : "w-full h-full object-cover object-top"}
+                      className={isSprite(def) ? "max-h-full max-w-full object-contain" : "w-full h-full object-cover object-top"}
                       style={isSprite(def) ? { imageRendering: "pixelated" } : undefined}
                     />
                   ) : (
@@ -83,27 +80,38 @@ export default function DraftPanel({ state, busy, onPick }) {
                     </div>
                   )}
                 </div>
-                <div className="flex flex-wrap gap-1 px-1.5 py-1">
-                  {[
-                    [Heart, def.hp + "hp"],
-                    [Footprints, "M" + def.movement],
-                    [Crosshair, "R" + def.range],
-                    [Swords, def.baDamage.type === "fixed" ? "BA" + def.baDamage.value : def.baDamage.type === "dice" ? "BA" + (def.baDamage.count || 1) + "d" + (def.baDamage.mult || 1) : ""],
-                    [Shield, "A" + (def.armor || 0)],
-                    [Clock, "T" + def.tactical.cooldown + "/U" + def.ultimate.cooldown]
-                  ].map(([Icon, label], i) => (
-                    <span key={i} className="flex items-center gap-0.5 bg-[#C8B58F] rounded px-1 text-[10px] font-bold text-black border border-[#7D684A]">
-                      <Icon className="w-2.5 h-2.5" />
-                      {label}
-                    </span>
-                  ))}
+                <div className="absolute bottom-0 inset-x-0 bg-[#8B4513]/85 text-white font-serif font-black text-[11px] text-center leading-4 truncate px-1">
+                  {def.name}
                 </div>
-                <div className="px-1.5 pb-1.5 text-[10px] leading-snug text-black/80">
-                  <b className="text-[#3C5885]">(P)</b> {def.passive.text}
-                  <br />
-                  <b className="text-[#7B4E8C]">(T)</b> {def.tactical.text}
-                  <br />
-                  <b className="text-[#3C5885]">(U)</b> {def.ultimate.text}
+
+                {/* descriptions revealed on hover */}
+                <div className="absolute inset-0 hidden group-hover:flex flex-col bg-[#E8E3D3] p-1.5 overflow-y-auto">
+                  <div className="font-serif font-black text-black text-xs flex justify-between items-baseline">
+                    <span className="truncate">{def.name}</span>
+                    {!inPool && <span className="text-[9px] text-[#7B4E8C] shrink-0">drafted</span>}
+                  </div>
+                  <div className="flex flex-wrap gap-1 pt-1">
+                    {[
+                      [Heart, def.hp + "hp"],
+                      [Footprints, "M" + def.movement],
+                      [Crosshair, "R" + def.range],
+                      [Swords, def.baDamage.type === "fixed" ? "BA" + def.baDamage.value : def.baDamage.type === "dice" ? "BA" + (def.baDamage.count || 1) + "d" + (def.baDamage.mult || 1) : ""],
+                      [Shield, "A" + (def.armor || 0)],
+                      [Clock, "T" + def.tactical.cooldown + "/U" + def.ultimate.cooldown]
+                    ].map(([Icon, label], i) => (
+                      <span key={i} className="flex items-center gap-0.5 bg-[#C8B58F] rounded px-1 text-[10px] font-bold text-black border border-[#7D684A]">
+                        <Icon className="w-2.5 h-2.5" />
+                        {label}
+                      </span>
+                    ))}
+                  </div>
+                  <div className="pt-1 text-[9px] leading-tight text-black/80">
+                    <b className="text-[#3C5885]">(P)</b> {def.passive.text}
+                    <br />
+                    <b className="text-[#7B4E8C]">(T)</b> {def.tactical.text}
+                    <br />
+                    <b className="text-[#3C5885]">(U)</b> {def.ultimate.text}
+                  </div>
                 </div>
               </div>
             </button>

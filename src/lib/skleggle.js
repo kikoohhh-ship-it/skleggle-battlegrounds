@@ -124,7 +124,7 @@ export function heroDef(state, piece) {
 // current transparent sprite art — read live so games already in progress pick
 // up art updates too (their saved catalog still holds the older images)
 export const SPRITE_ART = {
-  camo: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/29b9ca20f_generated_1bc17842.png",
+  camo: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/731f71153_generated_e38017b1.png",
   ian: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/fe4626212_generated_e8fb06bb.png",
   c137: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/f3b2b5f12_generated_de2ae2fe.png",
   crazy_eyes: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/354f81edb_generated_7323eeb8.png",
