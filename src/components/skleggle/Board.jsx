@@ -468,7 +468,7 @@ export default function Board({ state, highlights, onCell, onHover, selectedId }
                   className="h-full rounded-full transition-all"
                   style={{
                     width: Math.max(0, Math.min(100, (p.hp / p.maxHp) * 100)) + "%",
-                    background: p.hp / p.maxHp > 0.5 ? "#4ADE80" : p.hp / p.maxHp > 0.25 ? "#FACC15" : "#F87171"
+                    background: colorOf(p)
                   }}
                 />
               </div>
