@@ -330,6 +330,21 @@ export function blackjackRoll(K, s, hero) {
   return r;
 }
 
+// Too Cool for School: one ultimate token per unique enemy damaged this turn
+function tooCoolToken(K, s, hero, target) {
+  if (!hero || hero.kind !== "hero" || !hasUpgrade(hero, "too_cool") || !target) return;
+  hero.flags.tcHits = hero.flags.tcHits || [];
+  if (hero.flags.tcHits.includes(target.id)) return;
+  hero.flags.tcHits.push(target.id);
+  hero.ultimateTokens += 1;
+  K.log(s, `Too Cool for School — ${hero.name} gains 1 ultimate token for damaging a new enemy.`);
+}
+
+// a punch damages an enemy too, so it feeds the same upgrade
+export function afterPunch(K, s, hero, target) {
+  tooCoolToken(K, s, hero, target);
+}
+
 // everything that happens after a basic attack lands
 export function afterBasicAttack(K, s, hero, target, dmg) {
   if (!hero || hero.kind !== "hero") return;
@@ -337,14 +352,7 @@ export function afterBasicAttack(K, s, hero, target, dmg) {
     hero.flags.warming = (hero.flags.warming || 0) + 1;
     K.log(s, `${hero.name} is Warming Up — +${hero.flags.warming} basic attack damage.`);
   }
-  if (hasUpgrade(hero, "too_cool") && target) {
-    hero.flags.tcHits = hero.flags.tcHits || [];
-    if (!hero.flags.tcHits.includes(target.id)) {
-      hero.flags.tcHits.push(target.id);
-      hero.ultimateTokens += 1;
-      K.log(s, `Too Cool for School — ${hero.name} gains 1 ultimate token for damaging a new enemy.`);
-    }
-  }
+  tooCoolToken(K, s, hero, target);
   if (!target || !target.alive) return;
   if (hasUpgrade(hero, "better_luck_next_time") && target.kind === "hero") {
     if (hero.flags.blTarget === target.id) {

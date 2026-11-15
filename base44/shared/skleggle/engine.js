@@ -323,9 +323,9 @@ function heal(s, ref, amount) {
   if (p.hp !== before) log(s, `${p.name} heals ${p.hp - before} HP (${p.hp}/${p.maxHp}).`);
 }
 
-function teleportTo(s, piece, pos) {
+function teleportTo(s, piece, pos, ignoreLock) {
   const lock = (piece.effects || []).find((e) => e.kind === "zoneLock");
-  if (lock && zoneAt(pos.x, pos.y) !== lock.zone) {
+  if (lock && !ignoreLock && zoneAt(pos.x, pos.y) !== lock.zone) {
     log(s, `${piece.name} is locked in Zone ${lock.zone} and cannot be moved out of it.`);
     return;
   }
@@ -385,6 +385,25 @@ function randomFreeInZone(s, z) {
   }
   if (!squares.length) return null;
   return squares[Math.floor(Math.random() * squares.length)];
+}
+
+// distinct random squares inside one zone — used when several characters are
+// placed there together (Round Em Up)
+function randomSquaresInZone(s, z, count) {
+  const squares = [];
+  for (let x = 0; x < BOARD_W; x++) {
+    for (let y = 0; y < BOARD_H; y++) {
+      if (zoneAt(x, y) !== z) continue;
+      if (!buildingAt(s, x, y) && !wallRecordAt(s, x, y)) squares.push({ x, y });
+    }
+  }
+  for (let i = squares.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const tmp = squares[i];
+    squares[i] = squares[j];
+    squares[j] = tmp;
+  }
+  return squares.slice(0, Math.max(0, count));
 }
 
 function summonUnit(s, owner, defKey, pos) {
@@ -2016,6 +2035,8 @@ function doPunch(s, action) {
   }
   log(s, `${piece.name} punches ${target.name}!`);
   applyDamage(s, t.ref, dmg, "punch", { kind: piece.kind, id: piece.id }, `${piece.name}'s punch`);
+  // Too Cool for School counts punches as damaging a new enemy too
+  UP.afterPunch(TK, s, piece, target);
   // Ian's Shockwave Punch
   if (def && def.id === "ian" && isAliveRef(s, t.ref)) {
     allPieces(s).forEach((q) => {
@@ -2330,6 +2351,7 @@ const TK = {
   addEffect,
   randomFreeNear,
   randomFreeInZone,
+  randomSquaresInZone,
   drawFromDeck: drawCardFromDeck,
   killPiece,
   respawn,

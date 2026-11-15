@@ -203,7 +203,55 @@ export default function Board({ state, highlights, onCell, onHover, selectedId }
             </div>
           ))}
           {/* active Zone of Healing — glowing green boundary */}
-          {state.objects.filter((o) => o.type === "healing_zone").map((o) => {
+          {/* Race Against Time — yellow glow around its zone */}
+          {state.objects.filter((o) => o.type === "race").map((o) => {
+            const zl = ZONE_LIST.find((q) => q.z === o.zone);
+            if (!zl) return null;
+            return (
+              <div
+                key={"race" + o.id}
+                className="absolute pointer-events-none animate-pulse"
+                style={{
+                  left: zl.x0 * CELL,
+                  top: zl.y0 * CELL,
+                  width: 8 * CELL,
+                  height: 8 * CELL,
+                  border: "4px solid #FDE047",
+                  boxShadow: "0 0 30px 10px rgba(250,204,21,.75), inset 0 0 70px rgba(250,204,21,.22)",
+                  background: "rgba(250,204,21,.08)",
+                  borderRadius: 6
+                }}
+              >
+                <div className="absolute top-2 left-1/2 -translate-x-1/2 flex items-center gap-1 text-amber-950 font-bold text-sm px-2 py-0.5 rounded-full bg-yellow-300 shadow whitespace-nowrap">
+                  <Flame className="w-3.5 h-3.5" /> RACE AGAINST TIME
+                </div>
+              </div>
+            );
+          })}
+          {/* Pop-up Shop — marker on the square it appears on */}
+          {state.objects.filter((o) => o.type === "shop" && !o.used).map((o) => (
+            <div
+              key={"shop" + o.id}
+              className="absolute pointer-events-none flex items-center justify-center animate-pulse"
+              style={{
+                left: o.x * CELL + 2,
+                top: o.y * CELL + 2,
+                width: CELL - 4,
+                height: CELL - 4,
+                background: "linear-gradient(145deg, #FDE68A, #D97706)",
+                border: "2px solid #92400E",
+                borderRadius: 6,
+                boxShadow: "0 0 16px 4px rgba(217,119,6,.9)"
+              }}
+            >
+              <span style={{ fontSize: 18, lineHeight: 1 }}>🏪</span>
+              <span className="absolute -top-2 left-1/2 -translate-x-1/2 text-[6px] font-black bg-amber-900 text-white px-1 rounded whitespace-nowrap">
+                SHOP
+              </span>
+            </div>
+          ))}
+          {/* Zone of Healing — glows only while its one-round window is open */}
+          {state.objects.filter((o) => o.type === "healing_zone" && !o.healingOver && !o.lockLifted).map((o) => {
             const zl = ZONE_LIST.find((q) => q.z === o.zone);
             if (!zl) return null;
             return (

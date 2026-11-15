@@ -207,23 +207,24 @@ export const EVENT_EFFECTS = {
 
   round_em_up(K, s) {
     const z = K.roll(s);
-    const spot = K.randomFreeInZone(s, z);
-    K.log(s, `Round Em Up — rolled ${z}, everyone is pulled into Zone ${z}.`);
-    if (!spot) {
+    const pieces = K.allPieces(s).filter((p) => p.alive && p.pos);
+    const spots = K.randomSquaresInZone(s, z, pieces.length);
+    K.log(s, `Round Em Up — rolled ${z}. Every character is dragged into Zone ${z}.`);
+    if (!spots.length || !pieces.length) {
       K.log(s, "There is no free square in that zone.");
       s.discard.push("round_em_up");
       return;
     }
-    const owner = drawerId(s);
-    const start = s.players.findIndex((p) => p.id === owner);
-    for (let i = 0; i < s.players.length; i++) {
-      const p = s.players[(start + i) % s.players.length];
-      teamHeroes(s, p.id).forEach((h) => {
-        K.teleportTo(s, h, { x: spot.x, y: spot.y });
-        K.addEffect(s, h, { kind: "zoneLock", zone: z, untilOwnTurnStartOf: p.id });
-        K.log(s, `${h.name} is moved into Zone ${z} and must stay there.`);
-      });
-    }
+    // this event overrides every other active event: its own zone rule replaces
+    // whatever lock (healing zone, earlier Round Em Up) was already in place
+    pieces.forEach((p, i) => {
+      const spot = spots[i % spots.length];
+      K.teleportTo(s, p, spot, true);
+      if (!p.alive || !p.pos) return;
+      p.effects = (p.effects || []).filter((e) => e.kind !== "zoneLock");
+      K.addEffect(s, p, { kind: "zoneLock", zone: z, untilOwnTurnStartOf: p.playerId });
+      K.log(s, `${p.name} is placed on (${spot.x}, ${spot.y}) and must stay in Zone ${z}.`);
+    });
     s.discard.push("round_em_up");
   },
 
@@ -531,8 +532,9 @@ export const EVENT_EFFECTS = {
 
   zone_of_healing(K, s) {
     const z = K.roll(s);
-    (s.objects || []).push({ id: "o" + s.nextId++, type: "healing_zone", zone: z, lockLifted: false });
-    K.log(s, `Zone of Healing — Zone ${z}. Heroes who reach it heal 4 hp, but must stay until a hero dies there or until they roll a 6 at the start of their turn.`);
+    // the healing and fresh-lock window lasts one round — until the drawer's next turn
+    (s.objects || []).push({ id: "o" + s.nextId++, type: "healing_zone", zone: z, lockLifted: false, healsUntil: drawerId(s) });
+    K.log(s, `Zone of Healing — Zone ${z}. For this round, heroes who reach it heal 4 hp and are locked in. After that it is just a zone: no healing, no lock.`);
     // characters already standing in the zone are locked in as well
     K.allPieces(s).forEach((p) => {
       if (!p.alive || !p.pos || K.zoneAt(p.pos.x, p.pos.y) !== z) return;
@@ -779,7 +781,7 @@ export function onEnterBoardObject(K, s, piece) {
       }
       if (o.reached.length >= s.players.filter((p) => !p.eliminated).length) s.objects = s.objects.filter((q) => q.id !== o.id);
     }
-    if (o.type === "healing_zone" && !o.lockLifted && K.zoneAt(piece.pos.x, piece.pos.y) === o.zone) {
+    if (o.type === "healing_zone" && !o.lockLifted && !o.healingOver && K.zoneAt(piece.pos.x, piece.pos.y) === o.zone) {
       if (!(piece.effects || []).some((e) => e.kind === "zoneLock" && e.fromHealZone)) {
         K.heal(s, { kind: piece.kind, id: piece.id }, 4);
         // the lock lasts until a character dies in the zone (or a 6 releases them)
@@ -795,6 +797,11 @@ export function boardEventsTurnStart(K, s, player) {
   (s.objects || []).forEach((o) => {
     if (o.untilOwnTurnStartOf === player.id && (o.type === "shop" || o.type === "party")) {
       o.expired = true;
+    }
+    // Zone of Healing: one round of healing and fresh locks, then the zone is inert
+    if (o.type === "healing_zone" && !o.healingOver && o.healsUntil === player.id) {
+      o.healingOver = true;
+      K.log(s, "The Zone of Healing's first round is over — no more healing or new locks. Anyone still locked stays that way until a hero dies in the zone.");
     }
   });
   s.objects = (s.objects || []).filter((o) => !o.expired);
