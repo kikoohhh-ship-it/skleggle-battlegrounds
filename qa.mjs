@@ -199,12 +199,15 @@ let s = ctx.s;
   check("swap meet: asks which of mine trades", !!pc && pc.meta.eventId === "swap_meet" && pc.meta.step === "mine", JSON.stringify(pc && pc.meta));
   s = ctx.tryStep({ type: "chooseOption", playerId: "p0", choiceKey: rudy.id }).state;
   pc = s.pendingChoice;
+  check("swap meet: asks which upgrade you give up", !!pc && pc.meta.step === "which" && pc.options.length === 1, JSON.stringify(pc && pc.meta));
+  s = ctx.tryStep({ type: "chooseOption", playerId: "p0", choiceKey: "dig_deep" }).state;
+  pc = s.pendingChoice;
   const labels = pc && pc.options ? pc.options.map((o) => o.label).join(" | ") : "";
   check("swap meet: lists every enemy upgrade", !!pc && pc.options.length === 2 && /Longshot/.test(labels) && /Big Boned/.test(labels), labels);
   const steal = pc.options.find((o) => /Big Boned/.test(o.label));
   s = ctx.tryStep({ type: "chooseOption", playerId: "p0", choiceKey: steal.key }).state;
-  check("swap meet: takes the chosen upgrade", rudy.upgrades.includes("big_boned"), JSON.stringify(rudy.upgrades));
-  check("swap meet: hands over the chosen upgrade", grigri.upgrades.includes("dig_deep"), JSON.stringify(grigri.upgrades));
+  check("swap meet: takes the chosen upgrade", (s.heroes[rudy.id].upgrades || []).includes("big_boned"), JSON.stringify(s.heroes[rudy.id].upgrades));
+  check("swap meet: hands over the chosen upgrade", (s.heroes[grigri.id].upgrades || []).includes("dig_deep"), JSON.stringify(s.heroes[grigri.id].upgrades));
 }
 
 const failed = checks.filter((c) => !c.ok).length;
