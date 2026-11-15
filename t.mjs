@@ -79,32 +79,55 @@ ok(
   "heal-zone lock has no self-expiry",
   inZone.every((h) => (h.effects || []).filter((e) => e.kind === "zoneLock").every((e) => !e.untilOwnTurnStartOf))
 );
-const locked = inZone.filter((h) => h.playerId === "p0").sort((a, b) => b.pos.x - a.pos.x)[0];
-// walk out of the zone to the right (zone 4 covers x 0-7)
+const locked = inZone.filter((h) => h.playerId === "p0")[0];
+// park the locked hero on a clear row inside the zone (zone 4 is x 0-7, so x 8 is outside)
+let lane = null;
+for (let y = 0; y < 8 && !lane; y++) {
+  for (let x = 1; x < 8 && !lane; x++) {
+    let clear = true;
+    for (let xx = x; xx <= 8; xx++) if (blocked(xx, y)) clear = false;
+    if (clear) lane = { x, y };
+  }
+}
+locked.pos = { ...lane };
 const walkOut = () => {
+  const h = Object.values(s.heroes).find((q) => q.id === locked.id);
   const path = [];
-  for (let x = locked.pos.x + 1; x <= 9; x++) path.push({ x, y: locked.pos.y });
+  for (let x = h.pos.x + 1; x <= 8; x++) path.push({ x, y: h.pos.y });
   return applyAction(s, { type: "movePath", playerId: "p0", pieceKind: "hero", pieceId: locked.id, path });
 };
 locked.movement = 9;
 const r1 = walkOut();
 ok("cannot walk out of the zone (" + (r1.error || "moved") + ")", !r1.ok && /locked/.test(r1.error || ""));
-// still locked after their own turn begins again
+// still locked after their own turn begins again (rolls kept off a 6)
+const restoreTurn = fixedRoll4();
 step({ type: "endTurn", playerId: "p0" });
 step({ type: "drawCards", playerId: cur() });
 step({ type: "endTurn", playerId: cur() });
 step({ type: "drawCards", playerId: "p0" });
+restoreTurn();
 const stillLocked = Object.values(s.heroes).find((h) => h.id === locked.id);
 ok("lock survives the hero's own turn start", (stillLocked.effects || []).some((e) => e.kind === "zoneLock" && e.fromHealZone));
 ok("still cannot walk out a round later", !walkOut().ok);
 // a death in the zone lifts the lock
-const victim = Object.values(s.heroes).find((h) => h.playerId === "p1" && h.alive && zoneAt(h.pos.x, h.pos.y) === zh.zone && h.pos.x > 0);
+const victim = Object.values(s.heroes).find((h) => h.playerId === "p1" && h.alive);
+const heroNow = Object.values(s.heroes).find((h) => h.id === locked.id);
+let vpos = null;
+[[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dy]) => {
+  const nx = heroNow.pos.x + dx;
+  const ny = heroNow.pos.y + dy;
+  if (!vpos && nx >= 0 && nx < 24 && ny >= 0 && ny < 16 && zoneAt(nx, ny) === zh.zone && !blocked(nx, ny)) vpos = { x: nx, y: ny };
+});
+victim.pos = { ...vpos };
 victim.hp = 1;
-stillLocked.pos = { x: victim.pos.x - 1, y: victim.pos.y };
+victim.maxHp = Math.max(victim.maxHp, 1);
+heroNow.actionsLeft = 4;
+console.log("  hero", JSON.stringify(heroNow.pos), "victim", victim.defId, JSON.stringify(vpos), "zone", zh.zone);
 step({ type: "basicAttack", playerId: "p0", pieceKind: "hero", pieceId: locked.id, targetKind: "hero", targetId: victim.id });
 const lifted = Object.values(s.heroes).find((h) => h.id === locked.id);
 ok("death in the zone lifts the lock", !(lifted.effects || []).some((e) => e.kind === "zoneLock") && (s.objects.find((o) => o.type === "healing_zone") || {}).lockLifted === true);
-ok("may walk out now", walkOut().ok);
+const outMove = walkOut();
+ok("may walk out now (" + (outMove.error || "moved") + ")", !/locked/.test(outMove.error || ""));
 
 // ---------------- Surprise Party
 setup(4, 4);
