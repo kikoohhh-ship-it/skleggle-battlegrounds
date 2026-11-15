@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Skull, Flame, Heart, Plus, Minus, Maximize } from "lucide-react";
+import { Skull, Flame, Heart, Plus, Minus, Maximize, Wind } from "lucide-react";
 import { BOARD_W, BOARD_H, CELL, ZONE_COLORS, zoneAt, k, initials, statuses, losBlocked, heroDef, heroArt, isSprite } from "@/lib/skleggle";
 import { Image } from "@/components/ui/image";
 import { cn } from "@/lib/utils";
@@ -336,6 +336,31 @@ export default function Board({ state, highlights, onCell, onHover, selectedId }
               }}
             />
           ))}
+          {/* gas leak — green gas hanging over the affected zones */}
+          {state.objects
+            .filter((o) => o.type === "gas")
+            .map((o) =>
+              ZONE_LIST.filter((zl) => (o.zones || []).includes(zl.z)).map((zl) => (
+                <div
+                  key={o.id + "-" + zl.z}
+                  className="absolute pointer-events-none animate-pulse"
+                  style={{
+                    left: zl.x0 * CELL,
+                    top: zl.y0 * CELL,
+                    width: 8 * CELL,
+                    height: 8 * CELL,
+                    background: "radial-gradient(circle at 50% 50%, rgba(34,197,94,.42), rgba(21,128,61,.22))",
+                    border: "3px dashed rgba(22,163,74,.9)",
+                    boxShadow: "inset 0 0 90px rgba(22,163,74,.45)",
+                    borderRadius: 6
+                  }}
+                >
+                  <div className="absolute top-2 left-1/2 -translate-x-1/2 flex items-center gap-1 text-white font-bold text-sm px-2 py-0.5 rounded-full bg-green-800/95 shadow whitespace-nowrap">
+                    <Wind className="w-3.5 h-3.5" /> GAS LEAK
+                  </div>
+                </div>
+              ))
+            )}
           {/* smoke */}
           {state.objects.filter((o) => o.type === "smoke").map((o) => (
             <div

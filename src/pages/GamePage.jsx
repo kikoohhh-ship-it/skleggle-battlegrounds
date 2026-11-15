@@ -44,6 +44,7 @@ export default function GamePage() {
   const [mode, setMode] = useState(null);
   const [hover, setHover] = useState(null);
   const [placeSel, setPlaceSel] = useState(null);
+  const [dismissedAnn, setDismissedAnn] = useState(null);
 
   const token = seatTokenFor(id);
   const [meta, setMeta] = useState({ mode: "hotseat", you: null, code: "" });
@@ -631,6 +632,18 @@ export default function GamePage() {
             {state.players.find((pl) => pl.id === state.pendingPos.playerId)?.name}: {state.pendingPos.prompt}
           </span>
         )}
+        {state.phase === "playing" &&
+          currentPlayer &&
+          Object.values(state.heroes)
+            .filter((h) => h.alive && h.playerId === currentPlayer.id && (h.upgrades || []).includes("rival"))
+            .map((h) => {
+              const rv = state.heroes[(h.flags || {}).rivalId];
+              return (
+                <span key={"rival" + h.id} className="text-sm font-bold text-white bg-fuchsia-700 rounded-full px-3 py-0.5 shadow">
+                  {h.name}'s rival: {rv ? rv.name : "none"} (+3)
+                </span>
+              );
+            })}
         {mode && mode.type === "wallPick" && selPiece && (
           <Button
             size="sm"
@@ -827,6 +840,27 @@ export default function GamePage() {
                 </Button>
               ))}
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* event announcement — a change to the whole board nobody should miss */}
+      {state.announcement && dismissedAnn !== state.announcement.id && (
+        <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
+          <div className="bg-[#E8E3D3] rounded-xl border-4 border-[#B89C6F] p-5 max-w-md w-full space-y-3 shadow-2xl text-center">
+            <h3 className="font-serif font-black text-xl text-black">{state.announcement.title}</h3>
+            <p className="text-xs text-black/70">{state.announcement.text}</p>
+            <div className="space-y-2">
+              {(state.announcement.rows || []).map((r, i) => (
+                <div key={i} className="flex items-center justify-between gap-2 bg-[#F5EFDF] border-2 border-[#7D684A] rounded-lg px-3 py-2">
+                  <span className="font-serif font-bold text-sm text-black text-left">{r.name}</span>
+                  <span className="text-xs font-bold text-black/80">
+                    {r.from} <span className="text-[#7D684A]">→</span> <span className="text-[#B45309]">{r.to}</span>
+                  </span>
+                </div>
+              ))}
+            </div>
+            <Button onClick={() => setDismissedAnn(state.announcement.id)}>Got it</Button>
           </div>
         </div>
       )}

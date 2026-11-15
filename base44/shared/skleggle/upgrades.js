@@ -288,7 +288,10 @@ export function baBonus(K, s, hero, target, dist) {
       K.log(s, `Stopping Power — rolled ${r}, +3 basic attack damage.`);
     }
   }
-  if (hasUpgrade(hero, "rival") && target && hero.flags && hero.flags.rivalId === target.id) b += 3;
+  if (hasUpgrade(hero, "rival") && target && hero.flags && hero.flags.rivalId === target.id) {
+    b += 3;
+    K.log(s, `Rival — ${target.name} is ${hero.name}'s rival, so the blow lands +3 harder.`);
+  }
   if (hasUpgrade(hero, "bionic_fear") && target && K.cheb(hero.pos, target.pos) <= 2) b += 2;
   if (hasUpgrade(hero, "temper_tantrum")) b += hero.hp > hero.maxHp / 2 ? 2 : 4;
   if (hasUpgrade(hero, "sore_winner") && hero.hp > hero.maxHp / 2) b += 2;
@@ -397,13 +400,17 @@ export function afterBasicAttack(K, s, hero, target, dmg) {
     });
   }
   if (hasUpgrade(hero, "scatterbrained")) {
+    // only enemies the blow could legally reach: inside the hero's basic attack
+    // range, in line of sight, and not hidden
     const range = K.effRange(s, hero);
     K.allPieces(s).forEach((q) => {
       if (q.playerId === hero.playerId || q.id === target.id || !q.pos) return;
-      if (K.cheb(hero.pos, q.pos) <= range) {
-        K.log(s, `Scatterbrained — the blow also reaches ${q.name}.`);
-        K.applyDamage(s, { kind: q.kind, id: q.id }, dmg, "basic", { kind: "hero", id: hero.id }, "Scatterbrained");
-      }
+      if (q.kind === "hero" && q.underground) return;
+      if ((q.effects || []).some((e) => e.kind === "invisible")) return;
+      if (K.cheb(hero.pos, q.pos) > range) return;
+      if (K.losBlocked(s, hero.pos, q.pos, false)) return;
+      K.log(s, `Scatterbrained — the blow also reaches ${q.name}.`);
+      K.applyDamage(s, { kind: q.kind, id: q.id }, dmg, "basic", { kind: "hero", id: hero.id }, "Scatterbrained");
     });
   }
   if (hasUpgrade(hero, "fiery_personality")) {
@@ -798,6 +805,12 @@ function applyEquipEffect(K, s, hero, cardId) {
       return;
     }
   }
+  // Dig Deeper: the extra action applies to this turn as well when the card is
+  // picked up mid-turn
+  if (cardId === "dig_deeper" && s.turn && s.players[s.turn.playerIndex] && s.players[s.turn.playerIndex].id === hero.playerId) {
+    hero.actionsLeft += 1;
+    K.log(s, `${hero.name} digs deeper — +1 action this turn too.`);
+  }
   K.log(s, `${hero.name} equips "${UPGRADE_CATALOG[cardId].name}" (${upgradeCount(hero)}/${slots(hero)} slots).`);
 }
 
@@ -915,4 +928,162 @@ export function applyItemTargetChoice(K, s, action) {
   const pc = s.pendingChoice;
   s.pendingChoice = null;
   return useItem(K, s, { ...action, pieceId: pc.meta.heroId, itemId: pc.meta.itemId, targetId: action.choiceKey });
+}
+
+// ---------------------------------------------------------------- Traitor Joe's Quartermaster
+// Before Traitor Joe's turn begins he may rearrange every upgrade and item on
+// his team. The arrangement only lasts that turn — when it ends, everyone gets
+// their own cards back.
+
+function teamSnapshot(s, playerId) {
+  const snap = {};
+  Object.values(s.heroes).forEach((h) => {
+    if (h.alive && h.playerId === playerId) snap[h.id] = { upgrades: [...(h.upgrades || [])], items: [...(h.items || [])] };
+  });
+  return snap;
+}
+
+function movePrompt(K, s) {
+  const qm = s.qm;
+  const pc = s.pendingChoice;
+  const team = Object.values(s.heroes).filter((h) => h.alive && h.playerId === qm.playerId);
+  const options = [];
+  team.forEach((h) => {
+    (h.upgrades || []).forEach((c, i) => options.push({ key: `u|${h.id}|${i}`, label: `${h.name}: ${cardName(c)}` }));
+    (h.items || []).forEach((c, i) => options.push({ key: `i|${h.id}|${i}`, label: `${h.name}: ${cardName(c)} (item)` }));
+  });
+  options.push({ key: "done", label: "Done rearranging" });
+  pc.prompt = "Quartermaster — which card do you want to move?";
+  pc.options = options;
+  pc.meta = { about: "quartermaster", step: "pick" };
+  return null;
+}
+
+export function quartermasterPrompt(K, s, player) {
+  const joe = Object.values(s.heroes).find((h) => h.alive && h.playerId === player.id && h.defId === "traitor_joe");
+  if (!joe) return;
+  const team = Object.values(s.heroes).filter((h) => h.alive && h.playerId === player.id);
+  const cards = team.reduce((n, h) => n + (h.upgrades || []).length + (h.items || []).length, 0);
+  if (team.length < 2 || cards < 1) return;
+  s.qm = { playerId: player.id, snapshot: teamSnapshot(s, player.id) };
+  s.pendingChoice = {
+    type: "options",
+    playerId: player.id,
+    prompt: `${joe.name}'s Quartermaster — rearrange the upgrades and items on your team before the turn begins?`,
+    options: [
+      { key: "keep", label: "Leave them as they are" },
+      { key: "move", label: "Rearrange cards" }
+    ],
+    meta: { about: "quartermaster", step: "start" }
+  };
+  K.log(s, `${joe.name}'s Quartermaster offers to rearrange the team's upgrades and items.`);
+}
+
+export function applyQuartermasterChoice(K, s, action) {
+  const pc = s.pendingChoice;
+  const qm = s.qm;
+  if (!qm) {
+    s.pendingChoice = null;
+    return null;
+  }
+  if (pc.meta.step === "start") {
+    if (action.choiceKey === "keep") {
+      s.pendingChoice = null;
+      s.qm = null;
+      K.log(s, "The Quartermaster leaves the team's cards alone.");
+      return null;
+    }
+    return movePrompt(K, s);
+  }
+  if (pc.meta.step === "pick") {
+    if (action.choiceKey === "done") {
+      s.pendingChoice = null;
+      K.log(s, "The Quartermaster finishes rearranging.");
+      return null;
+    }
+    const [kind, holderId, idxRaw] = action.choiceKey.split("|");
+    const holder = s.heroes[holderId];
+    const list = holder ? (kind === "u" ? holder.upgrades : holder.items) : null;
+    const cardId = list ? list[Number(idxRaw)] : null;
+    if (!cardId) {
+      s.pendingChoice = null;
+      return "That card is gone.";
+    }
+    const team = Object.values(s.heroes).filter((h) => h.alive && h.playerId === qm.playerId);
+    const targets = team.filter((h) => {
+      if (h.id === holderId) return false;
+      if (kind === "u") return (h.upgrades || []).length + 1 <= slots(h);
+      return (h.items || []).length < MAX_ITEMS;
+    });
+    if (!targets.length) {
+      K.log(s, `Nobody else on the team has room for ${cardName(cardId)}.`);
+      return movePrompt(K, s);
+    }
+    pc.prompt = `Quartermaster — who takes ${cardName(cardId)} from ${holder.name}?`;
+    pc.options = targets.map((h) => ({ key: `to|${h.id}`, label: h.name })).concat([{ key: "back", label: "Pick a different card" }]);
+    pc.meta = { about: "quartermaster", step: "target", kind, holderId, cardId };
+    return null;
+  }
+  if (pc.meta.step === "target") {
+    if (action.choiceKey === "back") return movePrompt(K, s);
+    const to = s.heroes[action.choiceKey.split("|")[1]];
+    const from = s.heroes[pc.meta.holderId];
+    const { kind, cardId } = pc.meta;
+    if (!to || !from) {
+      s.pendingChoice = null;
+      return "That hero is gone.";
+    }
+    const list = kind === "u" ? from.upgrades : from.items;
+    const at = list.indexOf(cardId);
+    if (at === -1) return movePrompt(K, s);
+    list.splice(at, 1);
+    if (kind === "u") {
+      to.upgrades = to.upgrades || [];
+      to.upgrades.push(cardId);
+      // Rival's mark travels with the card
+      if (cardId === "rival") {
+        to.flags.rivalId = from.flags.rivalId || null;
+        from.flags.rivalId = null;
+      }
+    } else {
+      to.items = to.items || [];
+      to.items.push(cardId);
+    }
+    K.log(s, `Quartermaster — "${cardName(cardId)}" moves from ${from.name} to ${to.name}.`);
+    return movePrompt(K, s);
+  }
+  s.pendingChoice = null;
+  return null;
+}
+
+export function revertQuartermaster(K, s, playerId) {
+  const qm = s.qm;
+  if (!qm || qm.playerId !== playerId) return;
+  ["upgrades", "items"].forEach((key) => {
+    const team = Object.values(s.heroes).filter((h) => qm.snapshot[h.id]);
+    const pool = [];
+    team.forEach((h) => (h[key] || []).forEach((c) => pool.push({ c, holder: h.id, used: false })));
+    team.forEach((h) => {
+      const out = [];
+      (qm.snapshot[h.id][key] || []).forEach((c) => {
+        const found = pool.find((p) => !p.used && p.c === c);
+        if (found) {
+          found.used = true;
+          out.push(c);
+        }
+      });
+      h[key] = out;
+    });
+    // cards picked up during the turn stay where they are
+    pool.forEach((p) => {
+      if (p.used) return;
+      const h = s.heroes[p.holder];
+      if (h) {
+        h[key] = h[key] || [];
+        h[key].push(p.c);
+      }
+    });
+  });
+  K.log(s, "The Quartermaster's arrangement lapses — every card returns to the hero who began the turn with it.");
+  s.qm = null;
 }

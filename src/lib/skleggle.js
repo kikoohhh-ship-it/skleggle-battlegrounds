@@ -412,6 +412,16 @@ export function statuses(piece, state) {
       if (baValue(piece) === topBa) out.push({ label: `Top BA ${baValue(piece)}`, cls: "bg-orange-600 text-white" });
     }
   }
+  if (state && piece.kind === "hero" && (piece.upgrades || []).includes("rival")) {
+    const rv = state.heroes[flags.rivalId];
+    out.push({ label: rv ? `Rival: ${rv.name}` : "Rival: none", cls: "bg-fuchsia-800 text-white" });
+  }
+  if (state && piece.kind === "hero") {
+    const hunters = Object.values(state.heroes).filter(
+      (h) => h.alive && h.playerId !== piece.playerId && (h.upgrades || []).includes("rival") && h.flags && h.flags.rivalId === piece.id
+    );
+    if (hunters.length) out.push({ label: "Their Rival +3", cls: "bg-fuchsia-600 text-white" });
+  }
   if (flags.frenzy) out.push({ label: "Frenzy", cls: "bg-red-600 text-white" });
   if (flags.sleeping) out.push({ label: "Deep Sleep", cls: "bg-indigo-500 text-white" });
   if (flags.freeMove > 0 || flags.scaredyMove) out.push({ label: "Free Move", cls: "bg-teal-600 text-white" });

@@ -1332,6 +1332,15 @@ function startTurn(s, playerIndex) {
     h.flags.freeMove = 0; // unused territorial moves expire
     h.flags.trampleUsed = false;
     h.flags.baShots = 0;
+    // Rival always has a mark: the choice made earlier, or the first enemy alive
+    if (UP.hasUpgrade(h, "rival")) {
+      const rival = h.flags.rivalId ? s.heroes[h.flags.rivalId] : null;
+      if (!rival || !rival.alive || rival.playerId === h.playerId) {
+        const next = Object.values(s.heroes).find((q) => q.alive && q.playerId !== h.playerId);
+        h.flags.rivalId = next ? next.id : null;
+        if (next) log(s, `${h.name}'s Rival is ${next.name} — +3 basic attack damage against them.`);
+      }
+    }
     // stunned (or sleeping) heroes miss the turn
     if (hasEffect(h, "stun")) {
       h.effects = (h.effects || []).filter((e) => e.kind !== "stun");
@@ -1391,6 +1400,8 @@ function startTurn(s, playerIndex) {
       applyDamage(s, { kind: p.kind, id: p.id }, 4, "coal", null, "starting the turn in hot coals");
     }
   });
+  // Traitor Joe's Quartermaster offers its rearrangement before the turn begins
+  if (!s.pendingChoice) UP.quartermasterPrompt(TK, s, player);
 }
 
 function guardPlayingTurn(s, action) {
@@ -2230,6 +2241,8 @@ function doEndTurn(s, action) {
   const player = s.players[s.turn.playerIndex];
   if (action.playerId !== player.id) return "It is not your turn.";
   if (s.turn.step === "draw") log(s, `${player.name} ends their turn without drawing cards.`);
+  // the Quartermaster's arrangement ends with the turn
+  UP.revertQuartermaster(TK, s, player.id);
   // possession ends with the turn
   if (s.turn.possession) s.turn.possession = null;
   // damage trackers reset at the END of your turn so retaliation-style

@@ -170,7 +170,10 @@ export const EVENT_EFFECTS = {
   gas_leak(K, s) {
     const r = K.roll(s);
     const odd = r % 2 === 1;
-    K.log(s, `Gas Leak — rolled ${r}, so every ${odd ? "odd" : "even"}-numbered zone is affected.`);
+    const zones = odd ? [1, 3, 5] : [2, 4, 6];
+    // the gas lingers for a turn — it is drawn over the affected zones
+    (s.objects || []).push({ id: "o" + s.nextId++, type: "gas", zones, untilOwnTurnStartOf: drawerId(s) });
+    K.log(s, `Gas Leak — rolled ${r}, so green gas fills ${odd ? "odd" : "even"}-numbered Zones ${zones.join(", ")} for 1 turn.`);
     aliveHeroes(s).forEach((h) => {
       const z = K.zoneAt(h.pos.x, h.pos.y);
       if ((z % 2 === 1) === odd) K.applyDamage(s, { kind: "hero", id: h.id }, 5, "card", null, "Gas Leak");
@@ -242,9 +245,20 @@ export const EVENT_EFFECTS = {
       return;
     }
     const tmp = low.hp;
+    const highBefore = high.hp;
     low.hp = Math.min(low.maxHp, high.hp);
     high.hp = Math.min(high.maxHp, tmp);
     K.log(s, `${low.name} (${tmp} hp) and ${high.name} switch health — now ${low.hp} hp and ${high.hp} hp.`);
+    // the swap is announced on screen so nobody misses who traded with whom
+    s.announcement = {
+      id: "a" + s.nextId++,
+      title: "Inequivalent Exchange",
+      text: "The weakest and the strongest character trade health.",
+      rows: [
+        { name: low.name, from: `${tmp} hp`, to: `${low.hp} hp` },
+        { name: high.name, from: `${highBefore} hp`, to: `${high.hp} hp` }
+      ]
+    };
     s.discard.push("inequivalent_exchange");
   },
 
