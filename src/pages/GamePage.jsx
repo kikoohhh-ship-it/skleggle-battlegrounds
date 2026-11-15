@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
 import { useToast } from "@/components/ui/use-toast";
 import { Button } from "@/components/ui/button";
@@ -10,6 +10,8 @@ import CombatLog from "@/components/skleggle/CombatLog";
 import DraftPanel from "@/components/skleggle/DraftPanel";
 import ActionBar from "@/components/skleggle/ActionBar";
 import DiceTray from "@/components/skleggle/DiceTray";
+import CardReveal from "@/components/skleggle/CardReveal";
+import CardFace from "@/components/skleggle/CardFace";
 import {
   skGetState,
   skDoAction,
@@ -32,6 +34,7 @@ import {
   EXTRAS
 } from "@/lib/skleggle";
 import { seatTokenFor } from "@/lib/online";
+import { markerAt, bloodBountyInfo } from "@/lib/markers";
 
 export default function GamePage() {
   const { id } = useParams();
@@ -45,6 +48,10 @@ export default function GamePage() {
   const [hover, setHover] = useState(null);
   const [placeSel, setPlaceSel] = useState(null);
   const [dismissedAnn, setDismissedAnn] = useState(null);
+  // drawn cards waiting to be shown, and the marker whose card is open
+  const [cardQueue, setCardQueue] = useState([]);
+  const [markerInfo, setMarkerInfo] = useState(null);
+  const revealCursor = useRef(null);
 
   const token = seatTokenFor(id);
   const [meta, setMeta] = useState({ mode: "hotseat", you: null, code: "" });
@@ -78,6 +85,31 @@ export default function GamePage() {
     }, 3500);
     return () => clearInterval(timer);
   }, [id, meta.mode]);
+
+  // every card the table draws is laid out as a card, like an augment choice
+  useEffect(() => {
+    if (!state || !state.log) return;
+    const log = state.log;
+    const newest = log.length ? log[log.length - 1].i + 1 : 0;
+    if (revealCursor.current === null || newest < revealCursor.current) {
+      revealCursor.current = newest;
+      return;
+    }
+    const fresh = log.filter((e) => e.i >= revealCursor.current);
+    if (!fresh.length) return;
+    revealCursor.current = newest;
+    const catalog = Object.values((state.catalog && state.catalog.cards) || {});
+    const drawn = [];
+    fresh.forEach((e) => {
+      const m = /draws "([^"]+)"/.exec(e.text) || /drawn: "([^"]+)"/.exec(e.text) || /is given "([^"]+)"/.exec(e.text);
+      if (!m) return;
+      const card = catalog.find((c) => c.name === m[1]);
+      if (!card) return;
+      const playerName = (state.players.find((p) => p.id === e.playerId) || {}).name || "";
+      drawn.push({ key: e.i, name: card.name, text: card.text, cardType: card.type, playerName, context: `Round ${e.round}` });
+    });
+    if (drawn.length) setCardQueue((q) => [...q, ...drawn]);
+  }, [state]);
 
   const act = async (action) => {
     if (busy) return false;
@@ -325,7 +357,11 @@ export default function GamePage() {
         const next = idx >= 0 ? here[(idx + 1) % here.length] : here[0];
         setSel({ kind: next.kind, id: next.id });
         setMode(null);
+        return;
       }
+      // no character here — a board marker instead: open its card
+      const marker = markerAt(state, x, y);
+      if (marker) setMarkerInfo(marker);
       return;
     }
     // while possessing, the victim acts for the possessing player — their own team counts as the enemy
@@ -833,7 +869,7 @@ export default function GamePage() {
           <div className="bg-[#E8E3D3] rounded-xl border-4 border-[#B89C6F] p-4 max-w-md w-full space-y-3 shadow-2xl">
             <h3 className="font-serif font-black text-lg text-black">Choose</h3>
             <p className="text-sm font-semibold text-black/80">{state.pendingChoice.prompt}</p>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid max-h-[60vh] grid-cols-2 gap-2 overflow-y-auto">
               {state.pendingChoice.options.map((opt) => (
                 <Button key={opt.key} disabled={busy} onClick={() => act({ type: "chooseOption", playerId: state.pendingChoice.playerId, choiceKey: opt.key })}>
                   {opt.label}
@@ -863,6 +899,35 @@ export default function GamePage() {
             <Button onClick={() => setDismissedAnn(state.announcement.id)}>Got it</Button>
           </div>
         </div>
+      )}
+
+      {/* a board marker's card: what it does and what arriving there gives you */}
+      {markerInfo && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm" onClick={() => setMarkerInfo(null)}>
+          <div className="flex flex-col items-center gap-3" onClick={(e) => e.stopPropagation()}>
+            <CardFace title={markerInfo.title} type={markerInfo.type} subtitle={markerInfo.subtitle} text={markerInfo.text} />
+            <Button onClick={() => setMarkerInfo(null)} className="bg-[#8B4513] hover:bg-[#7a3c10]">
+              Close
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {/* Blood Bounty: the screen stays red-edged until the first kill claims it */}
+      {state.bloodBountyTeam && (
+        <div className="pointer-events-none fixed inset-0 z-40 border-[6px] border-red-600/80 shadow-[inset_0_0_60px_rgba(220,38,38,.5)]">
+          <button
+            onClick={() => setMarkerInfo(bloodBountyInfo(state))}
+            className="pointer-events-auto absolute left-1/2 top-1 -translate-x-1/2 rounded-full border-2 border-red-300 bg-red-700 px-3 py-1 text-[11px] font-black uppercase tracking-widest text-white shadow-lg hover:bg-red-800"
+          >
+            Blood Bounty — click for details
+          </button>
+        </div>
+      )}
+
+      {/* drawn cards, laid on the table one at a time */}
+      {cardQueue.length > 0 && (
+        <CardReveal card={cardQueue[0]} remaining={cardQueue.length - 1} onClose={() => setCardQueue((q) => q.slice(1))} />
       )}
 
       {/* victory */}

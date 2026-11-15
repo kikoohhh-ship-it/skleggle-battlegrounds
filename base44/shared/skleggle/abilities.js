@@ -5,7 +5,7 @@
 
 import { SUMMONS } from "./heroes.js";
 import { applyEventChoice } from "./events.js";
-import { applyEquipChoice, applyRivalChoice, applyItemTargetChoice, shareableUpgrades, applySharedUpgrade, applyOrcsHireChoice, applyQuartermasterChoice } from "./upgrades.js";
+import { applyEquipChoice, applyRivalChoice, applyGreedChoice, applyItemTargetChoice, shareableUpgrades, applySharedUpgrade, applyOrcsHireChoice, applyQuartermasterChoice } from "./upgrades.js";
 
 const self = (p) => ({ kind: p.kind, id: p.id });
 
@@ -957,6 +957,7 @@ export function applyChoice(tk, s, action) {
   // Event cards ask their own questions (targets, attributes, payments)
   if (meta.about === "event") return applyEventChoice(tk, s, action);
   if (meta.about === "equip") return applyEquipChoice(tk, s, action);
+  if (meta.about === "greed") return applyGreedChoice(tk, s, action);
   if (meta.about === "rival") return applyRivalChoice(tk, s, action);
   if (meta.about === "quartermaster") return applyQuartermasterChoice(tk, s, action);
   if (meta.about === "itemTarget") return applyItemTargetChoice(tk, s, action);

@@ -199,12 +199,14 @@ export const EVENT_EFFECTS = {
   },
 
   grav_fluctuations(K, s) {
+    // one full round: it lapses when the team who drew it begins their next turn
+    const until = drawerId(s);
     aliveHeroes(s).forEach((h) => {
       const m = K.effMovement(s, h);
-      if (m < 3) K.addEffect(s, h, { kind: "moveAdd", value: 4 - m, untilOwnTurnStartOf: h.playerId });
-      else if (m > 3) K.addEffect(s, h, { kind: "moveAdd", value: 2 - m, untilOwnTurnStartOf: h.playerId });
+      if (m < 3) K.addEffect(s, h, { kind: "moveAdd", value: 4 - m, untilOwnTurnStartOf: until });
+      else if (m > 3) K.addEffect(s, h, { kind: "moveAdd", value: 2 - m, untilOwnTurnStartOf: until });
     });
-    K.log(s, "Gravity shifts — slow heroes move 4, fast heroes move 2 until their next turn.");
+    K.log(s, "Gravity shifts — slow heroes move 4, fast heroes move 2 for this full round (until the drawer's next turn).");
     s.discard.push("grav_fluctuations");
   },
 
@@ -623,22 +625,29 @@ export function applyEventChoice(K, s, action) {
     const mine = s.heroes[meta.heroId];
     if (!mine) return "That hero is gone.";
     const enemies = opponentPlayers(s, pc.playerId).flatMap((p) => teamHeroes(s, p.id)).filter((h) => (h.upgrades || []).length);
+    // every enemy upgrade is on the table, so the drawer picks exactly what to steal
+    const options = [];
+    enemies.forEach((h) =>
+      (h.upgrades || []).forEach((u, i) => options.push({ key: `${h.id}|${i}`, label: `${h.name} — ${cardName(u)}` }))
+    );
     s.pendingChoice = {
       type: "options",
       playerId: pc.playerId,
-      prompt: "Swap Meet — choose the enemy hero to swap with (their first upgrade is taken).",
-      options: enemies.map((h) => ({ key: h.id, label: `${h.name} — ${cardName(h.upgrades[0])}` })),
+      prompt: "Swap Meet — choose the enemy upgrade you want to steal.",
+      options,
       meta: { about: "event", eventId: "swap_meet", step: "them", heroId: mine.id, upgradeId: action.choiceKey }
     };
     return null;
   }
   if (meta.eventId === "swap_meet" && meta.step === "them") {
     const mine = s.heroes[meta.heroId];
-    const theirHero = s.heroes[action.choiceKey];
+    const [theirId, theirIdx] = String(action.choiceKey || "").split("|");
+    const theirHero = s.heroes[theirId];
     s.pendingChoice = null;
     if (!mine || !theirHero) return "That hero is gone.";
-    const theirUpgrade = (theirHero.upgrades || [])[0];
-    if (!theirUpgrade) return "That hero has no upgrade to swap.";
+    const theirUpgrade = (theirHero.upgrades || [])[Number(theirIdx)];
+    if (!theirUpgrade) return "That hero no longer has that upgrade.";
+    if (!(mine.upgrades || []).includes(meta.upgradeId)) return "You no longer have that upgrade to trade.";
     mine.upgrades = mine.upgrades.filter((u) => u !== meta.upgradeId);
     theirHero.upgrades = theirHero.upgrades.filter((u) => u !== theirUpgrade);
     mine.upgrades.push(theirUpgrade);

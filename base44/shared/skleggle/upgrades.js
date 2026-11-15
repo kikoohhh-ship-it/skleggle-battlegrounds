@@ -567,12 +567,20 @@ export function onEnemyHeroDeath(K, s, victim, attackerRef) {
       if (lowest) K.heal(s, { kind: "hero", id: lowest.id }, 2);
     }
   });
-  // Greed: take one of the dead hero's upgrades
+  // Greed: choose one of the dead hero's upgrades to take
   const greedy = team.find((h) => hasUpgrade(h, "greed") && freeSlot(h) > 0);
-  if (greedy && (victim.upgrades || []).length && !calming(victim)) {
-    const taken = victim.upgrades.shift();
-    greedy.upgrades.push(taken);
-    K.log(s, `Greed — ${greedy.name} claims the dead hero's ${UPGRADE_CATALOG[taken] ? UPGRADE_CATALOG[taken].name : taken}.`);
+  if (greedy && (victim.upgrades || []).length && !calming(victim) && !s.pendingChoice) {
+    const cards = [...victim.upgrades];
+    const options = cards.map((u, i) => ({ key: String(i), label: cardName(u) }));
+    options.push({ key: "skip", label: "Let them be lost" });
+    s.pendingChoice = {
+      type: "options",
+      playerId: killerTeam,
+      prompt: `Greed — ${greedy.name} may take one of the fallen ${victim.name}'s upgrades. Which one?`,
+      options,
+      meta: { about: "greed", heroId: greedy.id, cards, victimName: victim.name }
+    };
+    K.log(s, `Greed — ${victim.name}'s upgrades are up for grabs; ${greedy.name} chooses one.`);
   }
   // Rival: pick a new one when the marked hero dies
   team.forEach((h) => {
@@ -585,8 +593,8 @@ export function onEnemyHeroDeath(K, s, victim, attackerRef) {
       }
     }
   });
-  // Blood Bounty
-  if (s.bloodBountyTeam === killerTeam) {
+  // Blood Bounty: the first team to kill any enemy hero claims the starred upgrade
+  if (s.bloodBountyTeam && !s.pendingChoice) {
     s.bloodBountyTeam = null;
     const idx = s.deck.map((c, i) => [c, i]).reverse().find(([c]) => UPGRADE_CATALOG[c] && UPGRADE_CATALOG[c].starred);
     if (idx) {
@@ -603,6 +611,9 @@ export function onEnemyHeroDeath(K, s, victim, attackerRef) {
 
 export function onAllyDeath(K, s, dead, deathPos) {
   if (!dead || dead.kind !== "hero") return;
+  // remember the tokens the hero died holding — You're Not Done Yet's zombie inherits them
+  dead.flags = dead.flags || {};
+  dead.flags.deathTokens = { tactical: dead.tacticalTokens || 0, ultimate: dead.ultimateTokens || 0 };
   const team = Object.values(s.heroes).filter((h) => h.alive && h.playerId === dead.playerId && h.id !== dead.id);
   team.forEach((h) => {
     if (hasUpgrade(h, "vengeful_shadows")) {
@@ -905,23 +916,75 @@ export function useItem(K, s, action) {
       const dead = s.heroes[action.targetId];
       if (!dead) return "That hero is no longer available.";
       const spot = K.randomFreeNear(s, hero.pos, 1, true) || hero.pos;
-      const zombie = K.summonUnit(s, hero, "skeleton_pirate", spot);
-      // the zombie fights exactly like the dead hero did, only with 10 hp
-      zombie.summonKey = "zombie";
-      zombie.name = dead.name + " (zombie)";
-      zombie.hp = 10;
-      zombie.maxHp = 10;
-      zombie.actions = 4;
-      zombie.actionsLeft = 4;
-      zombie.baDamage = JSON.parse(JSON.stringify(dead.baDamage || { type: "fixed", value: 3 }));
-      zombie.range = dead.range || 1;
-      zombie.movement = dead.movement || 2;
-      K.log(s, `A zombie of ${dead.name} claws out of the ground beside ${hero.name} — it acts exactly like ${dead.name} did, with 10 hp.`);
+      const tokens = (dead.flags && dead.flags.deathTokens) || { tactical: dead.tacticalTokens || 0, ultimate: dead.ultimateTokens || 0 };
+      // the zombie is a full character of the dead hero: their passive, tactical
+      // and ultimate all work, and it carries the tokens they died holding
+      const id = "h" + s.nextId++;
+      s.heroes[id] = {
+        id,
+        kind: "hero",
+        alive: true,
+        defId: dead.defId,
+        playerId: hero.playerId,
+        name: `${dead.name} (zombie)`,
+        pos: { x: spot.x, y: spot.y },
+        hp: 10,
+        maxHp: 10,
+        movement: dead.movement || 2,
+        baDamage: JSON.parse(JSON.stringify(dead.baDamage || { type: "fixed", value: 3 })),
+        range: dead.range || 1,
+        armor: 0,
+        tacticalTokens: tokens.tactical,
+        ultimateTokens: tokens.ultimate,
+        actionsLeft: 4,
+        movesUsed: 0,
+        basicAttackUsed: false,
+        punchUsed: false,
+        baTargets: [],
+        itemUsed: false,
+        tacticalUsed: false,
+        ultimateUsed: false,
+        effects: [],
+        zoeStreak: 0,
+        underground: false,
+        upgrades: [],
+        items: [],
+        dmgFrom: {},
+        flags: { zombieOf: dead.id }
+      };
+      K.log(
+        s,
+        `A zombie of ${dead.name} claws out of the ground beside ${hero.name} — it keeps ${dead.name}'s passive, tactical and ultimate, with ${tokens.tactical} tactical and ${tokens.ultimate} ultimate token(s), 10 hp and 4 actions.`
+      );
       return null;
     }
     default:
       return null;
   }
+}
+
+// Greed: the killer's team picks which of the fallen hero's upgrades to take.
+// The card is already in the discard pile (the dead hero's gear is swept there),
+// so claiming it pulls it back out.
+export function applyGreedChoice(K, s, action) {
+  const pc = s.pendingChoice;
+  const meta = pc.meta || {};
+  s.pendingChoice = null;
+  const hero = s.heroes[meta.heroId];
+  if (!hero || !hero.alive) return "That hero is gone.";
+  if (action.choiceKey === "skip") {
+    K.log(s, `${hero.name} lets the fallen hero's upgrades go.`);
+    return null;
+  }
+  const cardId = (meta.cards || [])[Number(action.choiceKey)];
+  if (!cardId) return "That upgrade is no longer available.";
+  if (freeSlot(hero) <= 0) return `${hero.name} has no free upgrade slot.`;
+  const at = s.discard.lastIndexOf(cardId);
+  if (at >= 0) s.discard.splice(at, 1);
+  hero.upgrades.push(cardId);
+  applyEquipEffect(K, s, hero, cardId);
+  K.log(s, `Greed — ${hero.name} claims "${cardName(cardId)}" from the fallen ${meta.victimName || "hero"}.`);
+  return null;
 }
 
 export function applyItemTargetChoice(K, s, action) {

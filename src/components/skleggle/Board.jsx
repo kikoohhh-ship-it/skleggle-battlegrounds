@@ -377,6 +377,27 @@ export default function Board({ state, highlights, onCell, onHover, selectedId }
               }}
             />
           ))}
+          {/* celestial shrine — stands until a character claims it */}
+          {state.objects.filter((o) => o.type === "shrine" && !o.used).map((o) => (
+            <div
+              key={"shrine" + o.id}
+              className="absolute pointer-events-none flex items-center justify-center rounded-md animate-pulse"
+              style={{
+                left: o.x * CELL + 2,
+                top: o.y * CELL + 2,
+                width: CELL - 4,
+                height: CELL - 4,
+                background: "radial-gradient(circle, #FFFBEB, #FCD34D 55%, #B45309)",
+                border: "2px solid #FDE68A",
+                boxShadow: "0 0 18px 5px rgba(253,230,138,.9)"
+              }}
+            >
+              <span style={{ fontSize: 17, lineHeight: 1 }}>✦</span>
+              <span className="absolute -top-2 left-1/2 -translate-x-1/2 text-[6px] font-black bg-amber-800 text-white px-1 rounded whitespace-nowrap">
+                SHRINE
+              </span>
+            </div>
+          ))}
           {/* surprise party marker */}
           {state.objects.filter((o) => o.type === "party").map((o) => (
             <div

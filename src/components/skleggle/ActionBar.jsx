@@ -34,13 +34,18 @@ export default function ActionBar({ state, piece, busy, mode, onSetMode, onAct }
   const freeBA = isRamses;
   const extraBA = (piece.flags && piece.flags.extraBA) || 0;
   const shots = (piece.flags && piece.flags.baShots) || 0;
+  // Double Strike: one extra basic ****** per turn, as a separate action
+  const doubleStrike = (piece.upgrades || []).includes("double_strike") && ((piece.flags && piece.flags.baCount) || 0) < 2;
   let baBlocked;
   if (freeBA) baBlocked = false;
   else if (isSwift) baBlocked = shots >= 3;
-  else if (piece.basicAttackUsed) baBlocked = extraBA < 1;
+  else if (piece.basicAttackUsed) baBlocked = !doubleStrike && extraBA < 1;
   else baBlocked = piece.actionsLeft < 1;
   const ui = ABILITY_UI[def.id] || {};
-  const ultReady = def.ultimate.cap === null ? piece.ultimateTokens >= 1 : piece.ultimateTokens >= ultCost(state, piece);
+  // Overcharged lets an ultimate fire short of tokens (paying 5 hp per missing one)
+  const overcharged = (piece.upgrades || []).includes("overcharged");
+  const ultReady =
+    def.ultimate.cap === null ? piece.ultimateTokens >= 1 : piece.ultimateTokens >= ultCost(state, piece) || overcharged;
   const extra = EXTRAS[def.id];
   return (
     <div className="flex flex-wrap gap-1.5">
