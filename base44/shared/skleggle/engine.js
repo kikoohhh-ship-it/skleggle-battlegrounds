@@ -2482,6 +2482,12 @@ export function applyAction(state, action) {
     }
     if (err) return { ok: false, error: err, state };
     afterActionSuccess(s, action);
+    // cards held behind an answered prompt are drawn straight away, so a turn's
+    // drawn cards arrive one after another instead of waiting on another action
+    let qguard = 0;
+    while (!s.pendingChoice && (s.cardQueue || []).length && qguard++ < 20) {
+      resolveCard(s, s.cardQueue.shift(), s.turn ? s.players[s.turn.playerIndex].name : "The deck");
+    }
     return { ok: true, state: s };
   } catch (e) {
     return { ok: false, error: (e && e.message) || String(e), state };

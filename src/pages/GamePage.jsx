@@ -636,6 +636,20 @@ export default function GamePage() {
   const winner = state.winner ? state.players.find((p) => p.id === state.winner) : null;
   // the off-board throw only appears when they can actually reach an edge
   const throwTarget = mode && mode.type === "throwDest" ? getPiece(state, { kind: mode.targetKind, id: mode.targetId }) : null;
+  // a drawn upgrade or item is assigned to a character right on its own card
+  const revealHead = cardQueue[0] || null;
+  const equipChoice =
+    state.pendingChoice && state.pendingChoice.type === "options" && state.pendingChoice.meta && state.pendingChoice.meta.about === "equip"
+      ? state.pendingChoice
+      : null;
+  const equipCard = equipChoice ? state.catalog.cards[equipChoice.meta.cardId] : null;
+  const revealAssign = equipChoice && revealHead && equipCard && equipCard.name === revealHead.name ? equipChoice : null;
+  const assignCard = async (choiceKey) => {
+    const head = revealHead;
+    const playerId = revealAssign.playerId;
+    const ok = await act({ type: "chooseOption", playerId, choiceKey });
+    if (ok && head) setCardQueue((q) => q.filter((c) => c.key !== head.key));
+  };
   const throwOffBoardOk =
     !!throwTarget &&
     !!throwTarget.pos &&
@@ -864,7 +878,7 @@ export default function GamePage() {
       )}
 
       {/* generic pending choice (buff picks, zone picks, event cancels) */}
-      {state.pendingChoice && state.pendingChoice.type === "options" && myChoice && (
+      {state.pendingChoice && state.pendingChoice.type === "options" && myChoice && !revealAssign && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
           <div className="bg-[#E8E3D3] rounded-xl border-4 border-[#B89C6F] p-4 max-w-md w-full space-y-3 shadow-2xl">
             <h3 className="font-serif font-black text-lg text-black">Choose</h3>
@@ -927,7 +941,12 @@ export default function GamePage() {
 
       {/* drawn cards, laid on the table one at a time */}
       {cardQueue.length > 0 && (
-        <CardReveal card={cardQueue[0]} remaining={cardQueue.length - 1} onClose={() => setCardQueue((q) => q.slice(1))} />
+        <CardReveal
+          card={cardQueue[0]}
+          remaining={cardQueue.length - 1}
+          onClose={() => setCardQueue((q) => q.slice(1))}
+          assign={revealAssign && myChoice ? { options: revealAssign.options, busy, onChoose: assignCard } : null}
+        />
       )}
 
       {/* victory */}
