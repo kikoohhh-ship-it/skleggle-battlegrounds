@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Skull, Flame, Plus, Minus, Maximize } from "lucide-react";
+import { Skull, Flame, Heart, Plus, Minus, Maximize } from "lucide-react";
 import { BOARD_W, BOARD_H, CELL, ZONE_COLORS, zoneAt, k, initials, statuses, losBlocked, heroDef, heroArt, isSprite } from "@/lib/skleggle";
 import { Image } from "@/components/ui/image";
 import { cn } from "@/lib/utils";
@@ -202,6 +202,30 @@ export default function Board({ state, highlights, onCell, onHover, selectedId }
               )}
             </div>
           ))}
+          {/* active Zone of Healing — glowing green boundary */}
+          {state.objects.filter((o) => o.type === "healing_zone").map((o) => {
+            const zl = ZONE_LIST.find((q) => q.z === o.zone);
+            if (!zl) return null;
+            return (
+              <div
+                key={"heal" + o.id}
+                className="absolute pointer-events-none animate-pulse rounded-md"
+                style={{
+                  left: zl.x0 * CELL,
+                  top: zl.y0 * CELL,
+                  width: 8 * CELL,
+                  height: 8 * CELL,
+                  border: `4px solid #22C55E`,
+                  boxShadow: "0 0 26px 8px rgba(34,197,94,.7), inset 0 0 70px rgba(34,197,94,.28)",
+                  background: "rgba(34,197,94,.10)"
+                }}
+              >
+                <div className="absolute top-2 left-1/2 -translate-x-1/2 flex items-center gap-1 text-white font-bold text-sm px-2 py-0.5 rounded-full bg-green-700/90 shadow whitespace-nowrap">
+                  <Heart className="w-3.5 h-3.5" /> ZONE OF HEALING
+                </div>
+              </div>
+            );
+          })}
           {/* numbered spaces */}
           {state.numberedSpaces.map((n) => (
             <div

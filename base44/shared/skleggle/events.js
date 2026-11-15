@@ -503,7 +503,9 @@ export const EVENT_EFFECTS = {
       s.discard.push("surprise_party");
       return;
     }
-    (s.objects || []).push({ id: "o" + s.nextId++, type: "party", x: pos.x, y: pos.y, zone: z, playerId: drawerId(s), untilOwnTurnStartOf: drawerId(s) });
+    // the party stays up for a full round: each team may reach it once, and it is
+    // only cleared when the drawer's next turn begins
+    (s.objects || []).push({ id: "o" + s.nextId++, type: "party", x: pos.x, y: pos.y, zone: z, playerId: drawerId(s), untilOwnTurnStartOf: drawerId(s), usedBy: [] });
     K.log(s, `Surprise Party — the party appears on numbered square ${z} at (${pos.x}, ${pos.y}). Anyone there before the drawer's next turn heals 5 and gains +2 BA damage for all their heroes.`);
     s.discard.push("surprise_party");
   },
@@ -531,6 +533,13 @@ export const EVENT_EFFECTS = {
     const z = K.roll(s);
     (s.objects || []).push({ id: "o" + s.nextId++, type: "healing_zone", zone: z, lockLifted: false });
     K.log(s, `Zone of Healing — Zone ${z}. Heroes who reach it heal 4 hp, but must stay until a hero dies there or until they roll a 6 at the start of their turn.`);
+    // characters already standing in the zone are locked in as well
+    K.allPieces(s).forEach((p) => {
+      if (!p.alive || !p.pos || K.zoneAt(p.pos.x, p.pos.y) !== z) return;
+      if ((p.effects || []).some((e) => e.kind === "zoneLock" && e.fromHealZone)) return;
+      K.addEffect(s, p, { kind: "zoneLock", zone: z, fromHealZone: true });
+      K.log(s, `${p.name} is already in the Zone of Healing and cannot leave it.`);
+    });
     s.discard.push("zone_of_healing");
   },
 
@@ -742,8 +751,8 @@ export function onEnterBoardObject(K, s, piece) {
       }
       s.objects = s.objects.filter((q) => q.id !== o.id);
     }
-    if (o.type === "party" && !o.used && piece.pos.x === o.x && piece.pos.y === o.y) {
-      o.used = true;
+    if (o.type === "party" && !(o.usedBy || []).includes(piece.playerId) && piece.pos.x === o.x && piece.pos.y === o.y) {
+      o.usedBy = [...(o.usedBy || []), piece.playerId];
       K.log(s, `${piece.name} reaches the Surprise Party!`);
       Object.values(s.heroes).forEach((h) => {
         if (h.alive && h.playerId === piece.playerId) {
@@ -751,7 +760,6 @@ export function onEnterBoardObject(K, s, piece) {
           K.addEffect(s, h, { kind: "ba", value: 2 });
         }
       });
-      s.objects = s.objects.filter((q) => q.id !== o.id);
     }
     if (o.type === "shrine" && !o.used && piece.pos.x === o.x && piece.pos.y === o.y) {
       o.used = true;
@@ -774,7 +782,8 @@ export function onEnterBoardObject(K, s, piece) {
     if (o.type === "healing_zone" && !o.lockLifted && K.zoneAt(piece.pos.x, piece.pos.y) === o.zone) {
       if (!(piece.effects || []).some((e) => e.kind === "zoneLock" && e.fromHealZone)) {
         K.heal(s, { kind: piece.kind, id: piece.id }, 4);
-        K.addEffect(s, piece, { kind: "zoneLock", zone: o.zone, fromHealZone: true, untilOwnTurnStartOf: piece.playerId });
+        // the lock lasts until a character dies in the zone (or a 6 releases them)
+        K.addEffect(s, piece, { kind: "zoneLock", zone: o.zone, fromHealZone: true });
         K.log(s, `${piece.name} reaches the Zone of Healing — +4 hp, but must stay until a hero dies here or they roll a 6.`);
       }
     }

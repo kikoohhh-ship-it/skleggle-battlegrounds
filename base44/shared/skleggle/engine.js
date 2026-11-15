@@ -2306,6 +2306,7 @@ const TK = {
   cheb,
   inBounds,
   zoneAt,
+  ultCost: (s, piece) => ultCost(s, piece),
   isZoeSquare,
   buildingAt,
   wallRecordAt,

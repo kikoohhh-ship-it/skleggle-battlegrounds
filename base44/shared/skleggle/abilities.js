@@ -898,11 +898,11 @@ export const EXTRA_ACTIONS = {
   },
   senshiReturn: (tk, s, action, piece) => {
     if (piece.actionsLeft > 0) return "Shadow Return is used when out of action points.";
-    const def = tk.defOf(s, piece);
-    if (piece.ultimateTokens < def.ultimate.cooldown) return "Not enough ultimate tokens.";
+    const cost = tk.ultCost(s, piece);
+    if (piece.ultimateTokens < cost) return "Not enough ultimate tokens.";
     const dest = piece.flags.startPos;
     if (!dest) return "No starting square was recorded.";
-    piece.ultimateTokens -= def.ultimate.cooldown;
+    piece.ultimateTokens -= cost;
     piece.ultimateUsed = true;
     tk.teleportTo(s, piece, dest);
     tk.log(s, `${piece.name} uses Shadow Return — back to his starting square, no action spent!`);

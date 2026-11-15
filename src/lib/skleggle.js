@@ -193,6 +193,10 @@ export function ultCost(state, piece) {
     (h) => h.alive && h.defId === "the_inspector" && h.playerId === piece.playerId && h.id !== piece.id
   );
   if (insp) cost = Math.max(1, cost - 1);
+  const discount = (piece.flags && piece.flags.ultDiscount) || 0;
+  if (discount) cost = Math.max(1, cost - discount);
+  // Prodigy: ultimate cooldown reduced by 1
+  if ((piece.upgrades || []).includes("prodigy")) cost = Math.max(1, cost - 1);
   return cost;
 }
 
@@ -253,6 +257,7 @@ export function reachable(state, piece, underground) {
   const map = { [startKey]: { x: piece.pos.x, y: piece.pos.y, parentKey: null } };
   if (budget < 1) return { budget: 0, map };
   const senshi = piece.kind === "hero" && piece.defId === "senshi";
+  const lock = (piece.effects || []).find((e) => e.kind === "zoneLock");
   const dist = { [startKey]: 0 };
   const queue = [{ x: piece.pos.x, y: piece.pos.y }];
   while (queue.length) {
@@ -269,6 +274,7 @@ export function reachable(state, piece, underground) {
       const nk = k(nx, ny);
       if (dist[nk] !== undefined) return;
       if (!inB(nx, ny)) return;
+      if (lock && zoneAt(nx, ny) !== lock.zone) return;
       if (!underground && (buildingAt(state, nx, ny) || wallAt(state, nx, ny))) return;
       dist[nk] = d + 1;
       map[nk] = { x: nx, y: ny, parentKey: k(cur.x, cur.y) };
@@ -553,7 +559,7 @@ export const EXTRAS = {
   senshi: {
     key: "senshiReturn",
     label: () => "Shadow Return",
-    enabled: (p, state) => p.actionsLeft === 0 && p.ultimateTokens >= heroDef(state, p).ultimate.cooldown && !p.ultimateUsed,
+    enabled: (p, state) => p.actionsLeft === 0 && p.ultimateTokens >= ultCost(state, p) && !p.ultimateUsed,
     target: null
   }
 };
