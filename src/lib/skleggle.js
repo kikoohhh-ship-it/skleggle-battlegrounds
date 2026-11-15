@@ -131,7 +131,7 @@ export const SPRITE_ART = {
   apollo: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/09a8a20d1_generated_70835c6d.png",
   telly: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/c034d7260_generated_1c8ba66e.png",
   ramses: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/8ccd5e2e0_generated_image.png",
-  valkyrie: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/652b748ec_generated_image.png",
+  valkyrie: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/428611139_generated_image.png",
   oakley: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/857f1aa29_generated_image.png",
   krabulon: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/fbadb7592_generated_image.png",
   fernando: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/2f4a8857f_generated_image.png",
