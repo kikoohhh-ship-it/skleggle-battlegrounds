@@ -129,7 +129,13 @@ export const SPRITE_ART = {
   c137: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/f3b2b5f12_generated_de2ae2fe.png",
   crazy_eyes: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/354f81edb_generated_7323eeb8.png",
   apollo: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/09a8a20d1_generated_70835c6d.png",
-  telly: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/c034d7260_generated_1c8ba66e.png"
+  telly: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/c034d7260_generated_1c8ba66e.png",
+  ramses: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/8ccd5e2e0_generated_image.png",
+  valkyrie: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/652b748ec_generated_image.png",
+  oakley: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/857f1aa29_generated_image.png",
+  krabulon: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/fbadb7592_generated_image.png",
+  fernando: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/2f4a8857f_generated_image.png",
+  machine_whisperer: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/5c9d1c1c0_generated_image.png"
 };
 
 export const heroArt = (def) => (def ? SPRITE_ART[def.id] || def.art || null : null);
