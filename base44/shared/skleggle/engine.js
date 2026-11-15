@@ -1123,7 +1123,7 @@ export function createGame(config) {
     notes: [PENDING_DECK_NOTE, ZOMBIE_STATS.note]
   };
   log(state, `A new game begins with ${state.players.length} teams. Buildings spawned at random: ${buildings.length} (six 3×2 + one 4×5). Deck shuffled.`);
-  if (config.zoeCards === 0) log(state, "The host removed the Zone of Extinction cards from the deck for this game.");
+  if (!state.deck.includes("zoe")) log(state, "The Zone of Extinction cards are out of the deck for this game.");
   log(state, "Roll the dice to decide who drafts first (or the host can set the first drafter).");
   return state;
 }

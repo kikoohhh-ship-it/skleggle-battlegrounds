@@ -67,7 +67,8 @@ export function buildDeck(zoeCards, excluded) {
   const deck = [];
   // the deck editor can take any card out of the deck entirely
   const skip = new Set(excluded || []);
-  const count = Math.max(0, Math.min(12, zoeCards === undefined ? 12 : zoeCards));
+  // taken out of the deck in the editor, the Zone of Extinction cards stay out
+  const count = skip.has("zoe") ? 0 : Math.max(0, Math.min(12, zoeCards === undefined ? 12 : zoeCards));
   for (let i = 0; i < count; i++) deck.push("zoe");
   EVENT_IDS.forEach((id) => {
     if (!skip.has(id)) deck.push(id);
