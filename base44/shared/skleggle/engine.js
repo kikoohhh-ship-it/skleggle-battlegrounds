@@ -758,7 +758,7 @@ function killPiece(s, ref, attackerRef, sourceType) {
     return;
   }
   UP.onEnemyHeroDeath(TK, s, p, attackerRef);
-  UP.onAllyDeath(TK, s, p);
+  UP.onAllyDeath(TK, s, p, deathPos);
   // Hex's shared vitality: when the pool dies, the whole team goes with it
   if (def && def.id === "hex") {
     Object.values(s.heroes).forEach((h) => {

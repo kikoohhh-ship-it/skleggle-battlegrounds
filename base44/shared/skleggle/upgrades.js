@@ -586,7 +586,7 @@ export function onEnemyHeroDeath(K, s, victim, attackerRef) {
   }
 }
 
-export function onAllyDeath(K, s, dead) {
+export function onAllyDeath(K, s, dead, deathPos) {
   if (!dead || dead.kind !== "hero") return;
   const team = Object.values(s.heroes).filter((h) => h.alive && h.playerId === dead.playerId && h.id !== dead.id);
   team.forEach((h) => {
@@ -622,9 +622,10 @@ export function onAllyDeath(K, s, dead) {
     K.log(s, "Sacred Promise is broken — the next hero to die was on the promise-keeper's team.");
   }
   // Zone of Healing locks are released when a hero dies inside the zone
+  const fallenAt = deathPos || dead.pos;
   (s.objects || []).forEach((o) => {
-    if (o.type !== "healing_zone" || !dead.pos || !o.zone) return;
-    if (K.zoneAt(dead.pos.x, dead.pos.y) === o.zone) {
+    if (o.type !== "healing_zone" || !fallenAt || !o.zone || o.lockLifted) return;
+    if (K.zoneAt(fallenAt.x, fallenAt.y) === o.zone) {
       K.log(s, `A hero has died in the Zone of Healing — everyone may leave it now.`);
       o.lockLifted = true;
       Object.values(s.heroes).forEach((h) => {
