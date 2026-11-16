@@ -124,12 +124,12 @@ export function heroDef(state, piece) {
 // current transparent sprite art — read live so games already in progress pick
 // up art updates too (their saved catalog still holds the older images)
 export const SPRITE_ART = {
-  camo: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/731f71153_generated_e38017b1.png",
-  ian: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/fe4626212_generated_e8fb06bb.png",
-  c137: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/f3b2b5f12_generated_de2ae2fe.png",
-  crazy_eyes: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/354f81edb_generated_7323eeb8.png",
-  apollo: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/09a8a20d1_generated_70835c6d.png",
-  telly: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/c034d7260_generated_1c8ba66e.png",
+  camo: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/e429a175e_generated_image.png",
+  ian: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/7cf043aee_generated_image.png",
+  c137: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/1e0c6a3cb_generated_image.png",
+  crazy_eyes: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/7826efa9d_generated_image.png",
+  apollo: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/b1b1be574_generated_image.png",
+  telly: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/ff4cd07e8_generated_image.png",
   ramses: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/8ccd5e2e0_generated_image.png",
   valkyrie: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/428611139_generated_image.png",
   oakley: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/cb083a11b_generated_image.png",
