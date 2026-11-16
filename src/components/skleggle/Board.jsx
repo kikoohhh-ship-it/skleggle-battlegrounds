@@ -26,7 +26,7 @@ const HL_STYLE = {
   preview: { ring: true, color: "rgba(14,165,233,.9)" }
 };
 
-export default function Board({ state, highlights, onCell, onHover, selectedId }) {
+export default function Board({ state, highlights, onCell, onHover, selectedId, offBoard }) {
   const wrapRef = useRef(null);
   const dragRef = useRef(null);
   const tapHandledRef = useRef(false);
@@ -72,6 +72,8 @@ export default function Board({ state, highlights, onCell, onHover, selectedId }
     const cx = Math.floor((clientX - rect.left - view.x) / (CELL * view.scale));
     const cy = Math.floor((clientY - rect.top - view.y) / (CELL * view.scale));
     if (cx >= 0 && cx < BOARD_W && cy >= 0 && cy < BOARD_H) onCell(cx, cy);
+    // dropping a building off the edge needs taps just past the board
+    else if (offBoard && cx >= -6 && cx < BOARD_W + 6 && cy >= -6 && cy < BOARD_H + 6) onCell(cx, cy);
   };
   const onPointerDown = (e) => {
     dragRef.current = { sx: e.clientX, sy: e.clientY, vx: view.x, vy: view.y, moved: false };

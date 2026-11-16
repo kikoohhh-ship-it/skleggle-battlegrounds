@@ -15,6 +15,8 @@ import CardFace from "@/components/skleggle/CardFace";
 import {
   skGetState,
   skDoAction,
+  BOARD_W,
+  BOARD_H,
   k,
   pieceAt,
   piecesAt,
@@ -285,8 +287,8 @@ export default function GamePage() {
       if (hover) {
         const drop = archDropTarget(state, b, mode.grab, hover.x, hover.y);
         if (drop) {
-          for (let x = drop.x; x < drop.x + b.w; x++)
-            for (let y = drop.y; y < drop.y + b.h; y++) if (inB(x, y)) h[k(x, y)] = "preview";
+          for (let x = drop.x; x < drop.x + drop.w; x++)
+            for (let y = drop.y; y < drop.y + drop.h; y++) if (inB(x, y)) h[k(x, y)] = "preview";
         }
       }
     } else if (mode.type === "abilityTarget" || (mode.type === "extraTarget" && mode.tmode === "enemy")) {
@@ -560,7 +562,7 @@ export default function GamePage() {
           type: "archDrop",
           building: b,
           grab: { x: x - b.x, y: y - b.y },
-          label: "Blueprint Migration: move the pointer to carry the building — click to drop it (up to 5 squares)"
+          label: "Blueprint Migration: move the pointer to carry the building — click to drop it (up to 5 squares, or past the edge to shove it off the board)"
         });
       }
       return;
@@ -914,6 +916,7 @@ export default function GamePage() {
                 onCell={onCell}
                 onHover={setHover}
                 selectedId={sel && selPiece ? selPiece.id : null}
+                offBoard={!!mode && mode.type === "archDrop"}
               />
             </div>
           </div>
@@ -1088,16 +1091,25 @@ export default function GamePage() {
 
 // The Architect's drop: the square you click is the one you grabbed, so the
 // building's new corner is (clicked − grab). It may land up to 5 squares from
-// where it stood, fully on the board, and not on top of another building.
+// where it stood and may be shoved past the edge of the board — only the part
+// still on the battlefield remains (w/h of 0 means it is carried off entirely).
 function archDropTarget(state, b, grab, cx, cy) {
   const dest = { x: cx - grab.x, y: cy - grab.y };
   if (dest.x === b.x && dest.y === b.y) return null;
   if (Math.max(Math.abs(dest.x - b.x), Math.abs(dest.y - b.y)) > 5) return null;
-  if (dest.x < 0 || dest.y < 0 || dest.x + b.w > 24 || dest.y + b.h > 16) return null;
+  const left = Math.max(0, dest.x);
+  const top = Math.max(0, dest.y);
+  const kept = {
+    x: left,
+    y: top,
+    w: Math.min(dest.x + b.w, BOARD_W) - left,
+    h: Math.min(dest.y + b.h, BOARD_H) - top
+  };
+  if (kept.w <= 0 || kept.h <= 0) return { x: dest.x, y: dest.y, w: 0, h: 0 };
   const clash = state.buildings.some(
-    (q) => q !== b && dest.x < q.x + q.w && dest.x + b.w > q.x && dest.y < q.y + q.h && dest.y + b.h > q.y
+    (q) => q !== b && kept.x < q.x + q.w && kept.x + kept.w > q.x && kept.y < q.y + q.h && kept.y + kept.h > q.y
   );
-  return clash ? null : dest;
+  return clash ? null : kept;
 }
 
 // pos/sprint validation helper for cell clicks

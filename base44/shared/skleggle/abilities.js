@@ -917,20 +917,39 @@ export const NEW_ULTIMATES = {
     const dy = dest.y - b.y;
     if (Math.max(Math.abs(dx), Math.abs(dy)) > 5) return "The building can only be dropped within 5 squares of where it stood.";
     if (dx === 0 && dy === 0) return "That is where the building already stands.";
-    if (dest.x < 0 || dest.y < 0 || dest.x + b.w > tk.BOARD_W || dest.y + b.h > tk.BOARD_H)
-      return "The whole building has to stay on the board.";
-    const clash = (s.buildings || []).some(
-      (q) => q !== b && dest.x < q.x + q.w && dest.x + b.w > q.x && dest.y < q.y + q.h && dest.y + b.h > q.y
-    );
-    if (clash) return "Another building is already there.";
+    // the drop may carry the building past the edge of the board: whatever no
+    // longer fits on the battlefield is gone with it
+    const left = Math.max(0, dest.x);
+    const top = Math.max(0, dest.y);
+    const kept = {
+      x: left,
+      y: top,
+      w: Math.min(dest.x + b.w, tk.BOARD_W) - left,
+      h: Math.min(dest.y + b.h, tk.BOARD_H) - top
+    };
+    const onBoard = kept.w > 0 && kept.h > 0 ? kept : null;
+    if (onBoard) {
+      const clash = (s.buildings || []).some(
+        (q) => q !== b && onBoard.x < q.x + q.w && onBoard.x + onBoard.w > q.x && onBoard.y < q.y + q.h && onBoard.y + onBoard.h > q.y
+      );
+      if (clash) return "Another building is already there.";
+    }
     tk.consumeAbility(s, action, "ultimate");
     s.pendingChoice = null;
+    const area = onBoard || { x: dest.x, y: dest.y, w: b.w, h: b.h };
     const under = tk.allPieces(s).filter(
-      (p) => p.alive && p.pos && p.pos.x >= dest.x && p.pos.x < dest.x + b.w && p.pos.y >= dest.y && p.pos.y < dest.y + b.h
+      (p) => p.alive && p.pos && p.pos.x >= area.x && p.pos.x < area.x + area.w && p.pos.y >= area.y && p.pos.y < area.y + area.h
     );
     const from = { x: b.x, y: b.y };
-    b.x = dest.x;
-    b.y = dest.y;
+    if (!onBoard) {
+      s.buildings = (s.buildings || []).filter((q) => q !== b);
+      tk.log(s, `${piece.name} hurls the building off the board — the tiles at (${from.x}, ${from.y}) are dragged off the battlefield and are gone.`);
+      return null;
+    }
+    b.x = onBoard.x;
+    b.y = onBoard.y;
+    b.w = onBoard.w;
+    b.h = onBoard.h;
     tk.log(s, `${piece.name} redraws the blueprints — the building at (${from.x}, ${from.y}) grinds across to (${b.x}, ${b.y}).`);
     under.forEach((p) => {
       const ally = p.playerId === piece.playerId;

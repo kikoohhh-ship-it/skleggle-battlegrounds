@@ -568,7 +568,7 @@ export const ABILITY_UI = {
   },
   architect: {
     t: { mode: "building", label: "Architect's Advantage: stand next to a building, click ANOTHER building, then pick the square to step out on" },
-    u: { mode: "building", range: 8, label: "Blueprint Migration: click a building within 8 spaces, then drop it anywhere within 5 squares" }
+    u: { mode: "building", range: 8, label: "Blueprint Migration: click a building within 8 spaces, then drop it within 5 squares — or past the edge to shove it off the board" }
   }
 };
 
