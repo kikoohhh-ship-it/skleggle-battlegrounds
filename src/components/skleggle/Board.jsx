@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Skull, Flame, Heart, Plus, Minus, Maximize, Wind } from "lucide-react";
 import { BOARD_W, BOARD_H, CELL, ZONE_COLORS, zoneAt, k, initials, statuses, losBlocked, heroDef, heroArt, isSprite } from "@/lib/skleggle";
 import { Image } from "@/components/ui/image";
+import SpriteImage from "@/components/skleggle/SpriteImage";
 import { cn } from "@/lib/utils";
 
 const ZONE_LIST = [
@@ -542,7 +543,7 @@ export default function Board({ state, highlights, onCell, onHover, selectedId }
               }}
             >
               {p.kind === "hero" && isSprite(heroDef(state, p)) ? (
-                <Image
+                <SpriteImage
                   src={heroArt(heroDef(state, p))}
                   alt={p.name}
                   className={cn("object-contain transition-all", p.underground && "opacity-50")}
