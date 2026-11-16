@@ -268,6 +268,27 @@ export default function GamePage() {
       state.buildings.forEach((b) => {
         for (let x = b.x; x < b.x + b.w; x++) for (let y = b.y; y < b.y + b.h; y++) if (inB(x, y)) h[k(x, y)] = "fly";
       });
+    } else if (mode.type === "archExit") {
+      // the free squares ringing the destination building are the places he can step out on
+      const b = mode.building;
+      for (let x = b.x - 1; x <= b.x + b.w; x++)
+        for (let y = b.y - 1; y <= b.y + b.h; y++) {
+          const inside = x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h;
+          if (inside || !inB(x, y) || buildingAt(state, x, y) || wallAt(state, x, y)) continue;
+          h[k(x, y)] = "place";
+        }
+    } else if (mode.type === "archDrop") {
+      // every square the grabbed cell can be dropped on, and the footprint under the pointer
+      const b = mode.building;
+      for (let x = 0; x < 24; x++)
+        for (let y = 0; y < 16; y++) if (archDropTarget(state, b, mode.grab, x, y)) h[k(x, y)] = "fly";
+      if (hover) {
+        const drop = archDropTarget(state, b, mode.grab, hover.x, hover.y);
+        if (drop) {
+          for (let x = drop.x; x < drop.x + b.w; x++)
+            for (let y = drop.y; y < drop.y + b.h; y++) if (inB(x, y)) h[k(x, y)] = "preview";
+        }
+      }
     } else if (mode.type === "abilityTarget" || (mode.type === "extraTarget" && mode.tmode === "enemy")) {
       allPieces(state).forEach((t) => {
         if (t.playerId === p.playerId) return;
@@ -518,7 +539,53 @@ export default function GamePage() {
     }
     if (mode.type === "buildingTarget") {
       if (!buildingAt(state, x, y)) return;
-      await act({ type: mode.ability, playerId: p.playerId, pieceKind: "hero", pieceId: p.id, pos: { x, y } });
+      const b = state.buildings.find((q) => x >= q.x && x < q.x + q.w && y >= q.y && y < q.y + q.h);
+      if (!b) return;
+      // The Architect picks the building first, then the exact spot he lands on /
+      // the place he drops it — no automatic placement.
+      if (mode.ability === "tactical") {
+        const beside = state.buildings.some((q) => {
+          const dx = Math.max(q.x - p.pos.x, 0, p.pos.x - (q.x + q.w - 1));
+          const dy = Math.max(q.y - p.pos.y, 0, p.pos.y - (q.y + q.h - 1));
+          return Math.max(dx, dy) <= 1;
+        });
+        if (!beside) {
+          toast({ title: "Architect's Advantage", description: "He has to be standing within 1 space of a building to open a tunnel.", variant: "destructive" });
+          setMode(null);
+          return;
+        }
+        setMode({ type: "archExit", building: b, label: "Architect's Advantage: click a free square beside that building to step out on" });
+      } else {
+        setMode({
+          type: "archDrop",
+          building: b,
+          grab: { x: x - b.x, y: y - b.y },
+          label: "Blueprint Migration: move the pointer to carry the building — click to drop it (up to 5 squares)"
+        });
+      }
+      return;
+    }
+    if (mode.type === "archExit") {
+      const b = mode.building;
+      const inside = x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h;
+      const ring = x >= b.x - 1 && x <= b.x + b.w && y >= b.y - 1 && y <= b.y + b.h;
+      if (!ring || inside || !inB(x, y) || buildingAt(state, x, y) || wallAt(state, x, y)) return;
+      await act({ type: "tactical", playerId: p.playerId, pieceKind: "hero", pieceId: p.id, pos: { x: b.x, y: b.y }, dest: { x, y } });
+      setMode(null);
+      return;
+    }
+    if (mode.type === "archDrop") {
+      const b = mode.building;
+      const drop = archDropTarget(state, b, mode.grab, x, y);
+      if (!drop) return;
+      await act({
+        type: "ultimate",
+        playerId: p.playerId,
+        pieceKind: "hero",
+        pieceId: p.id,
+        pos: { x: b.x + mode.grab.x, y: b.y + mode.grab.y },
+        dest: drop
+      });
       setMode(null);
       return;
     }
@@ -1017,6 +1084,20 @@ export default function GamePage() {
       )}
     </div>
   );
+}
+
+// The Architect's drop: the square you click is the one you grabbed, so the
+// building's new corner is (clicked − grab). It may land up to 5 squares from
+// where it stood, fully on the board, and not on top of another building.
+function archDropTarget(state, b, grab, cx, cy) {
+  const dest = { x: cx - grab.x, y: cy - grab.y };
+  if (dest.x === b.x && dest.y === b.y) return null;
+  if (Math.max(Math.abs(dest.x - b.x), Math.abs(dest.y - b.y)) > 5) return null;
+  if (dest.x < 0 || dest.y < 0 || dest.x + b.w > 24 || dest.y + b.h > 16) return null;
+  const clash = state.buildings.some(
+    (q) => q !== b && dest.x < q.x + q.w && dest.x + b.w > q.x && dest.y < q.y + q.h && dest.y + b.h > q.y
+  );
+  return clash ? null : dest;
 }
 
 // pos/sprint validation helper for cell clicks

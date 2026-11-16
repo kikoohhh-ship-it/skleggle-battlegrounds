@@ -701,12 +701,12 @@ export const HEROES = [
     tactical: {
       name: "Architect's Advantage",
       cooldown: 3,
-      text: "While within 1 space of a building, use a hidden tunnel to travel to any other building on the board."
+      text: "While within 1 space of a building, use a hidden tunnel to travel to any other building on the board — pick the free square you step out on."
     },
     ultimate: {
       name: "Blueprint Migration",
       cooldown: 5,
-      text: "8R: move a building up to 5 spaces. Any enemy it hits takes 10 damage and is moved along with it. If any part of the building ends up off the board, it is removed from play."
+      text: "8R: pick a building and drop it anywhere within 5 squares of where it stood. Enemies caught under it take 10 damage and are thrown clear — his own team is never harmed."
     }
   },
   {

@@ -35,6 +35,20 @@ function buildingDist(b, pos) {
   const dy = Math.max(b.y - pos.y, 0, pos.y - (b.y + b.h - 1));
   return Math.max(dx, dy);
 }
+function freeSpotBesideBuilding(tk, s, pos, b) {
+  for (let r = 1; r <= 4; r++) {
+    for (let x = pos.x - r; x <= pos.x + r; x++) {
+      for (let y = pos.y - r; y <= pos.y + r; y++) {
+        if (Math.max(Math.abs(x - pos.x), Math.abs(y - pos.y)) !== r) continue;
+        if (!tk.inBounds(x, y)) continue;
+        if (x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h) continue;
+        if (tk.buildingAt(s, x, y) || tk.wallRecordAt(s, x, y)) continue;
+        return { x, y };
+      }
+    }
+  }
+  return null;
+}
 function freeNearBuilding(tk, s, b) {
   const spots = [];
   for (let x = b.x - 1; x <= b.x + b.w; x++) {
@@ -468,8 +482,18 @@ export const NEW_TACTICALS = {
     if (idx === -1) return "Pick a square on a building.";
     if (idx === here) return "That is the building he is standing beside — pick any OTHER building.";
     const target = s.buildings[idx];
-    const spot = freeNearBuilding(tk, s, target);
-    if (!spot) return "There is no free square next to that building.";
+    let spot = action.dest || null;
+    if (spot) {
+      const ringX = spot.x >= target.x - 1 && spot.x <= target.x + target.w;
+      const ringY = spot.y >= target.y - 1 && spot.y <= target.y + target.h;
+      const inside = spot.x >= target.x && spot.x < target.x + target.w && spot.y >= target.y && spot.y < target.y + target.h;
+      if (!ringX || !ringY || inside) return "Pick a square right beside that building.";
+      if (!tk.inBounds(spot.x, spot.y)) return "That square is off the board.";
+      if (tk.buildingAt(s, spot.x, spot.y) || tk.wallRecordAt(s, spot.x, spot.y)) return "That square is blocked.";
+    } else {
+      spot = freeNearBuilding(tk, s, target);
+      if (!spot) return "There is no free square next to that building.";
+    }
     tk.consumeAbility(s, action, "tactical");
     tk.log(s, `${piece.name} takes a hidden tunnel and steps out at (${spot.x}, ${spot.y}) beside the building at (${target.x}, ${target.y}).`);
     tk.teleportTo(s, piece, spot);
@@ -885,20 +909,40 @@ export const NEW_ULTIMATES = {
     if (!pos) return "Pick the building to move (8R).";
     const idx = buildingIndexAt(s, pos);
     if (idx === -1) return "Pick a square on a building.";
-    if (buildingDist(s.buildings[idx], piece.pos) > 8) return "Blueprint Migration reaches up to 8 spaces.";
+    const b = s.buildings[idx];
+    if (buildingDist(b, piece.pos) > 8) return "Blueprint Migration reaches up to 8 spaces.";
+    const dest = action.dest;
+    if (!dest) return "Drop the building within 5 squares of where it stood.";
+    const dx = dest.x - b.x;
+    const dy = dest.y - b.y;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) > 5) return "The building can only be dropped within 5 squares of where it stood.";
+    if (dx === 0 && dy === 0) return "That is where the building already stands.";
+    if (dest.x < 0 || dest.y < 0 || dest.x + b.w > tk.BOARD_W || dest.y + b.h > tk.BOARD_H)
+      return "The whole building has to stay on the board.";
+    const clash = (s.buildings || []).some(
+      (q) => q !== b && dest.x < q.x + q.w && dest.x + b.w > q.x && dest.y < q.y + q.h && dest.y + b.h > q.y
+    );
+    if (clash) return "Another building is already there.";
     tk.consumeAbility(s, action, "ultimate");
-    tk.log(s, `${piece.name} redraws the blueprints of the building at (${pos.x}, ${pos.y})...`);
-    tk.setOptions(s, {
-      type: "options",
-      playerId: piece.playerId,
-      prompt: "Blueprint Migration: which way does the building slide?",
-      options: [
-        { key: "n", label: "North (↑)" },
-        { key: "s", label: "South (↓)" },
-        { key: "e", label: "East (→)" },
-        { key: "w", label: "West (←)" }
-      ],
-      meta: { about: "archMove", heroId: piece.id, buildingIndex: idx }
+    s.pendingChoice = null;
+    const under = tk.allPieces(s).filter(
+      (p) => p.alive && p.pos && p.pos.x >= dest.x && p.pos.x < dest.x + b.w && p.pos.y >= dest.y && p.pos.y < dest.y + b.h
+    );
+    const from = { x: b.x, y: b.y };
+    b.x = dest.x;
+    b.y = dest.y;
+    tk.log(s, `${piece.name} redraws the blueprints — the building at (${from.x}, ${from.y}) grinds across to (${b.x}, ${b.y}).`);
+    under.forEach((p) => {
+      const ally = p.playerId === piece.playerId;
+      if (!ally) {
+        tk.applyDamage(s, self(p), 10, "ultimate", self(piece), "Blueprint Migration");
+        if (!tk.isAliveRef(s, self(p)) || !p.pos) return;
+      }
+      const spot = freeSpotBesideBuilding(tk, s, p.pos, b);
+      if (!spot) return;
+      p.pos = spot;
+      tk.log(s, ally ? `${p.name} steps clear to (${spot.x}, ${spot.y}).` : `${p.name} is thrown clear to (${spot.x}, ${spot.y}).`);
+      tk.onEnter(s, p);
     });
     return null;
   }
@@ -1255,46 +1299,6 @@ export function applyChoice(tk, s, action) {
       }
     } else {
       tk.log(s, `${hero.name} lets them go.`);
-    }
-    return null;
-  }
-
-  // The Architect's Blueprint Migration: the building slides 5 spaces in the chosen
-  // direction, carrying and damaging every enemy in its path
-  if (meta.about === "archMove") {
-    const arch = s.heroes[meta.heroId];
-    const b = (s.buildings || [])[meta.buildingIndex];
-    s.pendingChoice = null;
-    if (!arch || !arch.alive || !b) return null;
-    const dir = { n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0] }[opt.key];
-    if (!dir) return null;
-    const steps = 5;
-    const swept = [];
-    for (let i = 1; i <= steps; i++) swept.push({ x: b.x + dir[0] * i, y: b.y + dir[1] * i });
-    const covered = (p, q) => p.x >= q.x && p.x < q.x + b.w && p.y >= q.y && p.y < q.y + b.h;
-    const hit = tk.allPieces(s).filter((p) => p.alive && p.pos && swept.some((q) => covered(p.pos, q)));
-    const dx = dir[0] * steps;
-    const dy = dir[1] * steps;
-    b.x += dx;
-    b.y += dy;
-    tk.log(s, `The building grinds ${steps} spaces across the board!`);
-    hit.forEach((p) => {
-      tk.applyDamage(s, self(p), 10, "ultimate", self(arch), "Blueprint Migration");
-      if (!tk.isAliveRef(s, self(p)) || !p.pos) return;
-      const nx = p.pos.x + dx;
-      const ny = p.pos.y + dy;
-      if (!tk.inBounds(nx, ny)) {
-        tk.applyDamage(s, self(p), 5, "ultimate", self(arch), "shoved off the board");
-        if (tk.isAliveRef(s, self(p))) tk.respawn(s, p);
-        return;
-      }
-      p.pos = { x: nx, y: ny };
-      tk.log(s, `${p.name} is carried along to (${nx}, ${ny}).`);
-      tk.onEnter(s, p);
-    });
-    if (b.x < 0 || b.y < 0 || b.x + b.w > tk.BOARD_W || b.y + b.h > tk.BOARD_H) {
-      s.buildings = s.buildings.filter((q) => q !== b);
-      tk.log(s, "Part of the building is off the board — it is removed from play.");
     }
     return null;
   }
