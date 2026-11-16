@@ -2,13 +2,14 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
 import { useToast } from "@/components/ui/use-toast";
 import { Button } from "@/components/ui/button";
-import { ScrollText, Users, Trophy, Dices, Layers, Ghost } from "lucide-react";
+import { ScrollText, Users, Trophy, Dices, Layers, Ghost, Maximize2, Minimize2 } from "lucide-react";
 import Board from "@/components/skleggle/Board";
-import HeroCard from "@/components/skleggle/HeroCard";
 import PlayerList from "@/components/skleggle/PlayerList";
 import CombatLog from "@/components/skleggle/CombatLog";
 import DraftPanel from "@/components/skleggle/DraftPanel";
-import ActionBar from "@/components/skleggle/ActionBar";
+import CharacterPanel from "@/components/skleggle/CharacterPanel";
+import CardsOverlay from "@/components/skleggle/CardsOverlay";
+import SideOverlay from "@/components/skleggle/SideOverlay";
 import DiceTray from "@/components/skleggle/DiceTray";
 import CardReveal from "@/components/skleggle/CardReveal";
 import CardFace from "@/components/skleggle/CardFace";
@@ -52,6 +53,9 @@ export default function GamePage() {
   const [hover, setHover] = useState(null);
   const [placeSel, setPlaceSel] = useState(null);
   const [dismissedAnn, setDismissedAnn] = useState(null);
+  const [fullscreen, setFullscreen] = useState(false);
+  const [showLog, setShowLog] = useState(false);
+  const [showCards, setShowCards] = useState(false);
   // drawn cards waiting to be shown, and the marker whose card is open
   const [cardQueue, setCardQueue] = useState([]);
   const [markerInfo, setMarkerInfo] = useState(null);
@@ -89,6 +93,26 @@ export default function GamePage() {
     }, 3500);
     return () => clearInterval(timer);
   }, [id, meta.mode]);
+
+  // leaving real full screen with Escape drops the expanded layout with it
+  useEffect(() => {
+    const onFs = () => {
+      if (!document.fullscreenElement) setFullscreen(false);
+    };
+    document.addEventListener("fullscreenchange", onFs);
+    return () => document.removeEventListener("fullscreenchange", onFs);
+  }, []);
+
+  const toggleFullscreen = async () => {
+    const next = !fullscreen;
+    setFullscreen(next);
+    try {
+      if (next) await document.documentElement.requestFullscreen?.();
+      else if (document.fullscreenElement) await document.exitFullscreen();
+    } catch (e) {
+      // the browser refused real full screen — the expanded layout still applies
+    }
+  };
 
   // every card the table draws is laid out as a card, like an augment choice
   useEffect(() => {
@@ -765,7 +789,7 @@ export default function GamePage() {
     Math.min(throwTarget.pos.x + 1, throwTarget.pos.y + 1, 24 - throwTarget.pos.x, 16 - throwTarget.pos.y) <= 10;
 
   return (
-    <div className="max-w-[1600px] mx-auto p-3 lg:p-4 space-y-3">
+    <div className={fullscreen ? "fixed inset-0 z-40 overflow-y-auto bg-background p-2 xl:p-3 space-y-2" : "max-w-[1600px] mx-auto p-3 lg:p-4 space-y-3"}>
       <DiceTray rolls={state.rolls} />
       {/* top bar */}
       <div className="flex items-center gap-3 flex-wrap">
@@ -851,6 +875,30 @@ export default function GamePage() {
         )}
         <div className="ml-auto flex gap-2 items-center">
           {busy && <span className="text-xs text-muted-foreground animate-pulse">working…</span>}
+          {state.phase !== "draft" && (
+            <>
+              <Button
+                size="sm"
+                variant={showLog ? "default" : "outline"}
+                className={showLog ? "bg-[#7D684A] hover:bg-[#6b5540]" : ""}
+                onClick={() => setShowLog((v) => !v)}
+              >
+                <ScrollText className="w-3.5 h-3.5 mr-1" /> Combat Log
+              </Button>
+              <Button
+                size="sm"
+                variant={showCards ? "default" : "outline"}
+                className={showCards ? "bg-[#7D684A] hover:bg-[#6b5540]" : ""}
+                onClick={() => setShowCards((v) => !v)}
+              >
+                <Layers className="w-3.5 h-3.5 mr-1" /> Cards
+              </Button>
+            </>
+          )}
+          <Button size="sm" variant={fullscreen ? "default" : "outline"} className={fullscreen ? "bg-[#3C5885] hover:bg-[#33496e]" : ""} onClick={toggleFullscreen}>
+            {fullscreen ? <Minimize2 className="w-3.5 h-3.5 mr-1" /> : <Maximize2 className="w-3.5 h-3.5 mr-1" />}
+            {fullscreen ? "Exit Full Screen" : "Full Screen"}
+          </Button>
           {state.phase === "playing" && state.turn.step === "actions" && (!online || currentPlayer.id === mySeat) && (
             <Button size="sm" onClick={() => act({ type: "endTurn", playerId: currentPlayer.id })}>
               End Turn
@@ -930,7 +978,7 @@ export default function GamePage() {
                 </Button>
               </div>
             )}
-            <div className="h-[62vh] lg:h-[calc(100vh-190px)] min-h-[420px]">
+            <div className={fullscreen ? "h-[calc(100vh-150px)] min-h-[380px]" : "h-[62vh] lg:h-[calc(100vh-190px)] min-h-[420px]"}>
               <Board
                 state={state}
                 highlights={highlights}
@@ -943,15 +991,16 @@ export default function GamePage() {
           </div>
           <div className="space-y-3">
             {selPiece && (
-              <div className="space-y-2">
-                <HeroCard state={state} piece={selPiece} />
-                {canActWithSel && (
-                  <div className="flex flex-wrap gap-1.5 text-xs">
-                    <span className="px-2 py-1 rounded bg-muted font-semibold">Actions left: {selPiece.actionsLeft}</span>
-                    <ActionBar state={state} piece={selPiece} busy={busy} mode={mode} onSetMode={setAbilityMode} onAct={act} />
-                  </div>
-                )}
-              </div>
+              <CharacterPanel
+                key={selPiece.kind + selPiece.id}
+                state={state}
+                piece={selPiece}
+                canAct={canActWithSel}
+                busy={busy}
+                mode={mode}
+                onSetMode={setAbilityMode}
+                onAct={act}
+              />
             )}
             {!selPiece && state.phase === "playing" && (
               <div className="text-xs text-muted-foreground border border-dashed border-border rounded-lg p-3">
@@ -961,10 +1010,6 @@ export default function GamePage() {
             <div>
               <div className="flex items-center gap-1 text-sm font-bold mb-1"><Users className="w-4 h-4" /> Teams</div>
               <PlayerList state={state} />
-            </div>
-            <div>
-              <div className="flex items-center gap-1 text-sm font-bold mb-1"><ScrollText className="w-4 h-4" /> Combat Log</div>
-              <CombatLog state={state} />
             </div>
             <details className="text-xs">
               <summary className="cursor-pointer font-semibold text-[#7B4E8C]"><Layers className="w-3.5 h-3.5 inline mr-1" />Open questions for the designer ({state.ambiguities.length})</summary>
@@ -1089,6 +1134,14 @@ export default function GamePage() {
           }
         />
       )}
+
+      {/* toggleable play overlays — each holds its own open/closed state */}
+      {showLog && state.phase !== "draft" && (
+        <SideOverlay title="Combat Log" side="right" icon={ScrollText} onClose={() => setShowLog(false)}>
+          <CombatLog state={state} />
+        </SideOverlay>
+      )}
+      {showCards && state.phase !== "draft" && <CardsOverlay state={state} onClose={() => setShowCards(false)} />}
 
       {/* victory */}
       {state.phase === "finished" && (
