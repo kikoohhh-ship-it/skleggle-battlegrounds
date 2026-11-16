@@ -152,9 +152,9 @@ export const SPRITE_ART = {
   maggie: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/6a5fe28c6_generated_8c6bee5f.png",
   moji: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/ba6bc711c_generated_c48bcf24.png",
   hex: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/978d0fa33_generated_4cc08899.png",
-  lantern_keeper: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/a6abbea99_generated_dc20cf4b.png",
-  luminara: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/acbd87017_generated_5bb32668.png",
-  max_fenrir: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/807c563c0_generated_201dfc95.png",
+  lantern_keeper: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/ca23dcb47_generated_4bd1e819.png",
+  luminara: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/2b1c0b5b6_generated_cd1fee6a.png",
+  max_fenrir: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/0801497e7_generated_5596ef28.png",
   old_man_jenkins: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/ba5300fcc_generated_e0530516.png"
 };
 
