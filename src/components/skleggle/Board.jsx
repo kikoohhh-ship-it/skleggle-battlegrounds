@@ -284,21 +284,27 @@ export default function Board({ state, highlights, onCell, onHover, selectedId }
               {n.zone}
             </div>
           ))}
-          {/* buildings */}
+          {/* buildings — wooden waystation sprite sized to the footprint */}
           {state.buildings.map((b, i) => (
             <div
               key={"b" + i}
-              className="absolute pointer-events-none rounded-sm"
+              className="absolute pointer-events-none flex items-center justify-center"
               style={{
                 left: b.x * CELL + 2,
                 top: b.y * CELL + 2,
                 width: b.w * CELL - 4,
                 height: b.h * CELL - 4,
-                background: "linear-gradient(145deg, #8B5E3C, #6B4226)",
-                border: "2px solid #4A2E15",
-                boxShadow: "inset 0 0 0 2px rgba(0,0,0,.15), 2px 3px 5px rgba(0,0,0,.35)"
+                filter: "drop-shadow(3px 4px 4px rgba(0,0,0,.4))"
               }}
-            />
+            >
+              <Image
+                src="https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/963cc7b4b_generated_94bbc174.png"
+                alt="Building"
+                fittingType="fit"
+                className="w-full h-full object-contain"
+                style={{ imageRendering: "pixelated" }}
+              />
+            </div>
           ))}
           {/* walls */}
           {state.objects.filter((o) => o.type === "wall").map((o) =>
