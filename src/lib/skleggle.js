@@ -142,9 +142,9 @@ export const SPRITE_ART = {
   major_dan: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/a724e4737_generated_51342518.png",
   shank: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/3b12a4f08_generated_7069c7ec.png",
   ambrosia: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/be565dd98_generated_d5e06a03.png",
-  bite_bite: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/c4897570b_generated_2d2bf9f0.png",
+  bite_bite: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/a03974ae5_generated_b59e7437.png",
   blood_moon: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/9791a716b_generated_65024801.png",
-  frost: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/d62cafed6_generated_e52a94bf.png",
+  frost: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/e81b99cae_generated_edc87cf8.png",
   henry: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/163ef6213_generated_7bc691c4.png"
 };
 
