@@ -691,7 +691,7 @@ export const HEROES = [
   {
     id: "architect",
     name: "The Architect",
-    art: null,
+    art: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/dc26bbf48_generated_b7028a6a.png",
     hp: 50,
     movement: 3,
     range: 6,

@@ -14,7 +14,9 @@ const PROMPTS = {
   crazy_eyes:
     "8-bit pixel art character sprite, single standalone full-body figure centered: an original crazed rabid panda standing upright on two legs, black and white fur with ragged messy patches, glowing blood-red eyes, jagged wild toothy grin, drool, hunched aggressive stance. Chunky large pixels, limited flat palette, crisp dark outline, front facing, no ground, no shadow, no text, transparent background.",
   apollo:
-    "8-bit pixel art character sprite, single standalone full-body figure centered: an original medieval gladiator mixed-martial-arts fighter, muscular bare chest with leather harness strap, one studded shoulder pauldron, armored gauntlets and greaves, short dark hair, fists raised in a fighting stance. Chunky large pixels, limited flat earthy palette, crisp dark outline, front facing, no ground, no shadow, no text, transparent background."
+    "8-bit pixel art character sprite, single standalone full-body figure centered: an original medieval gladiator mixed-martial-arts fighter, muscular bare chest with leather harness strap, one studded shoulder pauldron, armored gauntlets and greaves, short dark hair, fists raised in a fighting stance. Chunky large pixels, limited flat earthy palette, crisp dark outline, front facing, no ground, no shadow, no text, transparent background.",
+  architect:
+    "8-bit pixel art character sprite, single standalone full-body figure centered: an original medieval fantasy construction engineer, sturdy workman in a dusty blue-grey tunic with rolled sleeves, brown leather tool harness and belt hung with hammer, chisels and a coiled rope, knee-high leather boots, wearing a bright yellow construction hard hat, oiled cloth goggles pushed up on the hat, gripped in one hand a chunky hand-cranked dwarven nail gun with a wooden stock and iron barrel, rolled parchment blueprints tucked under the other arm, confident workman stance. Chunky large pixels, limited flat palette, crisp dark outline, front facing, no ground, no shadow, no text, transparent background."
 };
 
 export default async function(req) {
