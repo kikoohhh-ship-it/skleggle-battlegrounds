@@ -159,12 +159,30 @@ export function calming(piece) {
   return hasUpgrade(piece, "calming_experience");
 }
 
+// zombies (risen by Shank or raised by You're Not Done Yet) never hold upgrades
+// or items — they keep only the abilities and tokens they had in life
+export function canEquip(piece) {
+  const f = (piece && piece.flags) || {};
+  return !f.zombified && !f.zombieOf;
+}
+
+// is this hero standing within 1 square of a building?
+export function nearBuilding(s, pos) {
+  if (!pos) return false;
+  return (s.buildings || []).some((b) => {
+    const dx = Math.max(b.x - pos.x, 0, pos.x - (b.x + b.w - 1));
+    const dy = Math.max(b.y - pos.y, 0, pos.y - (b.y + b.h - 1));
+    return Math.max(dx, dy) <= 1;
+  });
+}
+
 // Upgrade Master's Gauntlet of Advancement: the upgrades he can hand to the
 // whole team — never a starred one, and never one that needs its own choice or
 // charges its holder health.
 const GAUNTLET_EXCLUDED = ["rival", "dance_with_devil"];
 
 export function shareableUpgrades(hero) {
+  if (!canEquip(hero)) return [];
   return (hero && hero.upgrades ? hero.upgrades : []).filter((id) => {
     const c = UPGRADE_CATALOG[id];
     return c && !c.starred && !GAUNTLET_EXCLUDED.includes(id);
@@ -178,7 +196,7 @@ export function applySharedUpgrade(K, s, piece, cardId) {
   piece.flags.gauntletUsed = true;
   let granted = 0;
   Object.values(s.heroes).forEach((h) => {
-    if (!h.alive || h.playerId !== piece.playerId || hasUpgrade(h, cardId)) return;
+    if (!h.alive || h.playerId !== piece.playerId || hasUpgrade(h, cardId) || !canEquip(h)) return;
     h.flags = h.flags || {};
     h.upgrades.push(cardId);
     // the shared copy rides along outside the hero's own slots
@@ -261,6 +279,8 @@ export function incomingBonus(s, target, sourceType) {
   });
   const shrine = target.flags && target.flags.shrineCursed;
   if (shrine && sourceType === "basic") b += 3;
+  // The Architect's Building Bastion: +2 armor next to a building
+  if (target.kind === "hero" && target.defId === "architect" && sourceType === "basic" && nearBuilding(s, target.pos)) b -= 2;
   return b;
 }
 
@@ -440,6 +460,10 @@ export function afterBasicAttack(K, s, hero, target, dmg) {
   // Orcs for Hire: the attacker's owner picks which card to take from the victim
   if (hero.flags && hero.flags.orcsHire && target.kind === "hero") {
     hero.flags.orcsHire = false;
+    if (!canEquip(hero)) {
+      K.log(s, `${hero.name} is a zombie — Orcs for Hire finds nothing it can carry.`);
+      return;
+    }
     const options = [];
     if (!calming(target) && freeSlot(hero) > 0) {
       (target.upgrades || []).forEach((u) => options.push({ key: u, label: `Upgrade: ${cardName(u)}` }));
@@ -469,6 +493,7 @@ export function applyOrcsHireChoice(K, s, action) {
   const hero = s.heroes[pc.meta.heroId];
   const victim = s.heroes[pc.meta.targetId];
   if (!hero || !hero.alive) return null;
+  if (!canEquip(hero)) return `${hero.name} is a zombie and cannot take cards.`;
   if (action.choiceKey === "skip") {
     K.log(s, `${hero.name} takes nothing${victim ? " from " + victim.name : ""}.`);
     return null;
@@ -742,7 +767,7 @@ export function equipPrompt(K, s, playerId, cardId) {
     return;
   }
   const isUpgrade = card.type === "upgrade";
-  const heroes = Object.values(s.heroes).filter((h) => h.alive && h.playerId === playerId);
+  const heroes = Object.values(s.heroes).filter((h) => h.alive && h.playerId === playerId && canEquip(h));
   const able = heroes.filter((h) => (isUpgrade ? freeSlot(h) > 0 : (h.items || []).length < MAX_ITEMS));
   K.log(s, `${card.type === "upgrade" ? "Upgrade" : "Item"} drawn: "${card.name}" — ${card.text}`);
   if (!able.length) {
@@ -776,6 +801,7 @@ export function applyEquipChoice(K, s, action) {
   }
   const hero = s.heroes[action.choiceKey];
   if (!hero || !hero.alive) return "That hero is gone.";
+  if (!canEquip(hero)) return `${hero.name} is a zombie and cannot take upgrades or items.`;
   if (card.type === "upgrade") {
     if (freeSlot(hero) <= 0) return `${hero.name} has no free upgrade slot.`;
     hero.upgrades.push(cardId);
@@ -1009,7 +1035,7 @@ function teamSnapshot(s, playerId) {
 function movePrompt(K, s) {
   const qm = s.qm;
   const pc = s.pendingChoice;
-  const team = Object.values(s.heroes).filter((h) => h.alive && h.playerId === qm.playerId);
+  const team = Object.values(s.heroes).filter((h) => h.alive && h.playerId === qm.playerId && canEquip(h));
   const options = [];
   team.forEach((h) => {
     (h.upgrades || []).forEach((c, i) => options.push({ key: `u|${h.id}|${i}`, label: `${h.name}: ${cardName(c)}` }));
@@ -1074,7 +1100,7 @@ export function applyQuartermasterChoice(K, s, action) {
     }
     const team = Object.values(s.heroes).filter((h) => h.alive && h.playerId === qm.playerId);
     const targets = team.filter((h) => {
-      if (h.id === holderId) return false;
+      if (h.id === holderId || !canEquip(h)) return false;
       if (kind === "u") return (h.upgrades || []).length + 1 <= slots(h);
       return (h.items || []).length < MAX_ITEMS;
     });

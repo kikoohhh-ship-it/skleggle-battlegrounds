@@ -164,7 +164,8 @@ export const SPRITE_ART = {
   swift_arrow: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/e220ca49b_generated_43c9e166.png",
   traitor_joe: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/e722eda22_generated_ab04725c.png",
   upgrade_master: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/7ef1f8d2b_generated_b978df3a.png",
-  uno: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/d65399077_generated_32049f92.png"
+  uno: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/d65399077_generated_32049f92.png",
+  architect: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/c9306bbde_generated_image.png"
 };
 
 export const heroArt = (def) => (def ? SPRITE_ART[def.id] || def.art || null : null);
@@ -564,6 +565,10 @@ export const ABILITY_UI = {
   blood_moon: {
     t: { mode: "enemy", range: 10, label: "Grave Pull: drag an enemy 4 spaces toward you (10R)" },
     u: { mode: "enemy", range: 999, label: "Cursed Ground: pick an enemy hero" }
+  },
+  architect: {
+    t: { mode: "building", label: "Architect's Advantage: stand next to a building, then click ANOTHER building to tunnel to" },
+    u: { mode: "building", range: 8, label: "Blueprint Migration: click a building within 8 spaces to slide it 5 spaces" }
   }
 };
 

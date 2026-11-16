@@ -1,6 +1,7 @@
 import React from "react";
 import { Heart, Footprints, Crosshair, Swords, Shield, Sparkles } from "lucide-react";
 import { Image } from "@/components/ui/image";
+import SpriteImage from "@/components/skleggle/SpriteImage";
 import { heroDef, heroArt, isSprite, baLabel, initials, statuses, effRange, effMovement, baValue } from "@/lib/skleggle";
 import { cn } from "@/lib/utils";
 
@@ -64,17 +65,27 @@ export default function HeroCard({ state, piece, compact }) {
             {team ? team.name : "—"}
           </span>
         </div>
-        <div className={compact ? "h-24" : "h-40"}>
+        <div className={"w-full flex items-center justify-center bg-gradient-to-b from-[#C8B58F]/40 to-transparent " + (compact ? "h-28" : "h-60")}>
           {heroArt(def) ? (
-            <Image
-              src={heroArt(def)}
-              alt={def.name}
-              className={isSprite(def) ? "w-full h-full object-contain p-1" : "w-full h-full object-cover object-top"}
-              style={isSprite(def) ? { imageRendering: "pixelated" } : undefined}
-            />
+            isSprite(def) ? (
+              // the whole sprite, uncropped and background-free
+              <SpriteImage
+                src={heroArt(def)}
+                alt={def.name}
+                className="max-w-full max-h-full object-contain"
+                style={{ imageRendering: "pixelated" }}
+              />
+            ) : (
+              <Image
+                src={heroArt(def)}
+                alt={def.name}
+                fittingType="fit"
+                className="w-full h-full object-contain"
+              />
+            )
           ) : (
-            <div className={"w-full h-full flex items-center justify-center bg-gradient-to-br from-[#C8B58F] to-[#8B7355] " + (compact ? "text-2xl" : "text-4xl")}>
-              <span className="font-serif font-black text-white/90 drop-shadow">{initials(def.name)}</span>
+            <div className={"w-full h-full flex items-center justify-center " + (compact ? "text-2xl" : "text-4xl")}>
+              <span className="font-serif font-black text-black/40 drop-shadow">{initials(def.name)}</span>
             </div>
           )}
         </div>

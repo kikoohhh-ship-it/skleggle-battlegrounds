@@ -689,6 +689,27 @@ export const HEROES = [
     ultimate: { name: "Cursed Ground", cooldown: 4, text: "Choose enemy; each space they move deals 3 damage for 2 turns." }
   },
   {
+    id: "architect",
+    name: "The Architect",
+    art: null,
+    hp: 50,
+    movement: 3,
+    range: 6,
+    baDamage: { type: "fixed", value: 8 },
+    armor: 0,
+    passive: { name: "Building Bastion", text: "+2 armor while within 1 square of a building." },
+    tactical: {
+      name: "Architect's Advantage",
+      cooldown: 3,
+      text: "While within 1 space of a building, use a hidden tunnel to travel to any other building on the board."
+    },
+    ultimate: {
+      name: "Blueprint Migration",
+      cooldown: 5,
+      text: "8R: move a building up to 5 spaces. Any enemy it hits takes 10 damage and is moved along with it. If any part of the building ends up off the board, it is removed from play."
+    }
+  },
+  {
     id: "oathsmith",
     name: "Oathsmith",
     art: null,

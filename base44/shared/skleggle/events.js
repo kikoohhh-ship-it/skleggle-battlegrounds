@@ -5,7 +5,28 @@
 
 import { UPGRADE_CATALOG, ITEM_CATALOG, equipPrompt, hasUpgrade } from "./upgrades.js";
 
-const NEGATIVE_KINDS = ["stun", "curse", "abilityLock", "banBA", "cursedGround", "baHalf", "focus", "zoneLock"];
+// Every negative affliction a character can be carrying. Prayer to the Gods
+// clears these off the drawer's team; the engine negates the next one applied.
+const NEGATIVE_KINDS = ["stun", "curse", "abilityLock", "banBA", "cursedGround", "baHalf", "focus", "zoneLock", "vuln", "moveMult"];
+const NEGATIVE_LABELS = {
+  stun: "Stunned (misses their turn)",
+  curse: "Curse of Wasting",
+  abilityLock: "Silenced (no abilities)",
+  banBA: "Blade Bound (no basic attacks)",
+  cursedGround: "Cursed Ground",
+  baHalf: "Damage halved",
+  focus: "Focus Fire",
+  zoneLock: "Zone-locked",
+  vuln: "Sigil of Death (+2 damage taken)",
+  moveMult: "Movement reduced"
+};
+
+function isNegative(e) {
+  if (!NEGATIVE_KINDS.includes(e.kind)) return false;
+  // a movement bonus (frenzy, energy bar) is not an affliction
+  if (e.kind === "moveMult") return (e.value != null ? e.value : 1) < 1;
+  return true;
+}
 
 function drawerId(s) {
   return s.turn ? s.players[s.turn.playerIndex].id : null;
@@ -84,13 +105,21 @@ export const EVENT_EFFECTS = {
     s.negateAffliction = s.negateAffliction || {};
     s.negateAffliction[owner] = true;
     const team = teamHeroes(s, owner).concat(Object.values(s.summons).filter((m) => m.alive && m.playerId === owner));
-    let cleared = 0;
+    const lifted = [];
     team.forEach((p) => {
-      const before = (p.effects || []).length;
-      p.effects = (p.effects || []).filter((e) => !NEGATIVE_KINDS.includes(e.kind));
-      cleared += before - p.effects.length;
+      const kept = [];
+      (p.effects || []).forEach((e) => {
+        if (isNegative(e)) lifted.push(`${NEGATIVE_LABELS[e.kind]} off ${p.name}`);
+        else kept.push(e);
+      });
+      p.effects = kept;
     });
-    K.log(s, `The gods answer — ${cleared} negative affliction${cleared === 1 ? "" : "s"} lifted, and the next one applied to the team is negated.`);
+    K.log(
+      s,
+      lifted.length
+        ? `The gods answer — ${lifted.join(", ")}. The next negative affliction that would hit the team (stun, curse, silence, blade bind, cursed ground, halved damage, focus fire) is negated.`
+        : "The gods answer — the team carried no negative afflictions. The next one that would hit them (stun, curse, silence, blade bind, cursed ground, halved damage, focus fire) is negated."
+    );
     s.discard.push("prayer_to_gods");
   },
 
@@ -222,42 +251,64 @@ export const EVENT_EFFECTS = {
     }
     // this event overrides every other active event: its own zone rule replaces
     // whatever lock (healing zone, earlier Round Em Up) was already in place
+    // this event overrides every other active event: its own zone rule replaces
+    // whatever lock (healing zone, earlier Round Em Up) was already in place.
+    // The lock holds for a FULL ROUND — it lifts when the drawer's next turn begins.
+    const until = drawerId(s);
     pieces.forEach((p, i) => {
       const spot = spots[i % spots.length];
       K.teleportTo(s, p, spot, true);
       if (!p.alive || !p.pos) return;
       p.effects = (p.effects || []).filter((e) => e.kind !== "zoneLock");
-      K.addEffect(s, p, { kind: "zoneLock", zone: z, untilOwnTurnStartOf: p.playerId });
-      K.log(s, `${p.name} is placed on (${spot.x}, ${spot.y}) and must stay in Zone ${z}.`);
+      K.addEffect(s, p, { kind: "zoneLock", zone: z, untilOwnTurnStartOf: until });
+      K.log(s, `${p.name} is placed on (${spot.x}, ${spot.y}) and must stay in Zone ${z} until ${s.players.find((q) => q.id === until).name}'s next turn.`);
     });
     s.discard.push("round_em_up");
   },
 
   inequivalent_exchange(K, s) {
-    const heroes = aliveHeroes(s);
+    // only living drafted heroes trade: summoned units and zombies are never swapped
+    const heroes = aliveHeroes(s).filter((h) => !(h.flags && (h.flags.zombified || h.flags.zombieOf)));
     if (heroes.length < 2) {
+      K.log(s, "Fewer than two heroes are alive — the exchange does nothing.");
       s.discard.push("inequivalent_exchange");
       return;
     }
-    const low = heroes.reduce((a, b) => (b.hp < a.hp ? b : a));
-    const high = heroes.reduce((a, b) => (b.hp > a.hp ? b : a));
-    if (low.id === high.id || low.hp === high.hp) {
+    // Hex's shared vitality is judged on a THIRD of its size: only one third of the
+    // pool is exchanged, the other two thirds stay with the team
+    const eff = (h) => (h.defId === "hex" ? Math.floor(h.hp / 3) : h.hp);
+    const setHp = (h, value) => {
+      if (h.defId === "hex") {
+        const remainder = h.hp - eff(h) * 3;
+        h.hp = Math.min(h.maxHp, value * 3 + remainder);
+      } else {
+        h.hp = Math.min(h.maxHp, value);
+      }
+    };
+    const low = heroes.reduce((a, b) => (eff(b) < eff(a) ? b : a));
+    const high = heroes.reduce((a, b) => (eff(b) > eff(a) ? b : a));
+    if (low.id === high.id || eff(low) === eff(high)) {
       K.log(s, "Everyone is level on health — the exchange does nothing.");
       s.discard.push("inequivalent_exchange");
       return;
     }
-    const tmp = low.hp;
+    const lowBefore = low.hp;
     const highBefore = high.hp;
-    low.hp = Math.min(low.maxHp, high.hp);
-    high.hp = Math.min(high.maxHp, tmp);
-    K.log(s, `${low.name} (${tmp} hp) and ${high.name} switch health — now ${low.hp} hp and ${high.hp} hp.`);
+    const lowEff = eff(low);
+    const highEff = eff(high);
+    setHp(low, highEff);
+    setHp(high, lowEff);
+    if (low.defId === "hex" || high.defId === "hex") {
+      K.log(s, "Hex's shared vitality is exchanged on one third of its total — the other two thirds stay with the team.");
+    }
+    K.log(s, `${low.name} (${lowBefore} hp) and ${high.name} (${highBefore} hp) switch health — now ${low.hp} hp and ${high.hp} hp.`);
     // the swap is announced on screen so nobody misses who traded with whom
     s.announcement = {
       id: "a" + s.nextId++,
       title: "Inequivalent Exchange",
-      text: "The weakest and the strongest character trade health.",
+      text: "The weakest and the strongest hero trade health. Zombies and summons are never swapped.",
       rows: [
-        { name: low.name, from: `${tmp} hp`, to: `${low.hp} hp` },
+        { name: low.name, from: `${lowBefore} hp`, to: `${low.hp} hp` },
         { name: high.name, from: `${highBefore} hp`, to: `${high.hp} hp` }
       ]
     };
@@ -425,7 +476,15 @@ export const EVENT_EFFECTS = {
       type: "options",
       playerId: rival.id,
       prompt: `Slot Machine — choose which of these three cards ${s.players.find((p) => p.id === owner).name} receives (or which event happens to them).`,
-      options: cards.map((c) => ({ key: c, label: `${(UPGRADE_CATALOG[c] || ITEM_CATALOG[c] || { name: c }).name} (${(UPGRADE_CATALOG[c] || ITEM_CATALOG[c] || { type: "event" }).type})` })),
+      // every drawn card is spelled out in full so the chooser knows exactly what they hand over
+      options: cards.map((c) => {
+        const card = UPGRADE_CATALOG[c] || ITEM_CATALOG[c] || (s.catalog && s.catalog.cards ? s.catalog.cards[c] : null) || { name: c, type: "event" };
+        return {
+          key: c,
+          label: `${card.name} (${card.type || "event"})`,
+          description: card.text || "No further text on this card."
+        };
+      }),
       meta: { about: "event", eventId: "slot_machine", ownerId: owner, cards }
     };
   },

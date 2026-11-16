@@ -24,6 +24,30 @@ function zoneOptions() {
   return [1, 2, 3, 4, 5, 6].map((z) => ({ key: "z" + z, label: "Zone " + z }));
 }
 
+// ---------------------------------------------------------------- buildings (The Architect)
+function buildingIndexAt(s, pos) {
+  return (s.buildings || []).findIndex(
+    (b) => pos.x >= b.x && pos.x < b.x + b.w && pos.y >= b.y && pos.y < b.y + b.h
+  );
+}
+function buildingDist(b, pos) {
+  const dx = Math.max(b.x - pos.x, 0, pos.x - (b.x + b.w - 1));
+  const dy = Math.max(b.y - pos.y, 0, pos.y - (b.y + b.h - 1));
+  return Math.max(dx, dy);
+}
+function freeNearBuilding(tk, s, b) {
+  const spots = [];
+  for (let x = b.x - 1; x <= b.x + b.w; x++) {
+    for (let y = b.y - 1; y <= b.y + b.h; y++) {
+      const inside = x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h;
+      if (inside || !tk.inBounds(x, y)) continue;
+      if (tk.buildingAt(s, x, y) || tk.wallRecordAt(s, x, y)) continue;
+      spots.push({ x, y });
+    }
+  }
+  return spots.length ? spots[Math.floor(Math.random() * spots.length)] : null;
+}
+
 // ---------------------------------------------------------------- tacticals
 
 const assignGuardian = (tk, s, action, piece) => {
@@ -434,9 +458,24 @@ export const NEW_TACTICALS = {
   },
   uno: eventCancelInfo,
   jitter: eventCancelInfo,
-  emerson: eventCancelInfo
+  emerson: eventCancelInfo,
+  architect: (tk, s, action, piece) => {
+    const pos = action.pos;
+    if (!pos) return "Pick a building to tunnel to.";
+    const here = (s.buildings || []).findIndex((b) => buildingDist(b, piece.pos) <= 1);
+    if (here === -1) return "Architect's Advantage needs a building within 1 space to open a tunnel.";
+    const idx = buildingIndexAt(s, pos);
+    if (idx === -1) return "Pick a square on a building.";
+    if (idx === here) return "That is the building he is standing beside — pick any OTHER building.";
+    const target = s.buildings[idx];
+    const spot = freeNearBuilding(tk, s, target);
+    if (!spot) return "There is no free square next to that building.";
+    tk.consumeAbility(s, action, "tactical");
+    tk.log(s, `${piece.name} takes a hidden tunnel and steps out at (${spot.x}, ${spot.y}) beside the building at (${target.x}, ${target.y}).`);
+    tk.teleportTo(s, piece, spot);
+    return null;
+  }
 };
-
 // ---------------------------------------------------------------- ultimates
 
 const pounce = (tk, s, action, piece) => {
@@ -840,6 +879,28 @@ export const NEW_ULTIMATES = {
     tk.addEffect(s, t.target, { kind: "cursedGround", turns: 2, sourceId: piece.id });
     tk.log(s, `${piece.name} lays Cursed Ground under ${t.target.name} — every space they move, for ANY reason, costs 3 HP for 2 of their turns.`);
     return null;
+  },
+  architect: (tk, s, action, piece) => {
+    const pos = action.pos;
+    if (!pos) return "Pick the building to move (8R).";
+    const idx = buildingIndexAt(s, pos);
+    if (idx === -1) return "Pick a square on a building.";
+    if (buildingDist(s.buildings[idx], piece.pos) > 8) return "Blueprint Migration reaches up to 8 spaces.";
+    tk.consumeAbility(s, action, "ultimate");
+    tk.log(s, `${piece.name} redraws the blueprints of the building at (${pos.x}, ${pos.y})...`);
+    tk.setOptions(s, {
+      type: "options",
+      playerId: piece.playerId,
+      prompt: "Blueprint Migration: which way does the building slide?",
+      options: [
+        { key: "n", label: "North (↑)" },
+        { key: "s", label: "South (↓)" },
+        { key: "e", label: "East (→)" },
+        { key: "w", label: "West (←)" }
+      ],
+      meta: { about: "archMove", heroId: piece.id, buildingIndex: idx }
+    });
+    return null;
   }
 };
 
@@ -1194,6 +1255,46 @@ export function applyChoice(tk, s, action) {
       }
     } else {
       tk.log(s, `${hero.name} lets them go.`);
+    }
+    return null;
+  }
+
+  // The Architect's Blueprint Migration: the building slides 5 spaces in the chosen
+  // direction, carrying and damaging every enemy in its path
+  if (meta.about === "archMove") {
+    const arch = s.heroes[meta.heroId];
+    const b = (s.buildings || [])[meta.buildingIndex];
+    s.pendingChoice = null;
+    if (!arch || !arch.alive || !b) return null;
+    const dir = { n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0] }[opt.key];
+    if (!dir) return null;
+    const steps = 5;
+    const swept = [];
+    for (let i = 1; i <= steps; i++) swept.push({ x: b.x + dir[0] * i, y: b.y + dir[1] * i });
+    const covered = (p, q) => p.x >= q.x && p.x < q.x + b.w && p.y >= q.y && p.y < q.y + b.h;
+    const hit = tk.allPieces(s).filter((p) => p.alive && p.pos && swept.some((q) => covered(p.pos, q)));
+    const dx = dir[0] * steps;
+    const dy = dir[1] * steps;
+    b.x += dx;
+    b.y += dy;
+    tk.log(s, `The building grinds ${steps} spaces across the board!`);
+    hit.forEach((p) => {
+      tk.applyDamage(s, self(p), 10, "ultimate", self(arch), "Blueprint Migration");
+      if (!tk.isAliveRef(s, self(p)) || !p.pos) return;
+      const nx = p.pos.x + dx;
+      const ny = p.pos.y + dy;
+      if (!tk.inBounds(nx, ny)) {
+        tk.applyDamage(s, self(p), 5, "ultimate", self(arch), "shoved off the board");
+        if (tk.isAliveRef(s, self(p))) tk.respawn(s, p);
+        return;
+      }
+      p.pos = { x: nx, y: ny };
+      tk.log(s, `${p.name} is carried along to (${nx}, ${ny}).`);
+      tk.onEnter(s, p);
+    });
+    if (b.x < 0 || b.y < 0 || b.x + b.w > tk.BOARD_W || b.y + b.h > tk.BOARD_H) {
+      s.buildings = s.buildings.filter((q) => q !== b);
+      tk.log(s, "Part of the building is off the board — it is removed from play.");
     }
     return null;
   }

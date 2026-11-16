@@ -263,6 +263,11 @@ export default function GamePage() {
       state.buildings.forEach((b) => {
         for (let x = b.x; x < b.x + b.w; x++) for (let y = b.y; y < b.y + b.h; y++) h[k(x, y)] = "burn";
       });
+    } else if (mode.type === "buildingTarget") {
+      // The Architect: every building square can be clicked
+      state.buildings.forEach((b) => {
+        for (let x = b.x; x < b.x + b.w; x++) for (let y = b.y; y < b.y + b.h; y++) if (inB(x, y)) h[k(x, y)] = "fly";
+      });
     } else if (mode.type === "abilityTarget" || (mode.type === "extraTarget" && mode.tmode === "enemy")) {
       allPieces(state).forEach((t) => {
         if (t.playerId === p.playerId) return;
@@ -511,6 +516,12 @@ export default function GamePage() {
       setMode(null);
       return;
     }
+    if (mode.type === "buildingTarget") {
+      if (!buildingAt(state, x, y)) return;
+      await act({ type: mode.ability, playerId: p.playerId, pieceKind: "hero", pieceId: p.id, pos: { x, y } });
+      setMode(null);
+      return;
+    }
     if (mode.type === "shankAlly") {
       const t = piecesAt(state, x, y).find((q) => q.kind === "hero" && q.playerId === p.playerId) || null;
       if (t) {
@@ -545,6 +556,7 @@ export default function GamePage() {
     if (cfg.mode === "pos") return setMode({ type: "posTarget", ability, range: cfg.range, previewSplash: cfg.previewSplash, label: cfg.label }), true;
     if (cfg.mode === "sprint") return setMode({ type: "sprint", label: cfg.label }), true;
     if (cfg.mode === "throw") return setMode({ type: "throwTarget", label: cfg.label }), true;
+    if (cfg.mode === "building") return setMode({ type: "buildingTarget", ability, range: cfg.range, label: cfg.label }), true;
     return false;
   };
 
@@ -911,10 +923,16 @@ export default function GamePage() {
           <div className="bg-[#E8E3D3] rounded-xl border-4 border-[#B89C6F] p-4 max-w-md w-full space-y-3 shadow-2xl">
             <h3 className="font-serif font-black text-lg text-black">Choose</h3>
             <p className="text-sm font-semibold text-black/80">{state.pendingChoice.prompt}</p>
-            <div className="grid max-h-[60vh] grid-cols-2 gap-2 overflow-y-auto">
+            <div className={"grid max-h-[60vh] gap-2 overflow-y-auto " + (state.pendingChoice.options.some((o) => o.description) ? "grid-cols-1" : "grid-cols-2")}>
               {state.pendingChoice.options.map((opt) => (
-                <Button key={opt.key} disabled={busy} onClick={() => act({ type: "chooseOption", playerId: state.pendingChoice.playerId, choiceKey: opt.key })}>
-                  {opt.label}
+                <Button
+                  key={opt.key}
+                  disabled={busy}
+                  onClick={() => act({ type: "chooseOption", playerId: state.pendingChoice.playerId, choiceKey: opt.key })}
+                  className="h-auto whitespace-normal justify-start flex-col items-start gap-0.5 py-2 text-left"
+                >
+                  <span className="font-semibold">{opt.label}</span>
+                  {opt.description && <span className="text-[11px] font-normal opacity-80">{opt.description}</span>}
                 </Button>
               ))}
             </div>
