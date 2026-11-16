@@ -155,7 +155,10 @@ export const SPRITE_ART = {
   lantern_keeper: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/ca23dcb47_generated_4bd1e819.png",
   luminara: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/2b1c0b5b6_generated_cd1fee6a.png",
   max_fenrir: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/0801497e7_generated_5596ef28.png",
-  old_man_jenkins: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/ba5300fcc_generated_e0530516.png"
+  old_man_jenkins: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/c4f39fd27_generated_87f44e36.png",
+  monk_clazo: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/cf249f855_generated_dc9fdefa.png",
+  rudy: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/beb6caee0_generated_77f5d9a2.png",
+  swift_arrow: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/e220ca49b_generated_43c9e166.png"
 };
 
 export const heroArt = (def) => (def ? SPRITE_ART[def.id] || def.art || null : null);
