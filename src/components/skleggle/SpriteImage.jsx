@@ -23,6 +23,12 @@ function keyOut(src) {
       const at = (x, y) => (y * W + x) * 4;
 
       const corners = [at(0, 0), at(W - 1, 0), at(0, H - 1), at(W - 1, H - 1)];
+      // already transparent art needs no keying
+      const cornerAlpha = corners.reduce((a, j) => a + px[j + 3], 0) / 4;
+      if (cornerAlpha < 20) {
+        resolve(src);
+        return;
+      }
       const bg = [0, 1, 2].map((c) => corners.reduce((a, j) => a + px[j + c], 0) / 4);
       const isBg = (j) =>
         Math.abs(px[j] - bg[0]) < 60 && Math.abs(px[j + 1] - bg[1]) < 60 && Math.abs(px[j + 2] - bg[2]) < 60;
