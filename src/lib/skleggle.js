@@ -150,7 +150,12 @@ export const SPRITE_ART = {
   irina: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/dc19f74eb_generated_73524a99.png",
   lord_of_extinction: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/528248000_generated_288ace09.png",
   maggie: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/6a5fe28c6_generated_8c6bee5f.png",
-  moji: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/ba6bc711c_generated_c48bcf24.png"
+  moji: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/ba6bc711c_generated_c48bcf24.png",
+  hex: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/978d0fa33_generated_4cc08899.png",
+  lantern_keeper: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/a6abbea99_generated_dc20cf4b.png",
+  luminara: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/acbd87017_generated_5bb32668.png",
+  max_fenrir: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/807c563c0_generated_201dfc95.png",
+  old_man_jenkins: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/ba5300fcc_generated_e0530516.png"
 };
 
 export const heroArt = (def) => (def ? SPRITE_ART[def.id] || def.art || null : null);
