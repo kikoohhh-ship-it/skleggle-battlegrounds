@@ -288,20 +288,20 @@ export default function Board({ state, highlights, onCell, onHover, selectedId }
           {state.buildings.map((b, i) => (
             <div
               key={"b" + i}
-              className="absolute pointer-events-none flex items-center justify-center"
+              className="absolute pointer-events-none"
               style={{
-                left: b.x * CELL + 2,
-                top: b.y * CELL + 2,
-                width: b.w * CELL - 4,
-                height: b.h * CELL - 4,
+                left: b.x * CELL,
+                top: b.y * CELL,
+                width: b.w * CELL,
+                height: b.h * CELL,
                 filter: "drop-shadow(3px 4px 4px rgba(0,0,0,.4))"
               }}
             >
               <Image
-                src="https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/963cc7b4b_generated_94bbc174.png"
+                src="https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/87a385cbc_generated_21b7c922.png"
                 alt="Building"
                 fittingType="fit"
-                className="w-full h-full object-contain"
+                className="block w-full h-full [&>span>img]:!object-fill"
                 style={{ imageRendering: "pixelated" }}
               />
             </div>
