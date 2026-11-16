@@ -944,14 +944,40 @@ export const NEW_ULTIMATES = {
     }
     tk.consumeAbility(s, action, "ultimate");
     s.pendingChoice = null;
-    const area = onBoard || { x: dest.x, y: dest.y, w: b.w, h: b.h };
-    const under = tk.allPieces(s).filter(
-      (p) => p.alive && p.pos && p.pos.x >= area.x && p.pos.x < area.x + area.w && p.pos.y >= area.y && p.pos.y < area.y + area.h
-    );
     const from = { x: b.x, y: b.y };
+    // the building grinds across the field: everyone caught anywhere along its
+    // path is slammed and shoved along with it — not only whoever ends up under
+    // its final footprint
+    const steps = Math.max(Math.abs(dx), Math.abs(dy));
+    const path = [];
+    for (let i = 0; i <= steps; i++) {
+      path.push({ x: b.x + Math.round((dx * i) / steps), y: b.y + Math.round((dy * i) / steps) });
+    }
+    const swept = tk.allPieces(s).filter(
+      (p) =>
+        p.alive &&
+        p.id !== piece.id &&
+        p.pos &&
+        path.some((q) => p.pos.x >= q.x && p.pos.x < q.x + b.w && p.pos.y >= q.y && p.pos.y < q.y + b.h)
+    );
+    const sx = Math.sign(dx);
+    const sy = Math.sign(dy);
+    // carried past the edge of the battlefield — off they go
+    const shoveOff = (p) => {
+      tk.log(s, `${p.name} is dragged off the board by the building!`);
+      tk.applyDamage(s, self(p), 5, "ultimate", self(piece), "carried off the board");
+      if (tk.isAliveRef(s, self(p))) tk.respawn(s, p);
+    };
     if (!onBoard) {
       s.buildings = (s.buildings || []).filter((q) => q !== b);
       tk.log(s, `${piece.name} hurls the building off the board — the tiles at (${from.x}, ${from.y}) are dragged off the battlefield and are gone.`);
+      swept.forEach((p) => {
+        if (p.playerId !== piece.playerId) {
+          tk.applyDamage(s, self(p), 10, "ultimate", self(piece), "Blueprint Migration");
+          if (!tk.isAliveRef(s, self(p))) return;
+        }
+        shoveOff(p);
+      });
       return null;
     }
     b.x = onBoard.x;
@@ -959,16 +985,30 @@ export const NEW_ULTIMATES = {
     b.w = onBoard.w;
     b.h = onBoard.h;
     tk.log(s, `${piece.name} redraws the blueprints — the building at (${from.x}, ${from.y}) grinds across to (${b.x}, ${b.y}).`);
-    under.forEach((p) => {
+    swept.forEach((p) => {
       const ally = p.playerId === piece.playerId;
       if (!ally) {
         tk.applyDamage(s, self(p), 10, "ultimate", self(piece), "Blueprint Migration");
         if (!tk.isAliveRef(s, self(p)) || !p.pos) return;
       }
-      const spot = freeSpotBesideBuilding(tk, s, p.pos, b);
-      if (!spot) return;
+      // shoved the way the building travelled, straight past its landing footprint
+      let cx = p.pos.x + dx;
+      let cy = p.pos.y + dy;
+      let guard = 0;
+      while (cx >= b.x && cx < b.x + b.w && cy >= b.y && cy < b.y + b.h && guard++ < 40) {
+        cx += sx;
+        cy += sy;
+      }
+      let spot = null;
+      if (tk.inBounds(cx, cy)) {
+        spot = tk.buildingAt(s, cx, cy) || tk.wallRecordAt(s, cx, cy) ? freeSpotBesideBuilding(tk, s, { x: cx, y: cy }, b) : { x: cx, y: cy };
+      }
+      if (!spot) {
+        shoveOff(p);
+        return;
+      }
       p.pos = spot;
-      tk.log(s, ally ? `${p.name} steps clear to (${spot.x}, ${spot.y}).` : `${p.name} is thrown clear to (${spot.x}, ${spot.y}).`);
+      tk.log(s, ally ? `${p.name} is pushed clear to (${spot.x}, ${spot.y}).` : `${p.name} is bulldozed along to (${spot.x}, ${spot.y}).`);
       tk.onEnter(s, p);
     });
     return null;
