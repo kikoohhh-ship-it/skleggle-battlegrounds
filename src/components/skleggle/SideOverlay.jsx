@@ -1,17 +1,13 @@
 import React from "react";
 import { X } from "lucide-react";
-import { cn } from "@/lib/utils";
 
 // Floating game overlay: sits over the board without a backdrop, so the
 // board under it stays clickable everywhere the panel itself isn't.
-export default function SideOverlay({ title, side = "right", icon: Icon, onClose, children }) {
+// offsetRight pushes it clear of another right-hand overlay.
+export default function SideOverlay({ title, side = "right", icon: Icon, onClose, offsetRight = 0, children }) {
+  const style = side === "right" ? { right: 12 + offsetRight } : { left: 12 };
   return (
-    <div
-      className={cn(
-        "fixed bottom-3 z-50 w-[340px] max-w-[92vw] rounded-xl border-2 border-[#7D684A] bg-[#F5EFDF] shadow-2xl overflow-hidden",
-        side === "right" ? "right-3" : "left-3"
-      )}
-    >
+    <div style={style} className="fixed bottom-3 z-50 w-[340px] max-w-[92vw] rounded-xl border-2 border-[#7D684A] bg-[#F5EFDF] shadow-2xl overflow-hidden">
       <div className="flex items-center gap-1.5 bg-[#7D684A] px-2 py-1.5 text-white">
         {Icon && <Icon className="w-3.5 h-3.5" />}
         <span className="font-serif font-bold text-xs uppercase tracking-wide">{title}</span>

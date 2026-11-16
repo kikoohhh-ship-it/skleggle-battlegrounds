@@ -2,12 +2,12 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
 import { useToast } from "@/components/ui/use-toast";
 import { Button } from "@/components/ui/button";
-import { ScrollText, Users, Trophy, Dices, Layers, Ghost, Maximize2, Minimize2 } from "lucide-react";
+import { ScrollText, Users, Trophy, Dices, Layers, Ghost, Maximize2, Minimize2, PanelRight } from "lucide-react";
 import Board from "@/components/skleggle/Board";
 import PlayerList from "@/components/skleggle/PlayerList";
 import CombatLog from "@/components/skleggle/CombatLog";
 import DraftPanel from "@/components/skleggle/DraftPanel";
-import CharacterPanel from "@/components/skleggle/CharacterPanel";
+import SquadPanel from "@/components/skleggle/SquadPanel";
 import CardsOverlay from "@/components/skleggle/CardsOverlay";
 import SideOverlay from "@/components/skleggle/SideOverlay";
 import DiceTray from "@/components/skleggle/DiceTray";
@@ -56,6 +56,8 @@ export default function GamePage() {
   const [fullscreen, setFullscreen] = useState(false);
   const [showLog, setShowLog] = useState(false);
   const [showCards, setShowCards] = useState(false);
+  // full screen only: keep the side panel docked beside the board, or float it
+  const [dockedSide, setDockedSide] = useState(true);
   // drawn cards waiting to be shown, and the marker whose card is open
   const [cardQueue, setCardQueue] = useState([]);
   const [markerInfo, setMarkerInfo] = useState(null);
@@ -102,6 +104,9 @@ export default function GamePage() {
     document.addEventListener("fullscreenchange", onFs);
     return () => document.removeEventListener("fullscreenchange", onFs);
   }, []);
+
+  // the side panel is always docked outside full screen
+  const sideColumn = !fullscreen || dockedSide;
 
   const toggleFullscreen = async () => {
     const next = !fullscreen;
@@ -895,6 +900,16 @@ export default function GamePage() {
               </Button>
             </>
           )}
+          {fullscreen && state.phase !== "draft" && (
+            <Button
+              size="sm"
+              variant={dockedSide ? "outline" : "default"}
+              className={dockedSide ? "" : "bg-[#7D684A] hover:bg-[#6b5540]"}
+              onClick={() => setDockedSide((v) => !v)}
+            >
+              <PanelRight className="w-3.5 h-3.5 mr-1" /> {dockedSide ? "Sidebar" : "Sidebar Overlay"}
+            </Button>
+          )}
           <Button size="sm" variant={fullscreen ? "default" : "outline"} className={fullscreen ? "bg-[#3C5885] hover:bg-[#33496e]" : ""} onClick={toggleFullscreen}>
             {fullscreen ? <Minimize2 className="w-3.5 h-3.5 mr-1" /> : <Maximize2 className="w-3.5 h-3.5 mr-1" />}
             {fullscreen ? "Exit Full Screen" : "Full Screen"}
@@ -945,7 +960,7 @@ export default function GamePage() {
 
       {/* placement + playing share the board */}
       {(state.phase === "placement" || state.phase === "playing" || state.phase === "finished") && (
-        <div className="grid lg:grid-cols-[1fr_340px] gap-3">
+        <div className={sideColumn ? "grid lg:grid-cols-[1fr_340px] gap-3" : "grid gap-3"}>
           <div className="space-y-2">
             {state.phase === "placement" && placingHero && (
               <div className="rounded-lg border border-[#3C5885] bg-[#3C5885]/10 px-3 py-2 text-sm font-semibold text-[#3C5885] space-y-1.5">
@@ -989,41 +1004,35 @@ export default function GamePage() {
               />
             </div>
           </div>
-          <div className="space-y-3">
-            {selPiece && (
-              <CharacterPanel
-                key={selPiece.kind + selPiece.id}
+          {sideColumn && (
+            <div className="space-y-3">
+              <SquadPanel
                 state={state}
-                piece={selPiece}
-                canAct={canActWithSel}
+                selPiece={selPiece}
+                canActWithSel={canActWithSel}
                 busy={busy}
                 mode={mode}
                 onSetMode={setAbilityMode}
                 onAct={act}
               />
-            )}
-            {!selPiece && state.phase === "playing" && (
-              <div className="text-xs text-muted-foreground border border-dashed border-border rounded-lg p-3">
-                Click one of your characters (colored circles) to see their card and take actions.
-              </div>
-            )}
-            <div>
-              <div className="flex items-center gap-1 text-sm font-bold mb-1"><Users className="w-4 h-4" /> Teams</div>
-              <PlayerList state={state} />
             </div>
-            <details className="text-xs">
-              <summary className="cursor-pointer font-semibold text-[#7B4E8C]"><Layers className="w-3.5 h-3.5 inline mr-1" />Open questions for the designer ({state.ambiguities.length})</summary>
-              <ul className="list-disc pl-4 mt-1 space-y-1 text-muted-foreground">
-                {state.ambiguities.map((a, i) => (
-                  <li key={i}>{a}</li>
-                ))}
-                {(state.notes || []).map((n, i) => (
-                  <li key={"n" + i}>{n}</li>
-                ))}
-              </ul>
-            </details>
-          </div>
+          )}
         </div>
+      )}
+
+      {/* full screen with the side panel floating over the board instead */}
+      {fullscreen && !sideColumn && state.phase !== "draft" && (
+        <SideOverlay title="Squad" side="right" icon={Users} onClose={() => setDockedSide(true)}>
+          <SquadPanel
+            state={state}
+            selPiece={selPiece}
+            canActWithSel={canActWithSel}
+            busy={busy}
+            mode={mode}
+            onSetMode={setAbilityMode}
+            onAct={act}
+          />
+        </SideOverlay>
       )}
 
       {/* pending Upgrade Master choice */}
@@ -1137,7 +1146,13 @@ export default function GamePage() {
 
       {/* toggleable play overlays — each holds its own open/closed state */}
       {showLog && state.phase !== "draft" && (
-        <SideOverlay title="Combat Log" side="right" icon={ScrollText} onClose={() => setShowLog(false)}>
+        <SideOverlay
+          title="Combat Log"
+          side="right"
+          icon={ScrollText}
+          offsetRight={sideColumn ? 0 : 352}
+          onClose={() => setShowLog(false)}
+        >
           <CombatLog state={state} />
         </SideOverlay>
       )}
