@@ -1,0 +1,52 @@
+import React from "react";
+import { Image } from "@/components/ui/image";
+
+// Who takes a freshly drawn upgrade or item. Every hero on the drawer's team is
+// listed with every card they already hold, described in full, so the choice is
+// made with the whole team's loadout in front of you.
+export default function AssignPanel({ heroes, busy, onChoose, isItem }) {
+  return (
+    <div className="w-full max-w-4xl rounded-2xl border border-[#DAA520]/40 bg-[#0B1230]/95 p-3 shadow-2xl">
+      <div className="mb-2 text-center text-[10px] font-black uppercase tracking-[.3em] text-[#DAA520]">
+        {isItem ? "Choose who takes the item" : "Choose who takes the upgrade"}
+      </div>
+      <div className="grid max-h-[42vh] gap-2 overflow-y-auto sm:grid-cols-2 lg:grid-cols-3">
+        {heroes.map((h) => (
+          <button
+            key={h.id}
+            disabled={busy || !h.canTake}
+            onClick={() => onChoose(h.id)}
+            className="flex flex-col gap-1.5 rounded-xl border-2 border-[#DAA520]/60 bg-[#15204A] p-2 text-left transition-colors hover:border-[#F7E3A1] hover:bg-[#22315f] disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:border-[#DAA520]/60 disabled:hover:bg-[#15204A]"
+          >
+            <div className="flex items-center gap-2">
+              {h.art && (
+                <Image
+                  src={h.art}
+                  alt={h.name}
+                  fittingType="fit"
+                  className="h-9 w-9 shrink-0"
+                  style={{ imageRendering: "pixelated" }}
+                />
+              )}
+              <div className="min-w-0">
+                <div className="truncate font-serif text-[13px] font-black text-[#FDF6E3]">{h.name}</div>
+                <div className="text-[10px] font-bold text-[#DAA520]">
+                  {h.canTake ? `${h.count}/${h.slots} ${isItem ? "items" : "upgrades"}` : "No room"}
+                </div>
+              </div>
+            </div>
+            <ul className="space-y-1 text-[10px] leading-snug text-[#F3ECD9]/90">
+              {h.cards.length === 0 && <li className="italic text-[#F3ECD9]/50">Nothing equipped yet.</li>}
+              {h.cards.map((c) => (
+                <li key={c.id}>
+                  <span className="font-bold text-[#F7E7B5]">{c.name}</span>
+                  {c.text ? ` — ${c.text}` : ""}
+                </li>
+              ))}
+            </ul>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}

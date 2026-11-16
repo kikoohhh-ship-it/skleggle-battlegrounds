@@ -31,7 +31,9 @@ import {
   cheb,
   inB,
   ABILITY_UI,
-  EXTRAS
+  EXTRAS,
+  heroArt,
+  isSprite
 } from "@/lib/skleggle";
 import { seatTokenFor } from "@/lib/online";
 import { markerAt, bloodBountyInfo } from "@/lib/markers";
@@ -644,6 +646,32 @@ export default function GamePage() {
       : null;
   const equipCard = equipChoice ? state.catalog.cards[equipChoice.meta.cardId] : null;
   const revealAssign = equipChoice && revealHead && equipCard && equipCard.name === revealHead.name ? equipChoice : null;
+  const assignIsItem = !!equipCard && equipCard.type === "item";
+  // every teammate is listed with everything they already carry, described
+  const assignHeroes = revealAssign
+    ? Object.values(state.heroes)
+        .filter((h) => h.alive && h.playerId === revealAssign.playerId)
+        .map((h) => {
+          const held = assignIsItem ? h.items || [] : h.upgrades || [];
+          const heroSlots = assignIsItem
+            ? 1
+            : 3 + (((h.flags || {}).extraSlots) || 0) + (held.includes("greed") ? 2 : 0);
+          const def = heroDef(state, h);
+          return {
+            id: h.id,
+            name: h.name,
+            art: isSprite(def) ? heroArt(def) : null,
+            count: held.length,
+            slots: heroSlots,
+            canTake: revealAssign.options.some((o) => o.key === h.id),
+            cards: held.map((cid) => ({
+              id: cid,
+              name: (state.catalog.cards[cid] || {}).name || cid,
+              text: (state.catalog.cards[cid] || {}).text || ""
+            }))
+          };
+        })
+    : [];
   const assignCard = async (choiceKey) => {
     const head = revealHead;
     const playerId = revealAssign.playerId;
@@ -945,7 +973,11 @@ export default function GamePage() {
           card={cardQueue[0]}
           remaining={cardQueue.length - 1}
           onClose={() => setCardQueue((q) => q.slice(1))}
-          assign={revealAssign && myChoice ? { options: revealAssign.options, busy, onChoose: assignCard } : null}
+          assign={
+            revealAssign && myChoice
+              ? { options: revealAssign.options, heroes: assignHeroes, isItem: assignIsItem, busy, onChoose: assignCard }
+              : null
+          }
         />
       )}
 
