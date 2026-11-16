@@ -562,7 +562,7 @@ export default function GamePage() {
           type: "archDrop",
           building: b,
           grab: { x: x - b.x, y: y - b.y },
-          label: "Blueprint Migration: move the pointer to carry the building — click to drop it (up to 5 squares, or past the edge to shove it off the board)"
+          label: "Blueprint Migration: move the pointer to carry the building and click to drop it (up to 5 squares) — or press Launch it off the board"
         });
       }
       return;
@@ -813,6 +813,27 @@ export default function GamePage() {
             }}
           >
             Place Wall ({mode.squares.length})
+          </Button>
+        )}
+        {mode && mode.type === "archDrop" && selPiece && (
+          <Button
+            size="sm"
+            variant="destructive"
+            disabled={busy}
+            onClick={() => {
+              const b = mode.building;
+              act({
+                type: "ultimate",
+                playerId: possession && possession.heroId === selPiece.id ? currentPlayer.id : selPiece.playerId,
+                pieceKind: "hero",
+                pieceId: selPiece.id,
+                pos: { x: b.x, y: b.y },
+                offBoard: true
+              });
+              setMode(null);
+            }}
+          >
+            Launch it off the board
           </Button>
         )}
         {mode && mode.type === "throwDest" && selPiece && throwOffBoardOk && (

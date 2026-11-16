@@ -911,6 +911,14 @@ export const NEW_ULTIMATES = {
     if (idx === -1) return "Pick a square on a building.";
     const b = s.buildings[idx];
     if (buildingDist(b, piece.pos) > 8) return "Blueprint Migration reaches up to 8 spaces.";
+    // launching it clean off the board: the building leaves play entirely
+    if (action.offBoard) {
+      tk.consumeAbility(s, action, "ultimate");
+      s.pendingChoice = null;
+      s.buildings = (s.buildings || []).filter((q) => q !== b);
+      tk.log(s, `${piece.name} hurls the building at (${b.x}, ${b.y}) clean off the board — it is gone for good.`);
+      return null;
+    }
     const dest = action.dest;
     if (!dest) return "Drop the building within 5 squares of where it stood.";
     const dx = dest.x - b.x;
