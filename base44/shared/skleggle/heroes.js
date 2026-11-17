@@ -344,7 +344,7 @@ export const HEROES = [
     range: 10,
     baDamage: { type: "fixed", value: 4 },
     armor: 0,
-    passive: { name: "Volley Training", text: "Team gains +1 basic attack range. Swift Arrow can basic attack 3 separate times each turn (no action cost), never the same target twice." },
+    passive: { name: "Volley Training", text: "Team gains +1 basic attack range. Swift Arrow's basic attack is a volley: pick up to 3 characters and each takes his normal basic attack damage, for one action." },
     tactical: {
       name: "Triple Shot",
       cooldown: 3,

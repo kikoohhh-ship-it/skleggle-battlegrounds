@@ -602,11 +602,12 @@ export default function Board({ state, highlights, onCell, onHover, selectedId, 
                   }}
                 />
               </div>
+              {/* badges hang below the piece so they never cover the sprite */}
               {statuses(p, state).slice(0, 3).map((s, i) => (
                 <span
                   key={i}
-                  className={cn("absolute -top-1 left-0 text-[7px] font-bold px-1 rounded-sm whitespace-nowrap", s.cls)}
-                  style={{ left: i * 34 }}
+                  className={cn("absolute text-[7px] font-bold px-1 rounded-sm whitespace-nowrap pointer-events-none", s.cls)}
+                  style={{ left: i * 30, top: "calc(100% + 1px)" }}
                 >
                   {s.label}
                 </span>

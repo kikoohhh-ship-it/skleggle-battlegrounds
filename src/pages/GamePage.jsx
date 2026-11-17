@@ -242,8 +242,13 @@ export default function GamePage() {
     } else if (mode.type === "attack") {
       const { targets, wallKeys, objects } = attackTargets(state, p);
       targets.forEach((t) => (h[k(t.pos.x, t.pos.y)] = "target"));
-      wallKeys.forEach((q) => (h[k(q.x, q.y)] = "target"));
-      objects.forEach((o) => (h[k(o.x, o.y)] = "target"));
+      if (mode.swift) {
+        // Swift Arrow: characters already picked for the volley stay marked
+        (mode.picks || []).forEach((q) => (h[k(q.x, q.y)] = "place"));
+      } else {
+        wallKeys.forEach((q) => (h[k(q.x, q.y)] = "target"));
+        objects.forEach((o) => (h[k(o.x, o.y)] = "target"));
+      }
     } else if (mode.type === "punch") {
       punchTargets(state, p).forEach((t) => (h[k(t.pos.x, t.pos.y)] = "target"));
     } else if (mode.type === "fly" || mode.type === "ultFly" || mode.type === "posTarget") {
@@ -457,6 +462,26 @@ export default function GamePage() {
         await act({ type: "movePath", playerId: p.playerId, pieceKind: p.kind, pieceId: p.id, path, underground: !!mode.underground });
         setMode(null);
       }
+      return;
+    }
+    if (mode.type === "attack" && mode.swift) {
+      // Swift Arrow picks up to three characters, then the volley fires
+      const t = piecesAt(state, x, y).find((q) => q.playerId !== p.playerId) || null;
+      if (!t) return;
+      const picks = mode.picks || [];
+      const at = picks.findIndex((q) => q.kind === t.kind && q.id === t.id);
+      if (at >= 0) {
+        setMode({ ...mode, picks: picks.filter((_, i) => i !== at) });
+        return;
+      }
+      if (picks.length >= 3) return;
+      const next = [...picks, { kind: t.kind, id: t.id, x: t.pos.x, y: t.pos.y }];
+      if (next.length === 3) {
+        await act({ type: "basicAttack", playerId: p.playerId, pieceKind: p.kind, pieceId: p.id, targets: next.map(({ kind, id }) => ({ kind, id })) });
+        setMode(null);
+        return;
+      }
+      setMode({ ...mode, picks: next, label: `Volley: ${next.length}/3 chosen — click more characters or press Fire` });
       return;
     }
     if (mode.type === "attack") {
@@ -685,6 +710,10 @@ export default function GamePage() {
     if (m === "attack") {
       // the Lantern Keeper's attack sweeps everyone in range — no target to pick
       if (def && def.id === "lantern_keeper") return act({ type: "basicAttack", playerId: apid, pieceKind: "hero", pieceId: selPiece.id });
+      // Swift Arrow's volley takes up to three characters in one go
+      if (def && def.id === "swift_arrow") {
+        return setMode({ type: "attack", swift: true, picks: [], label: "Volley: click up to 3 enemy characters, then press Fire" });
+      }
       return setMode({ type: "attack" });
     }
     if (m === "punch") return setMode({ type: "punch" });
@@ -842,6 +871,25 @@ export default function GamePage() {
             }}
           >
             Place Wall ({mode.squares.length})
+          </Button>
+        )}
+        {mode && mode.swift && mode.picks && mode.picks.length > 0 && selPiece && (
+          <Button
+            size="sm"
+            disabled={busy}
+            onClick={() => {
+              const apid = possession && possession.heroId === selPiece.id ? currentPlayer.id : selPiece.playerId;
+              act({
+                type: "basicAttack",
+                playerId: apid,
+                pieceKind: selPiece.kind,
+                pieceId: selPiece.id,
+                targets: mode.picks.map(({ kind, id }) => ({ kind, id }))
+              });
+              setMode(null);
+            }}
+          >
+            Fire at {mode.picks.length}
           </Button>
         )}
         {mode && mode.type === "archDrop" && selPiece && (

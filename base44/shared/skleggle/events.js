@@ -593,9 +593,13 @@ export const EVENT_EFFECTS = {
       s.discard.push("celestial_shrine");
       return;
     }
-    (s.objects || []).push({ id: "o" + s.nextId++, type: "shrine", x: pos.x, y: pos.y, zone: z });
+    const shrine = { id: "o" + s.nextId++, type: "shrine", x: pos.x, y: pos.y, zone: z };
+    (s.objects || []).push(shrine);
     K.log(s, `Celestial Shrine — the shrine stands on numbered square ${z} at (${pos.x}, ${pos.y}). The first character there is immune to enemy tacticals and ultimates for the rest of the game, but takes +3 damage from basic attacks.`);
     s.discard.push("celestial_shrine");
+    // a character already standing on the square receives the blessing at once
+    const standing = K.allPieces(s).filter((p) => p.pos && p.pos.x === pos.x && p.pos.y === pos.y);
+    if (standing.length) claimShrine(K, s, shrine, standing[0]);
   },
 
   race_against_time(K, s) {
@@ -722,9 +726,9 @@ export function applyEventChoice(K, s, action) {
   switch (meta.eventId) {
     case "selfish_deity": {
       if (!hero || !hero.alive) return "That hero is gone.";
-      const nextId = s.players[(s.players.findIndex((p) => p.id === pc.playerId) + 1) % s.players.length].id;
-      K.addEffect(s, hero, { kind: "baImmune", untilOwnTurnStartOf: nextId });
-      K.log(s, `${hero.name} becomes a Selfish Deity — immune to basic attacks until after their next turn.`);
+      // the blessing lasts the full round — it lapses when the drawer's next turn begins
+      K.addEffect(s, hero, { kind: "baImmune", untilOwnTurnStartOf: pc.playerId });
+      K.log(s, `${hero.name} becomes a Selfish Deity — immune to basic attacks until the player who drew it starts their next turn.`);
       K.applyDamage(s, { kind: "hero", id: hero.id }, 5, "card", null, "Selfish Deity");
       s.discard.push("selfish_deity");
       return null;
@@ -821,6 +825,16 @@ export function applyEventChoice(K, s, action) {
   }
 }
 
+// The Celestial Shrine blesses the first character standing on it — whether they
+// walk onto it or it appears under them.
+function claimShrine(K, s, o, piece) {
+  o.used = true;
+  piece.flags.shrineImmune = true;
+  piece.flags.shrineCursed = true;
+  K.log(s, `${piece.name} receives the Celestial Shrine's blessing — immune to enemy tacticals, ultimates and the summons they raise for the rest of the game, but takes +3 damage from basic attacks.`);
+  s.objects = s.objects.filter((q) => q.id !== o.id);
+}
+
 // board objects (shop, party, shrine, race, healing zone) react when a
 // character arrives on their square
 export function onEnterBoardObject(K, s, piece) {
@@ -846,11 +860,7 @@ export function onEnterBoardObject(K, s, piece) {
       });
     }
     if (o.type === "shrine" && !o.used && piece.pos.x === o.x && piece.pos.y === o.y) {
-      o.used = true;
-      piece.flags.shrineImmune = true;
-      piece.flags.shrineCursed = true;
-      K.log(s, `${piece.name} reaches the Celestial Shrine — immune to enemy tacticals and ultimates for the rest of the game, but takes +3 damage from basic attacks.`);
-      s.objects = s.objects.filter((q) => q.id !== o.id);
+      claimShrine(K, s, o, piece);
     }
     if (o.type === "race" && !(o.reached || []).includes(piece.playerId) && K.zoneAt(piece.pos.x, piece.pos.y) === o.zone) {
       o.reached = o.reached || [];

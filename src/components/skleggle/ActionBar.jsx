@@ -33,12 +33,10 @@ export default function ActionBar({ state, piece, busy, mode, onSetMode, onAct }
   const isLantern = def.id === "lantern_keeper";
   const freeBA = isRamses;
   const extraBA = (piece.flags && piece.flags.extraBA) || 0;
-  const shots = (piece.flags && piece.flags.baShots) || 0;
   // Double Strike: one extra basic ****** per turn, as a separate action
   const doubleStrike = (piece.upgrades || []).includes("double_strike") && ((piece.flags && piece.flags.baCount) || 0) < 2;
   let baBlocked;
   if (freeBA) baBlocked = false;
-  else if (isSwift) baBlocked = shots >= 3;
   else if (piece.basicAttackUsed) baBlocked = !doubleStrike && extraBA < 1;
   else baBlocked = piece.actionsLeft < 1;
   const ui = ABILITY_UI[def.id] || {};
@@ -75,7 +73,7 @@ export default function ActionBar({ state, piece, busy, mode, onSetMode, onAct }
             isRamses
               ? `Basic Attack (free, ${piece.baDamage.value})`
               : isSwift
-                ? `Basic Attack (${3 - shots} left)`
+                ? "Basic Attack (pick up to 3)"
                 : isLantern
                   ? "Basic Attack (everyone in range)"
                   : "Basic Attack"

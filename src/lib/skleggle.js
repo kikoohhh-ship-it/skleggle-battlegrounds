@@ -456,6 +456,7 @@ export function statuses(piece, state) {
   }
   if (state && piece.kind === "hero") {
     // markers for the heroes other abilities watch
+    if (flags.shrineImmune) out.push({ label: "Shrine", cls: "bg-amber-600 text-white", mark: "shrine" });
     if (flags.guardianId) out.push({ label: "Guarded", cls: "bg-cyan-700 text-white" });
     if (flags.elephantHp > 0) out.push({ label: `War Elephant ${flags.elephantHp}hp`, cls: "bg-amber-800 text-white" });
     if (piece.itemId) out.push({ label: "Item: " + (piece.itemId === "vegetable" ? "Vegetable" : piece.itemId), cls: "bg-lime-700 text-white" });

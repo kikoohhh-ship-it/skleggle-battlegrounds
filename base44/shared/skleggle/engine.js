@@ -13,8 +13,9 @@ import * as UP from "./upgrades.js";
 import { NEW_TACTICALS, NEW_ULTIMATES, EXTRA_ACTIONS, applyChoice } from "./abilities.js";
 import { TACTICALS_9, ULTIMATES_9 } from "./original_abilities.js";
 
-export const BOARD_W = 24;
-export const BOARD_H = 16;
+import { BOARD_W, BOARD_H, cheb, inBounds, buildingAt, wallRecordAt, coalsAt, getPiece, allPieces, pieceAt, hasEffect, half, losBlocked } from "./board.js";
+
+export { BOARD_W, BOARD_H };
 export const ZONE_COLORS = { 1: "#D32F2F", 6: "#2E7D32", 3: "#0288D1", 4: "#1565C0", 5: "#7B1FA2", 2: "#F9A825" };
 const ZONE_LAYOUT = [[1, 6, 3], [4, 5, 2]];
 const ZONE_ADJ = { 1: [6, 4], 6: [1, 3, 5], 3: [6, 2], 4: [1, 5], 5: [6, 4, 2], 2: [5, 3] };
@@ -104,57 +105,12 @@ function log(s, text, playerId, kind) {
   if (s.log.length > 400) s.log.splice(0, s.log.length - 400);
 }
 
-function cheb(a, b) {
-  return Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
-}
-
-function inBounds(x, y) {
-  return x >= 0 && x < BOARD_W && y >= 0 && y < BOARD_H;
-}
-
-function buildingAt(s, x, y) {
-  return (s.buildings || []).some((b) => x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h);
-}
-
-function wallRecordAt(s, x, y) {
-  return (s.objects || []).find((o) => o.type === "wall" && o.squares.some((q) => q.x === x && q.y === y)) || null;
-}
-
-function coalsAt(s, x, y) {
-  return (
-    (s.objects || []).find(
-      (o) => o.type === "coals" && x >= o.x && x < o.x + 5 && y >= o.y && y < o.y + 5
-    ) || null
-  );
-}
-
 function isZoeSquare(s, x, y) {
   return s.zoeZones.includes(zoneAt(x, y));
 }
 
-function getPiece(s, kind, id) {
-  if (kind === "hero") return s.heroes[id] || null;
-  if (kind === "summon") return s.summons[id] || null;
-  return null;
-}
-
-function allPieces(s) {
-  const arr = [];
-  for (const h of Object.values(s.heroes)) if (h.alive && h.pos) arr.push(h);
-  for (const m of Object.values(s.summons)) if (m.alive && m.pos) arr.push(m);
-  return arr;
-}
-
-function pieceAt(s, x, y) {
-  return allPieces(s).find((p) => p.pos.x === x && p.pos.y === y) || null;
-}
-
 function defOf(s, piece) {
   return piece.kind === "summon" ? null : s.catalog.heroes.find((d) => d.id === piece.defId);
-}
-
-function hasEffect(p, kind) {
-  return (p.effects || []).some((e) => e.kind === kind);
 }
 
 function addEffect(s, piece, eff) {
@@ -187,11 +143,6 @@ function effMovement(s, piece) {
     if (e.kind === "moveMult") m = Math.round(m * e.value);
   });
   return Math.max(0, m);
-}
-
-// every fractional result rounds to the nearest whole number, .5 going up
-function half(n) {
-  return Math.round(n / 2);
 }
 
 // the player whose turn starts next — used for "until the next turn" durations
@@ -274,31 +225,7 @@ function baValue(piece) {
   return base + (piece.effects || []).filter((e) => e.kind === "ba").reduce((a, e) => a + e.value, 0);
 }
 
-function losBlocked(s, from, to, ignoreTerrain) {
-  let x0 = from.x;
-  let y0 = from.y;
-  const x1 = to.x;
-  const y1 = to.y;
-  const dx = Math.abs(x1 - x0);
-  const dy = Math.abs(y1 - y0);
-  const sx = x0 < x1 ? 1 : -1;
-  const sy = y0 < y1 ? 1 : -1;
-  let err = dx - dy;
-  while (!(x0 === x1 && y0 === y1)) {
-    const e2 = 2 * err;
-    if (e2 > -dy) {
-      err -= dy;
-      x0 += sx;
-    }
-    if (e2 < dx) {
-      err += dx;
-      y0 += sy;
-    }
-    if (x0 === x1 && y0 === y1) break;
-    if (!ignoreTerrain && (buildingAt(s, x0, y0) || wallRecordAt(s, x0, y0))) return true;
-  }
-  return false;
-}
+
 
 function isAliveRef(s, ref) {
   if (!ref) return false;
@@ -498,8 +425,12 @@ function applyDamage(s, targetRef, amount, sourceType, attackerRef, note) {
     log(s, `${p.name} is invulnerable — no damage.`);
     return 0;
   }
-  if (p.kind === "hero" && p.flags && p.flags.shrineImmune && (sourceType === "tactical" || sourceType === "ultimate")) {
-    log(s, `The Celestial Shrine protects ${p.name} from ${sourceLabel(sourceType)} abilities.`);
+  // The Celestial Shrine: immune to enemy tacticals and ultimates — and to any
+  // summon a tactical or ultimate brought onto the board.
+  const shrineSummon =
+    !!attackerRef && attackerRef.kind === "summon" && ["tactical", "ultimate"].includes((s.summons[attackerRef.id] || {}).fromAbility);
+  if (p.kind === "hero" && p.flags && p.flags.shrineImmune && (sourceType === "tactical" || sourceType === "ultimate" || shrineSummon)) {
+    log(s, `The Celestial Shrine protects ${p.name} from ${shrineSummon ? "that summon's attack" : sourceLabel(sourceType) + " abilities"}.`);
     return 0;
   }
   // Apollo's Slip asks his owner before ANY damage lands — not just basic attacks
@@ -1845,6 +1776,16 @@ function applyBaMult(s, piece, dmg) {
   return Math.max(0, Math.floor(dmg * mult));
 }
 
+// one basic attack's damage, with every upgrade and aura bonus folded in
+function baDamageFor(s, piece, target) {
+  let dmg = resolveBA(s, piece);
+  if (target && target.kind === "hero") dmg += baBonusVs(s, piece, target);
+  UP.blackjackRoll(TK, s, piece);
+  dmg += UP.baBonus(TK, s, piece, target, target && target.pos ? cheb(piece.pos, target.pos) : 0);
+  dmg = applyBaMult(s, piece, dmg);
+  return UP.baMultiplier(piece, dmg);
+}
+
 function doBasicAttack(s, action) {
   const gTurn = guardPlayingTurn(s, action);
   if (gTurn) return gTurn;
@@ -1859,16 +1800,16 @@ function doBasicAttack(s, action) {
     return "Oakley's basic attack is automatic — it hits every enemy in range at the start of his team's turn.";
   }
   const isRamses = piece.kind === "hero" && def && def.id === "ramses";
-  const isSwift = piece.kind === "hero" && def && def.id === "swift_arrow";
+  // Swift Arrow's basic attack is a single volley at up to three characters
+  if (piece.kind === "hero" && def && def.id === "swift_arrow") return swiftVolley(s, action, piece);
   const freeBA = isRamses;
   // extra basic attacks granted by Commandeer are spent before the hero's own
-  const usingExtra = !freeBA && !isSwift && (piece.flags.extraBA || 0) > 0;
+  const usingExtra = !freeBA && (piece.flags.extraBA || 0) > 0;
   const doubleStrike = UP.extraBasicAttackLeft(piece);
-  if (!freeBA && !isSwift && !usingExtra) {
+  if (!freeBA && !usingExtra) {
     if (piece.actionsLeft < 1) return "No actions left.";
     if (piece.basicAttackUsed && !doubleStrike) return "This character already used their basic attack this turn.";
   }
-  if (isSwift && (piece.flags.baShots || 0) >= 3) return "Swift Arrow already shot 3 times this turn.";
   const t = enemyRef(s, action);
   if (t.error) return t.error;
   if (t.ref && t.ref.kind === "object") {
@@ -1897,14 +1838,12 @@ function doBasicAttack(s, action) {
   const moji = piece.kind === "hero" && def && def.id === "moji";
   if (!moji && losBlocked(s, piece.pos, tPos, false)) return "No line of sight to the target.";
   // free basic attackers cannot hit the same target twice in one turn
-  if (freeBA || isSwift) {
+  if (freeBA) {
     const key = action.targetKind === "wall" ? "wall:" + action.targetPos.x + "," + action.targetPos.y : action.targetKind + ":" + (action.targetId || "");
     if (piece.baTargets.includes(key)) return `${piece.name} cannot damage the same target twice in one turn with basic attacks.`;
     piece.baTargets.push(key);
   }
-  if (isSwift) {
-    piece.flags.baShots = (piece.flags.baShots || 0) + 1;
-  } else if (usingExtra) {
+  if (usingExtra) {
     piece.flags.extraBA--;
   } else if (!freeBA) {
     piece.basicAttackUsed = true;
@@ -1927,12 +1866,7 @@ function doBasicAttack(s, action) {
     }
   }
   // damage
-  let dmg = resolveBA(s, piece);
-  if (target && target.kind === "hero") dmg += baBonusVs(s, piece, target);
-  UP.blackjackRoll(TK, s, piece);
-  dmg += UP.baBonus(TK, s, piece, target, target && target.pos ? cheb(piece.pos, target.pos) : 0);
-  dmg = applyBaMult(s, piece, dmg);
-  dmg = UP.baMultiplier(piece, dmg);
+  const dmg = baDamageFor(s, piece, target);
   const dmgNote = piece.baDamage.type === "dice" ? " (rolled)" : "";
   // The Inspector's Copycat remembers who was last basic attacked
   if (piece.kind === "hero" && target && target.kind === "hero") {
@@ -1983,6 +1917,46 @@ function doBasicAttack(s, action) {
       }
     }
   }
+  return null;
+}
+
+// Swift Arrow's basic attack is one volley: pick up to three characters, each
+// takes his normal basic attack damage, and the whole volley costs one action.
+function swiftVolley(s, action, piece) {
+  const gTurn = guardPlayingTurn(s, action);
+  if (gTurn) return gTurn;
+  const gOwn = guardOwnPiece(s, action);
+  if (gOwn) return gOwn;
+  if (piece.actionsLeft < 1) return "No actions left.";
+  if (piece.basicAttackUsed) return "This character already used their basic attack this turn.";
+  const picked = Array.isArray(action.targets) ? action.targets : [];
+  if (!picked.length) return "Pick 1 to 3 characters to shoot.";
+  if (picked.length > 3) return "Swift Arrow shoots at most 3 characters with one basic attack.";
+  const refs = [];
+  const seen = new Set();
+  for (const sel of picked) {
+    const key = sel.kind + ":" + sel.id;
+    if (seen.has(key)) return "Swift Arrow can only shoot each character once per volley.";
+    seen.add(key);
+    const target = getPiece(s, sel.kind, sel.id);
+    if (!target || !target.alive) return "That target is not on the board.";
+    if (target.playerId === piece.playerId) return "You cannot shoot your own team.";
+    if (target.kind === "hero" && target.underground) return "That target is underground and cannot be attacked.";
+    if (hasEffect(target, "invisible")) return `${target.name} is invisible and cannot be hit.`;
+    if (hasEffect(target, "baImmune")) return `${target.name} is shielded — basic attacks are blocked right now.`;
+    if (cheb(piece.pos, target.pos) > effRange(s, piece)) return `${target.name} is out of range.`;
+    if (losBlocked(s, piece.pos, target.pos, false)) return `No line of sight to ${target.name}.`;
+    refs.push(target);
+  }
+  piece.basicAttackUsed = true;
+  piece.actionsLeft--;
+  const dmgNote = piece.baDamage.type === "dice" ? " (rolled)" : "";
+  log(s, `${piece.name} looses a volley at ${refs.map((t) => t.name).join(", ")}!`);
+  refs.forEach((target) => {
+    const dmg = baDamageFor(s, piece, target);
+    applyDamage(s, { kind: target.kind, id: target.id }, dmg, "basic", { kind: "hero", id: piece.id }, `${piece.name}'s basic attack${dmgNote}`);
+    UP.afterBasicAttack(TK, s, piece, target, dmg);
+  });
   return null;
 }
 
@@ -2146,11 +2120,24 @@ function validateTargetAny(s, piece, action, maxRange) {
   return { ref: { kind: target.kind, id: target.id }, target };
 }
 
+// summons raised by an ability remember where they came from — the Celestial
+// Shrine shields its holder from their damage
+function tagAbilitySummons(s, before, kind) {
+  Object.keys(s.summons).forEach((id) => {
+    if (!before.includes(id)) s.summons[id].fromAbility = kind;
+  });
+}
+
 function runTacticalByDef(s, action, actorPiece, def) {
   const fn = TACTICALS_9[def.id] || NEW_TACTICALS[def.id];
-  if (fn) return fn(TK, s, action, actorPiece, def);
-  if (def.tactical && def.tactical.effect) return applyDamageEffectFor(s, action, actorPiece, def, "tactical");
-  return "That hero's tactical cannot be copied yet.";
+  if (!fn) {
+    if (def.tactical && def.tactical.effect) return applyDamageEffectFor(s, action, actorPiece, def, "tactical");
+    return "That hero's tactical cannot be copied yet.";
+  }
+  const before = Object.keys(s.summons);
+  const err = fn(TK, s, action, actorPiece, def);
+  tagAbilitySummons(s, before, "tactical");
+  return err;
 }
 
 function doTactical(s, action) {
@@ -2158,9 +2145,7 @@ function doTactical(s, action) {
   if (g) return g;
   const piece = getPiece(s, "hero", action.pieceId);
   const def = defOf(s, piece);
-  const fn = TACTICALS_9[def.id] || NEW_TACTICALS[def.id];
-  if (fn) return fn(TK, s, action, piece, def);
-  return applyDamageEffect(s, action, "tactical");
+  return runTacticalByDef(s, action, piece, def);
 }
 
 function doUltimate(s, action) {
@@ -2169,8 +2154,11 @@ function doUltimate(s, action) {
   const piece = getPiece(s, "hero", action.pieceId);
   const def = defOf(s, piece);
   const fn = ULTIMATES_9[def.id] || NEW_ULTIMATES[def.id];
-  if (fn) return fn(TK, s, action, piece, def);
-  return applyDamageEffect(s, action, "ultimate");
+  if (!fn) return applyDamageEffect(s, action, "ultimate");
+  const before = Object.keys(s.summons);
+  const err = fn(TK, s, action, piece, def);
+  tagAbilitySummons(s, before, "ultimate");
+  return err;
 }
 
 // Generic data-driven effect: a pure damage ability (fixed amount, a multiple
