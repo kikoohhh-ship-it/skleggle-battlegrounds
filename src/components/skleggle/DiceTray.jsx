@@ -15,7 +15,7 @@ function Face({ value }) {
   const pips = PIPS[Math.min(6, Math.max(1, value))] || PIPS[1];
   return (
     <div
-      className="relative rounded-lg bg-[hsl(var(--theme-card-background-1))] border-2 border-[hsl(var(--theme-border-border-2))] shadow-lg"
+      className="relative rounded-lg bg-[#F5EFDF] border-2 border-[#7D684A] shadow-lg"
       style={{ width: 42, height: 42, display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gridTemplateRows: "repeat(3, 1fr)", padding: 4 }}
     >
       {[0, 1, 2].map((y) =>
