@@ -16,7 +16,16 @@ const PROMPTS = {
   apollo:
     "8-bit pixel art character sprite, single standalone full-body figure centered: an original medieval gladiator mixed-martial-arts fighter, muscular bare chest with leather harness strap, one studded shoulder pauldron, armored gauntlets and greaves, short dark hair, fists raised in a fighting stance. Chunky large pixels, limited flat earthy palette, crisp dark outline, front facing, no ground, no shadow, no text, transparent background.",
   architect:
-    "8-bit pixel art character sprite, single standalone full-body figure centered: an original medieval fantasy construction engineer, sturdy workman in a dusty blue-grey tunic with rolled sleeves, brown leather tool harness and belt hung with hammer, chisels and a coiled rope, knee-high leather boots, wearing a bright yellow construction hard hat, oiled cloth goggles pushed up on the hat, gripped in one hand a chunky hand-cranked dwarven nail gun with a wooden stock and iron barrel, rolled parchment blueprints tucked under the other arm, confident workman stance. Chunky large pixels, limited flat palette, crisp dark outline, front facing, no ground, no shadow, no text, transparent background."
+    "8-bit pixel art character sprite, single standalone full-body figure centered: an original medieval fantasy construction engineer, sturdy workman in a dusty blue-grey tunic with rolled sleeves, brown leather tool harness and belt hung with hammer, chisels and a coiled rope, knee-high leather boots, wearing a bright yellow construction hard hat, oiled cloth goggles pushed up on the hat, gripped in one hand a chunky hand-cranked dwarven nail gun with a wooden stock and iron barrel, rolled parchment blueprints tucked under the other arm, confident workman stance. Chunky large pixels, limited flat palette, crisp dark outline, front facing, no ground, no shadow, no text, transparent background.",
+  attack_dog:
+    "8-bit pixel art creature sprite, single standalone full-body animal centered: a snarling muscular war hound in three-quarter side view, standing alert with bared teeth, brown and tan fur, dark muzzle, spiked iron collar, small scar across one shoulder, short curled tail. Chunky large pixels, limited flat palette, crisp dark outline, no ground, no shadow, no scenery, no text, transparent background.",
+  irina_elephant:
+    "8-bit pixel art sprite, single standalone mount-and-rider unit centered: a grey war elephant in three-quarter side view with large tusks, red and gold battle barding, saddle blanket and saddle, ridden by a small fearless jungle huntress who exactly matches the reference character art — same face, same skin tone, same hair colour and style, same clothing and armour colours, same bow, simply scaled down as an elephant rider. Chunky large pixels, limited flat palette, crisp dark outline, no ground, no shadow, no scenery, no text, transparent background."
+};
+
+// a rider must look like the hero she represents — the reference keeps her on model
+const REFERENCES = {
+  irina_elephant: ["https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/dc19f74eb_generated_73524a99.png"]
 };
 
 export default async function(req) {
@@ -42,7 +51,8 @@ export default async function(req) {
       resolution: '1K',
       quality: 'high',
       output_format: 'png',
-      background: 'transparent'
+      background: 'transparent',
+      reference_image_urls: REFERENCES[heroId]
     });
 
     const url = data?.[0]?.url;
