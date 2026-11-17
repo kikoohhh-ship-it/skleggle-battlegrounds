@@ -51,8 +51,8 @@ export default function ActionBar({ state, piece, busy, mode, onSetMode, onAct }
         active={mode && mode.type === "move" && !mode.underground}
         onClick={() => onSetMode("move")}
         icon={Move}
-        label={`Move (${piece.actionsLeft >= 1 || (piece.flags && piece.flags.freeMove > 0) ? effMovement(state, piece) : 0})`}
-        disabled={piece.actionsLeft < 1 && !(piece.flags && piece.flags.freeMove > 0)}
+        label={`Move (${piece.actionsLeft >= 1 || (piece.flags && (piece.flags.freeMove > 0 || piece.flags.scaredyMove)) ? effMovement(state, piece) : 0})`}
+        disabled={piece.actionsLeft < 1 && !(piece.flags && (piece.flags.freeMove > 0 || piece.flags.scaredyMove))}
       />
       {isGrigri && (
         <Btn

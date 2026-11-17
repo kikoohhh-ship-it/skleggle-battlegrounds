@@ -173,6 +173,10 @@ export const SPRITE_ART = {
 export const IRINA_ELEPHANT_ART =
   "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/b53413173_generated_2f4e59ea.png";
 
+// Max Fenrir's ultimate turns him into this werewolf
+export const FENRIR_WEREWOLF_ART =
+  "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/63623e040_generated_b73689ed.png";
+
 // summon sprites, keyed by the summon's summonKey
 export const SUMMON_ART = {
   attack_dog: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/e1a8a5689_generated_13144b49.png"
@@ -187,6 +191,7 @@ export function pieceArt(state, piece) {
   const def = heroDef(state, piece);
   if (!def) return null;
   if (def.id === "irina" && ((piece.flags || {}).elephantHp || 0) > 0) return IRINA_ELEPHANT_ART;
+  if (def.id === "max_fenrir" && (piece.flags || {}).werewolf) return FENRIR_WEREWOLF_ART;
   return heroArt(def);
 }
 
@@ -266,7 +271,9 @@ export function wallAt(state, x, y) {
 
 export function coalsAt(state, x, y) {
   return (
-    (state.objects || []).find((o) => o.type === "coals" && x >= o.x && x < o.x + 5 && y >= o.y && y < o.y + 5) || null
+    (state.objects || []).find(
+      (o) => o.type === "coals" && x >= o.x && x < o.x + (o.w || 5) && y >= o.y && y < o.y + (o.h || 5)
+    ) || null
   );
 }
 

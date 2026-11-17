@@ -3,7 +3,7 @@
 // upgrades or items use the upgrade module's equip prompts, so the same
 // choices the drawer sees when a card is drawn work for events too.
 
-import { UPGRADE_CATALOG, ITEM_CATALOG, equipPrompt, hasUpgrade, isStarred } from "./upgrades.js";
+import { UPGRADE_CATALOG, ITEM_CATALOG, equipPrompt, hasUpgrade, isStarred, capUltTokens } from "./upgrades.js";
 
 // Every negative affliction a character can be carrying. Prayer to the Gods
 // clears these off the drawer's team; the engine negates the next one applied.
@@ -82,6 +82,7 @@ export const EVENT_EFFECTS = {
       const allies = teamHeroes(s, h.playerId).filter((a) => a.id !== h.id);
       if (allies.every((a) => K.cheb(a.pos, h.pos) > 5)) {
         h.ultimateTokens += 1;
+        capUltTokens(K, s, h);
         count++;
         K.log(s, `${h.name} is more than 5 spaces from every ally — +1 ultimate token.`);
       }
@@ -95,6 +96,7 @@ export const EVENT_EFFECTS = {
     const team = teamHeroes(s, owner);
     team.forEach((h) => {
       h.ultimateTokens += 2;
+      capUltTokens(K, s, h);
     });
     K.log(s, `Each of ${s.players.find((p) => p.id === owner).name}'s heroes gains 2 ultimate tokens.`);
     s.discard.push("march_of_time");

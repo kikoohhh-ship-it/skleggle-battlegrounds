@@ -277,17 +277,18 @@ export default function GamePage() {
         if (clear) h[k(p.pos.x + dx * clear, p.pos.y + dy * clear)] = "fly";
       });
     } else if (mode.type === "coals") {
-      const clampX = (x) => Math.max(0, Math.min(19, x - 2));
-      const clampY = (y) => Math.max(0, Math.min(11, y - 2));
-      // every square close enough to Fernando can centre the bed
+      // the four corners you pick draw the bed out — the box they bound is previewed
       for (let x = 0; x < 24; x++)
-        for (let y = 0; y < 16; y++) if (cheb({ x, y }, p.pos) <= 3) h[k(x, y)] = "coals";
-      if (hover && cheb(hover, p.pos) <= 3) {
-        const px = clampX(hover.x);
-        const py = clampY(hover.y);
-        for (let x = px; x < px + 5; x++)
-          for (let y = py; y < py + 5; y++) if (inB(x, y)) h[k(x, y)] = "preview";
+        for (let y = 0; y < 16; y++) if (cheb({ x, y }, p.pos) <= 5) h[k(x, y)] = "coals";
+      const pts = [...(mode.corners || [])];
+      if (hover && cheb(hover, p.pos) <= 5) pts.push(hover);
+      if (pts.length >= 2) {
+        const xs = pts.map((q) => q.x);
+        const ys = pts.map((q) => q.y);
+        for (let x = Math.min(...xs); x <= Math.max(...xs); x++)
+          for (let y = Math.min(...ys); y <= Math.max(...ys); y++) if (inB(x, y)) h[k(x, y)] = "preview";
       }
+      (mode.corners || []).forEach((q) => (h[k(q.x, q.y)] = "place"));
     } else if (mode.type === "wallPick") {
       for (let x = 0; x < 24; x++)
         for (let y = 0; y < 16; y++) {
@@ -579,8 +580,14 @@ export default function GamePage() {
       return;
     }
     if (mode.type === "coals") {
-      await act({ type: "tactical", playerId: p.playerId, pieceKind: "hero", pieceId: p.id, pos: { x, y } });
-      setMode(null);
+      if (cheb({ x, y }, p.pos) > 5) return;
+      const corners = mode.corners || [];
+      if (corners.some((q) => q.x === x && q.y === y)) {
+        setMode({ ...mode, corners: corners.filter((q) => q.x !== x || q.y !== y) });
+        return;
+      }
+      if (corners.length >= 4) return;
+      setMode({ ...mode, corners: [...corners, { x, y }] });
       return;
     }
     if (mode.type === "wall") {
@@ -691,7 +698,8 @@ export default function GamePage() {
     if (id === "shank") return setMode({ type: "abilityTarget", ability: "tactical", range: 10, label: "Poison Dart: pick a target (10R)" }), true;
     if (id === "moji") return setMode({ type: "abilityTarget", ability: "tactical", range: 12, label: "Long Shot: pick a target (12R)" }), true;
     if (id === "valkyrie") return setMode({ type: "fly", label: "Aerial Ascension: pick any square to fly to" }), true;
-    if (id === "fernando") return setMode({ type: "coals", label: "Ember Snare: click where the 5×5 bed of coals should be centred" }), true;
+    if (id === "fernando")
+      return setMode({ type: "coals", corners: [], label: "Ember Snare: click the four corners of the coals (up to 5×5, near Fernando)" }), true;
     if (id === "grigri") return setMode({ type: "wallPick", squares: [], label: "Stonewall: click 1–3 connecting wall squares, then press Place Wall" }), true;
     const ui = ABILITY_UI[id] || {};
     if (ui.t === "hidden" || ui.t === "readiness") return false;
@@ -871,6 +879,18 @@ export default function GamePage() {
             }}
           >
             Place Wall ({mode.squares.length})
+          </Button>
+        )}
+        {mode && mode.type === "coals" && selPiece && (
+          <Button
+            size="sm"
+            disabled={(mode.corners || []).length !== 4 || busy}
+            onClick={() => {
+              act({ type: "tactical", playerId: selPiece.playerId, pieceKind: "hero", pieceId: selPiece.id, corners: mode.corners });
+              setMode(null);
+            }}
+          >
+            Place Coals ({(mode.corners || []).length}/4)
           </Button>
         )}
         {mode && mode.swift && mode.picks && mode.picks.length > 0 && selPiece && (

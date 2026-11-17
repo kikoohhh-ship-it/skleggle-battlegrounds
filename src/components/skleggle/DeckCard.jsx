@@ -10,7 +10,7 @@ const TYPE_STYLE = {
 };
 
 // One card in the deck editor: whether it is in the deck and the numbers printed on it.
-export default function DeckCard({ card, dirty, busy, onToggle, onValue, onSave, onReset }) {
+export default function DeckCard({ card, dirty, busy, onToggle, onValue, onStar, onSave, onReset }) {
   const values = Object.entries(card.values || {});
   return (
     <div className={"rounded-xl border-2 overflow-hidden bg-[#E8E3D3] " + (card.included ? "border-[#7D684A]" : "border-dashed border-[#7D684A]/50 opacity-70")}>
@@ -30,6 +30,23 @@ export default function DeckCard({ card, dirty, busy, onToggle, onValue, onSave,
           <input type="checkbox" checked={card.included} onChange={(e) => onToggle(e.target.checked)} className="w-4 h-4 accent-[#8B4513]" />
           {card.included ? "In the deck" : "Removed from the deck"}
         </label>
+
+        {card.type === "upgrade" && (
+          <button
+            type="button"
+            onClick={() => onStar(!card.starred)}
+            className={
+              "flex items-center gap-1 text-[10px] font-bold px-2 py-1 rounded border transition-colors " +
+              (card.starred
+                ? "bg-[#8B4513] text-white border-[#8B4513]"
+                : "bg-white text-black/70 border-[#7D684A] hover:border-[#8B4513]")
+            }
+            title="Starred upgrades are the ones Troll Tax, Blood Bounty and Cheat Code look for"
+          >
+            <Star className={"w-3 h-3 " + (card.starred ? "fill-current" : "")} />
+            {card.starred ? "Starred upgrade" : "Not starred"}
+          </button>
+        )}
 
         {values.length > 0 && (
           <div className="flex flex-wrap gap-2">

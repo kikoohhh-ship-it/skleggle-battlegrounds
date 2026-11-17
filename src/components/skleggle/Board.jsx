@@ -337,8 +337,8 @@ export default function Board({ state, highlights, onCell, onHover, selectedId, 
               style={{
                 left: o.x * CELL + 2,
                 top: o.y * CELL + 2,
-                width: 5 * CELL - 4,
-                height: 5 * CELL - 4,
+                width: (o.w || 5) * CELL - 4,
+                height: (o.h || 5) * CELL - 4,
                 background: "repeating-linear-gradient(45deg, rgba(249,115,22,.5) 0 10px, rgba(220,38,38,.35) 10px 20px)",
                 border: "2px solid #C2410C",
                 borderRadius: 4

@@ -24,7 +24,7 @@ export function wallRecordAt(s, x, y) {
 export function coalsAt(s, x, y) {
   return (
     (s.objects || []).find(
-      (o) => o.type === "coals" && x >= o.x && x < o.x + 5 && y >= o.y && y < o.y + 5
+      (o) => o.type === "coals" && x >= o.x && x < o.x + (o.w || 5) && y >= o.y && y < o.y + (o.h || 5)
     ) || null
   );
 }

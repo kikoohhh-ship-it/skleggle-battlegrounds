@@ -29,7 +29,7 @@ export const AMBIGUITIES = [
   "Valkyrie's ultimate 'fly all heroes within 3 spaces' is implemented as allies only (not enemies, not summons). Please confirm.",
   "Moji's ultimate 'reset all enemies cooldowns' is implemented as setting every enemy hero's tactical and ultimate tokens to 0. Please confirm.",
   "Grigri's wall is placed as individual connecting pieces (up to 3 per use, 10 HP per piece, max 3 walls); a destroyed wall removes all of its pieces.",
-  "Fernando's 5x5 coals are placed with its nearest square within 1 square of him. Please confirm.",
+  "Fernando's coals are drawn out by picking four corners (any rectangle up to 5x5, every corner within 5 squares of him).",
   "The deck recycling rule is not specified — when the deck runs out, the discard pile is reshuffled into it.",
   "Cooldowns at game start: every hero begins with 1 tactical and 1 ultimate token (from setup) and gains 1 of each per turn, capped at the ability's cooldown cost. Maggie banks ultimate tokens with no cap.",
   "Grigri may act (attack, use abilities) while underground; being underground only grants damage immunity.",

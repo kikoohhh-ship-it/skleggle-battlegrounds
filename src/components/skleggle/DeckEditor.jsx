@@ -41,10 +41,15 @@ export default function DeckEditor({ token }) {
     const e = edits[card.id];
     if (!e) return card;
     const values = { ...card.values };
+    let starred = card.starred;
     Object.entries(e.values || {}).forEach(([k, v]) => {
+      if (k === "starred") {
+        starred = !!v;
+        return;
+      }
       if (values[k]) values[k] = { ...values[k], value: v === "" ? values[k].default : v };
     });
-    return { ...card, included: e.excluded === undefined ? card.included : !e.excluded, values };
+    return { ...card, starred, included: e.excluded === undefined ? card.included : !e.excluded, values };
   };
 
   const shown = useMemo(() => {
@@ -87,6 +92,8 @@ export default function DeckEditor({ token }) {
     Object.entries(card.values || {}).forEach(([k, v]) => {
       values[k] = v.value;
     });
+    // upgrades carry their star: 1 = starred, 0 = not starred
+    if (card.type === "upgrade") values.starred = card.starred ? 1 : 0;
     save(card, { excluded: !card.included, values });
   };
 
@@ -128,6 +135,7 @@ export default function DeckEditor({ token }) {
               busy={busyId === card.id}
               onToggle={(included) => patch(card.id, { excluded: !included })}
               onValue={(key, v) => patch(card.id, { values: { [key]: v } })}
+              onStar={(v) => patch(card.id, { values: { starred: v ? 1 : 0 } })}
               onSave={() => saveCard(card)}
               onReset={() => save(card, { excluded: false, values: {} })}
             />

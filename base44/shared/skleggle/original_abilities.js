@@ -103,18 +103,42 @@ export const TACTICALS_9 = {
     return null;
   },
   fernando: (tk, s, action, piece) => {
-    // the clicked square is the CENTRE of the 5x5 bed, nudged so the bed fits
-    const c = action.pos;
-    if (!c) return "Choose where to place the hot coals.";
-    if (tk.cheb(c, piece.pos) > 3) return "The coals must be placed around Fernando (within 3 squares).";
-    const x0 = Math.max(0, Math.min(tk.BOARD_W - 5, c.x - 2));
-    const y0 = Math.max(0, Math.min(tk.BOARD_H - 5, c.y - 2));
+    // the four clicked corners draw the bed of coals out — any rectangle up to
+    // 5x5, as long as every corner is near Fernando
+    const picked = (Array.isArray(action.corners) ? action.corners : []).filter(
+      (q) => q && Number.isFinite(q.x) && Number.isFinite(q.y)
+    );
+    let x0;
+    let y0;
+    let w;
+    let h;
+    if (picked.length === 4) {
+      if (picked.some((q) => !tk.inBounds(q.x, q.y))) return "Every corner must be on the board.";
+      if (picked.some((q) => tk.cheb(q, piece.pos) > 5)) return "Every corner must be within 5 squares of Fernando.";
+      const xs = picked.map((q) => q.x);
+      const ys = picked.map((q) => q.y);
+      x0 = Math.min(...xs);
+      y0 = Math.min(...ys);
+      w = Math.max(...xs) - x0 + 1;
+      h = Math.max(...ys) - y0 + 1;
+      if (w > 5 || h > 5) return "The coals cover at most 5x5 squares — pick closer corners.";
+    } else if (action.pos) {
+      // a single click still drops the full 5x5 bed there
+      const c = action.pos;
+      if (tk.cheb(c, piece.pos) > 3) return "The coals must be placed around Fernando (within 3 squares).";
+      x0 = Math.max(0, Math.min(tk.BOARD_W - 5, c.x - 2));
+      y0 = Math.max(0, Math.min(tk.BOARD_H - 5, c.y - 2));
+      w = 5;
+      h = 5;
+    } else {
+      return "Pick the four corners of the coals.";
+    }
     tk.consumeAbility(s, action, "tactical");
     s.objects = s.objects.filter((o) => !(o.type === "coals" && o.playerId === piece.playerId));
-    s.objects.push({ id: "o" + s.nextId++, type: "coals", playerId: piece.playerId, ownerId: piece.id, x: x0, y: y0, size: 5 });
-    tk.log(s, `${piece.name} places a 5x5 bed of hot coals centred on (${c.x}, ${c.y})!`);
+    s.objects.push({ id: "o" + s.nextId++, type: "coals", playerId: piece.playerId, ownerId: piece.id, x: x0, y: y0, w, h, size: Math.max(w, h) });
+    tk.log(s, `${piece.name} draws out a ${w}x${h} bed of hot coals over (${x0},${y0}) to (${x0 + w - 1},${y0 + h - 1})!`);
     tk.allPieces(s).forEach((p) => {
-      if (p.playerId !== piece.playerId && p.pos.x >= x0 && p.pos.x < x0 + 5 && p.pos.y >= y0 && p.pos.y < y0 + 5) {
+      if (p.playerId !== piece.playerId && p.pos.x >= x0 && p.pos.x < x0 + w && p.pos.y >= y0 && p.pos.y < y0 + h) {
         tk.applyDamage(s, { kind: p.kind, id: p.id }, 4, "tactical", { kind: "hero", id: piece.id }, "caught in the new coals");
       }
     });

@@ -1136,6 +1136,19 @@ export function applyChoice(tk, s, action) {
   // Orcs for Hire: which of the victim's cards the attacker takes
   if (meta.about === "orcsHire") return applyOrcsHireChoice(tk, s, action);
 
+  // Scaredy Cat: the attacker decides whether to take the free move
+  if (meta.about === "scaredy") {
+    s.pendingChoice = null;
+    if (!hero || !hero.alive) return null;
+    if (opt.key === "move") {
+      hero.flags.scaredyMove = true;
+      tk.log(s, `Scaredy Cat — ${hero.name} may move without spending an action point this turn.`);
+    } else {
+      tk.log(s, `${hero.name} stands their ground.`);
+    }
+    return null;
+  }
+
   // Inspiration: the free basic attack a teammate earned when an ally died
   if (meta.about === "inspiration") {
     s.pendingChoice = null;

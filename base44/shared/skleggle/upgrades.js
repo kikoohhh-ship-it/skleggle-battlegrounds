@@ -362,6 +362,34 @@ export function blackjackRoll(K, s, hero) {
   return r;
 }
 
+// A character's ultimate tokens never climb past what their ultimate costs.
+// Maggie banks tokens with no cap (def.ultimate.cap === null).
+export function capUltTokens(K, s, hero) {
+  if (!hero || hero.kind === "summon") return;
+  const def = K && K.defOf ? K.defOf(s, hero) : null;
+  if (!def || !def.ultimate || def.ultimate.cap === null) return;
+  if (hero.ultimateTokens > def.ultimate.cooldown) hero.ultimateTokens = def.ultimate.cooldown;
+}
+
+// Scaredy Cat: attacking with an enemy within 5 spaces offers a free move
+function maybeScaredy(K, s, hero) {
+  if (!hero || hero.kind !== "hero" || !hero.alive || !hero.pos) return;
+  if (!hasUpgrade(hero, "scaredy_cat") || hero.flags.scaredyMove) return;
+  if (s.pendingChoice) return;
+  const close = K.allPieces(s).some((q) => q.playerId !== hero.playerId && q.pos && K.cheb(q.pos, hero.pos) <= 5);
+  if (!close) return;
+  K.setOptions(s, {
+    type: "options",
+    playerId: hero.playerId,
+    prompt: `Scaredy Cat: an enemy is within 5 spaces. Take movement without spending an action point?`,
+    options: [
+      { key: "move", label: "Yes — take the free move" },
+      { key: "stay", label: "No, stay put" }
+    ],
+    meta: { about: "scaredy", heroId: hero.id }
+  });
+}
+
 // Too Cool for School: one ultimate token per unique enemy damaged this turn
 function tooCoolToken(K, s, hero, target) {
   if (!hero || hero.kind !== "hero" || !hasUpgrade(hero, "too_cool") || !target) return;
@@ -369,6 +397,7 @@ function tooCoolToken(K, s, hero, target) {
   if (hero.flags.tcHits.includes(target.id)) return;
   hero.flags.tcHits.push(target.id);
   hero.ultimateTokens += 1;
+  capUltTokens(K, s, hero);
   K.log(s, `Too Cool for School — ${hero.name} gains 1 ultimate token for damaging a new enemy.`);
 }
 
@@ -384,6 +413,8 @@ export function afterBasicAttack(K, s, hero, target, dmg) {
     hero.flags.warming = (hero.flags.warming || 0) + 1;
     K.log(s, `${hero.name} is Warming Up — +${hero.flags.warming} basic attack damage.`);
   }
+  // Scaredy Cat asks its question as soon as the attack goes off
+  maybeScaredy(K, s, hero);
   tooCoolToken(K, s, hero, target);
   if (!target || !target.alive) return;
   if (hasUpgrade(hero, "better_luck_next_time") && target.kind === "hero") {
@@ -540,17 +571,6 @@ export function onDamageDealt(K, s, attackerRef, amount) {
 
 export function onDamageTaken(K, s, target, amount, attackerRef, sourceType) {
   if (!target || amount <= 0) return;
-  // Scaredy Cat: being basic attacked with an enemy close by lets them move
-  // without spending an action point
-  if (sourceType === "basic" && hasUpgrade(target, "scaredy_cat") && target.pos) {
-    const close = K.allPieces(s).some(
-      (q) => q.playerId !== target.playerId && q.pos && K.cheb(q.pos, target.pos) <= 5
-    );
-    if (close) {
-      target.flags.scaredyMove = true;
-      K.log(s, `Scaredy Cat — ${target.name} may move without spending an action point this turn.`);
-    }
-  }
   // Punch Buggy, No Punch Back
   if (hasUpgrade(target, "punch_buggy") && attackerRef && (attackerRef.kind === "hero" || attackerRef.kind === "summon")) {
     K.log(s, `Punch Buggy, No Punch Back — ${target.name} hits back for 2.`);
@@ -833,6 +853,7 @@ export function onUltimateUsed(K, s, user) {
     if (hasUpgrade(h, "lifelong_learner")) h.flags.lifelong = (h.flags.lifelong || 0) + 1;
     if (hasUpgrade(h, "wakeup_call")) {
       h.ultimateTokens += 1;
+      capUltTokens(K, s, h);
       K.log(s, `Wakeup Call — ${h.name} gains 1 ultimate token.`);
     }
     if (hasUpgrade(h, "pill_popper") && h.id !== user.id) K.heal(s, { kind: "hero", id: h.id }, 1);
@@ -1009,6 +1030,7 @@ export function useItem(K, s, action) {
       return null;
     case "chrono_stone":
       hero.ultimateTokens += 2;
+      capUltTokens(K, s, hero);
       K.log(s, `${hero.name} gains 2 ultimate tokens.`);
       return null;
     case "shield_of_dishonor":
