@@ -9,9 +9,9 @@ export default function HotseatPage() {
   const navigate = useNavigate();
   const { toast } = useToast();
   const [players, setPlayers] = useState([
-    { name: "Player 1", color: "#DC2626" },
-    { name: "Player 2", color: "#2563EB" }
-  ]);
+  { name: "Player 1", color: "#DC2626" },
+  { name: "Player 2", color: "#2563EB" }]
+  );
   const [cardsPerTurn, setCardsPerTurn] = useState(1);
   const [busy, setBusy] = useState(false);
 
@@ -54,37 +54,37 @@ export default function HotseatPage() {
         <div className="space-y-4">
           <div className="rounded-xl border border-border bg-card p-4 space-y-3">
             <h2 className="font-serif font-bold text-lg flex items-center gap-2"><Dices className="w-5 h-5" /> 1 · Teams</h2>
-            {players.map((pl, i) => (
-              <div key={i} className="flex items-center gap-2">
+            {players.map((pl, i) =>
+            <div key={i} className="flex items-center gap-2">
                 <input
-                  className="flex-1 h-9 rounded-md border border-input bg-background px-3 text-sm"
-                  value={pl.name}
-                  onChange={(e) => setPlayers(players.map((p, j) => (j === i ? { ...p, name: e.target.value } : p)))}
-                  placeholder={"Player " + (i + 1)}
-                />
+                className="flex-1 h-9 rounded-md border border-input bg-background px-3 text-sm"
+                value={pl.name}
+                onChange={(e) => setPlayers(players.map((p, j) => j === i ? { ...p, name: e.target.value } : p))}
+                placeholder={"Player " + (i + 1)} />
+              
                 <div className="flex gap-1">
-                  {TEAM_COLORS.map((c) => (
-                    <button
-                      key={c.hex}
-                      title={c.name}
-                      onClick={() => setPlayers(players.map((p, j) => (j === i ? { ...p, color: c.hex } : p)))}
-                      className={"w-6 h-6 rounded-full border-2 " + (pl.color === c.hex ? "border-black scale-110" : "border-transparent")}
-                      style={{ background: c.hex }}
-                    />
-                  ))}
+                  {TEAM_COLORS.map((c) =>
+                <button
+                  key={c.hex}
+                  title={c.name}
+                  onClick={() => setPlayers(players.map((p, j) => j === i ? { ...p, color: c.hex } : p))}
+                  className={"w-6 h-6 rounded-full border-2 " + (pl.color === c.hex ? "border-black scale-110" : "border-transparent")}
+                  style={{ background: c.hex }} />
+
+                )}
                 </div>
-                {players.length > 2 && (
-                  <button onClick={() => setPlayers(players.filter((_, j) => j !== i))} className="text-muted-foreground hover:text-destructive">
+                {players.length > 2 &&
+              <button onClick={() => setPlayers(players.filter((_, j) => j !== i))} className="text-muted-foreground hover:text-destructive">
                     <Trash2 className="w-4 h-4" />
                   </button>
-                )}
+              }
               </div>
-            ))}
-            {players.length < 8 && (
-              <Button variant="outline" size="sm" onClick={() => setPlayers([...players, { name: "Player " + (players.length + 1), color: TEAM_COLORS[players.length % TEAM_COLORS.length].hex }])}>
+            )}
+            {players.length < 8 &&
+            <Button variant="outline" size="sm" onClick={() => setPlayers([...players, { name: "Player " + (players.length + 1), color: TEAM_COLORS[players.length % TEAM_COLORS.length].hex }])}>
                 <Plus className="w-4 h-4 mr-1" /> Add player
               </Button>
-            )}
+            }
             <p className="text-xs text-muted-foreground">Everyone passes the device between turns. 2 to 8 teams.</p>
           </div>
 
@@ -95,8 +95,8 @@ export default function HotseatPage() {
               <select
                 value={cardsPerTurn}
                 onChange={(e) => setCardsPerTurn(Number(e.target.value))}
-                className="border border-input rounded-md bg-background px-2 py-1 text-sm"
-              >
+                className="border border-input rounded-md bg-background px-2 py-1 text-sm">
+                
                 <option value={1}>1</option>
                 <option value={2}>2</option>
                 <option value={3}>3</option>
@@ -108,22 +108,22 @@ export default function HotseatPage() {
           </div>
         </div>
 
-        <div className="rounded-xl border border-border bg-card p-4 space-y-3 self-start">
+        <div className="rounded-xl border border-border bg-card p-4 space-y-3 self-start hidden">
           <h2 className="font-serif font-bold text-lg flex items-center gap-2"><Building2 className="w-5 h-5" /> The battlefield</h2>
           <div className="text-sm space-y-2">
-            <p>
+            <p className="hidden">
               Every game spawns <b>six 3×2 buildings</b> and <b>one 4×5 building</b> at random locations, with random orientation.
             </p>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs text-muted-foreground hidden">
               They are placed automatically when the game is created: never on a numbered space, never overlapping each other.
             </p>
           </div>
-          <div className="rounded-lg border border-border bg-muted/40 p-3 text-xs text-muted-foreground space-y-1">
+          <div className="rounded-lg border border-border bg-muted/40 p-3 text-xs text-muted-foreground space-y-1 hidden">
             <p><b className="text-foreground">46 heroes in the draft pool</b> — the 9 originals plus 37 new roster characters.</p>
             <p>Draft 3 heroes each, then fight to be the last team standing.</p>
           </div>
         </div>
       </section>
-    </div>
-  );
+    </div>);
+
 }
