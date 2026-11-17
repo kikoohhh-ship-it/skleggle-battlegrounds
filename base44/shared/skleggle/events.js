@@ -3,7 +3,7 @@
 // upgrades or items use the upgrade module's equip prompts, so the same
 // choices the drawer sees when a card is drawn work for events too.
 
-import { UPGRADE_CATALOG, ITEM_CATALOG, equipPrompt, hasUpgrade } from "./upgrades.js";
+import { UPGRADE_CATALOG, ITEM_CATALOG, equipPrompt, hasUpgrade, isStarred } from "./upgrades.js";
 
 // Every negative affliction a character can be carrying. Prayer to the Gods
 // clears these off the drawer's team; the engine negates the next one applied.
@@ -442,7 +442,7 @@ export const EVENT_EFFECTS = {
         K.applyZoeEvent(s, c, "Cheat Code");
         continue;
       }
-      if (up && up.starred) {
+      if (up && isStarred(s, c)) {
         found = c;
         break;
       }
@@ -495,7 +495,7 @@ export const EVENT_EFFECTS = {
       if (!h.alive) return;
       const kept = [];
       (h.upgrades || []).forEach((u) => {
-        if (UPGRADE_CATALOG[u] && UPGRADE_CATALOG[u].starred) {
+        if (UPGRADE_CATALOG[u] && isStarred(s, u)) {
           s.discard.push(u);
           count++;
         } else kept.push(u);

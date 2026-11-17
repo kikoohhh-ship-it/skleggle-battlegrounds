@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Skull, Flame, Heart, Plus, Minus, Maximize, Wind } from "lucide-react";
-import { BOARD_W, BOARD_H, CELL, ZONE_COLORS, zoneAt, k, initials, statuses, losBlocked, heroDef, heroArt, isSprite } from "@/lib/skleggle";
+import { BOARD_W, BOARD_H, CELL, ZONE_COLORS, zoneAt, k, initials, statuses, losBlocked, heroDef, heroArt, pieceArt, isSprite } from "@/lib/skleggle";
 import { Image } from "@/components/ui/image";
 import SpriteImage from "@/components/skleggle/SpriteImage";
 import { cn } from "@/lib/utils";

@@ -137,6 +137,15 @@ export function hasUpgrade(piece, id) {
   return !!piece && (piece.upgrades || []).includes(id);
 }
 
+// the deck editor can mark any upgrade as starred: the live catalog wins, the
+// printed deck is the fallback
+export function isStarred(s, cardId) {
+  const live = s && s.catalog && s.catalog.cards ? s.catalog.cards[cardId] : null;
+  if (live) return !!live.starred;
+  const c = UPGRADE_CATALOG[cardId];
+  return !!(c && c.starred);
+}
+
 export function upgradeCount(piece) {
   return piece && piece.upgrades ? piece.upgrades.length : 0;
 }
@@ -565,26 +574,41 @@ export function preventDeath(K, s, hero) {
 // ---------------------------------------------------------------- kills and deaths
 
 export function onSummonDeath(K, s, summon, attackerRef, deathPos) {
-  if (!attackerRef || attackerRef.kind !== "hero") return;
-  const killer = s.heroes[attackerRef.id];
-  if (!killer || !killer.alive) return;
-  if (!hasUpgrade(killer, "shanks_prerogative")) return;
+  const killerTeam = killerTeamOf(s, attackerRef);
+  if (!killerTeam || killerTeam === summon.playerId) return;
+  const killer =
+    attackerRef.kind === "hero"
+      ? s.heroes[attackerRef.id]
+      : Object.values(s.heroes).find((h) => h.alive && h.playerId === killerTeam && hasUpgrade(h, "shanks_prerogative"));
+  applyKillRewards(K, s, killerTeam);
+  if (!killer || !killer.alive || !hasUpgrade(killer, "shanks_prerogative")) return;
+  // the conquered summon joins at FULL health
   summon.alive = true;
-  summon.hp = Math.max(1, Math.floor(summon.maxHp / 2));
+  summon.hp = summon.maxHp;
   summon.pos = deathPos || { x: 0, y: 0 };
   summon.playerId = killer.playerId;
   summon.ownerId = killer.id;
-  K.log(s, `${killer.name}'s Shank's Prerogative turns the slain ${summon.name} to their side with ${summon.hp} hp.`);
+  K.log(s, `${killer.name}'s Shank's Prerogative turns the slain ${summon.name} to their side at FULL health (${summon.hp} hp).`);
 }
 
-export function onEnemyHeroDeath(K, s, victim, attackerRef) {
-  if (!attackerRef || (attackerRef.kind !== "hero" && attackerRef.kind !== "summon")) return;
-  const killer = attackerRef.kind === "hero" ? s.heroes[attackerRef.id] : null;
-  const killerTeam = killer ? killer.playerId : null;
-  if (!killerTeam || killerTeam === victim.playerId) return;
+// The team of whoever landed the killing blow (hero OR summon — a dog's kill
+// still counts for its team).
+function killerTeamOf(s, attackerRef) {
+  if (!attackerRef || (attackerRef.kind !== "hero" && attackerRef.kind !== "summon")) return null;
+  const killer = attackerRef.kind === "hero" ? s.heroes[attackerRef.id] : s.summons[attackerRef.id];
+  return killer ? killer.playerId : null;
+}
+
+// Battle Forged and Shank's Scythe fire on every kill the team lands, whether
+// the fallen character was a hero or a summon.
+function applyKillRewards(K, s, killerTeam) {
+  if (!killerTeam) return;
   const team = Object.values(s.heroes).filter((h) => h.alive && h.playerId === killerTeam);
   team.forEach((h) => {
-    if (hasUpgrade(h, "battle_forged")) K.heal(s, { kind: "hero", id: h.id }, 4);
+    if (hasUpgrade(h, "battle_forged")) {
+      K.log(s, `Battle Forged — ${h.name} heals 4 hp for the team's kill.`);
+      K.heal(s, { kind: "hero", id: h.id }, 4);
+    }
     if (hasUpgrade(h, "shanks_scythe")) {
       const lowest = Object.values(s.heroes)
         .filter((q) => q.alive && q.playerId === h.playerId)
@@ -592,6 +616,13 @@ export function onEnemyHeroDeath(K, s, victim, attackerRef) {
       if (lowest) K.heal(s, { kind: "hero", id: lowest.id }, 2);
     }
   });
+}
+
+export function onEnemyHeroDeath(K, s, victim, attackerRef) {
+  const killerTeam = killerTeamOf(s, attackerRef);
+  if (!killerTeam || killerTeam === victim.playerId) return;
+  const team = Object.values(s.heroes).filter((h) => h.alive && h.playerId === killerTeam);
+  applyKillRewards(K, s, killerTeam);
   // Greed: choose one of the dead hero's upgrades to take
   const greedy = team.find((h) => hasUpgrade(h, "greed") && freeSlot(h) > 0);
   if (greedy && (victim.upgrades || []).length && !calming(victim) && !s.pendingChoice) {
@@ -618,19 +649,84 @@ export function onEnemyHeroDeath(K, s, victim, attackerRef) {
       }
     }
   });
-  // Blood Bounty: the first team to kill any enemy hero claims the starred upgrade
+  // Blood Bounty: the first team to kill an enemy hero draws the next starred
+  // upgrade off the top of the deck — the deck decides which one, not the player
   if (s.bloodBountyTeam && !s.pendingChoice) {
     s.bloodBountyTeam = null;
-    const idx = s.deck.map((c, i) => [c, i]).reverse().find(([c]) => UPGRADE_CATALOG[c] && UPGRADE_CATALOG[c].starred);
-    if (idx) {
-      const [cardId, at] = idx;
-      s.deck.splice(at, 1);
-      const hero = team[0];
-      if (hero) {
-        K.log(s, `Blood Bounty is claimed — ${hero.name}'s team draws the starred upgrade "${UPGRADE_CATALOG[cardId].name}".`);
-        equipPrompt(K, s, killerTeam, cardId);
+    const hero = team[0];
+    if (hero) {
+      K.log(s, `Blood Bounty is claimed by ${hero.name}'s team — they draw from the deck until a starred upgrade turns up.`);
+      let found = null;
+      let guard = 0;
+      while (guard++ < 60) {
+        const c = K.drawFromDeck(s);
+        if (!c) break;
+        if (isStarred(s, c)) {
+          found = c;
+          break;
+        }
+        s.discard.push(c);
+        K.log(s, `"${cardName(c)}" is not starred — it goes to the discard pile.`);
       }
+      if (found) equipPrompt(K, s, killerTeam, found);
+      else K.log(s, "No starred upgrade turned up — the deck is exhausted.");
     }
+  }
+}
+
+// Inspiration: when a hero dies, every teammate holding the upgrade is spurred
+// into a free basic attack. Each one asks for a target in range and line of
+// sight (one prompt at a time — the rest wait their turn).
+function inspirationTargets(K, s, hero) {
+  const range = K.effRange(s, hero);
+  return K.allPieces(s).filter(
+    (q) =>
+      q.alive &&
+      q.pos &&
+      q.playerId !== hero.playerId &&
+      !(q.kind === "hero" && q.underground) &&
+      !(q.effects || []).some((e) => e.kind === "invisible" || e.kind === "baImmune") &&
+      K.cheb(hero.pos, q.pos) <= range &&
+      !K.losBlocked(s, hero.pos, q.pos, false)
+  );
+}
+
+function promptInspiration(K, s, hero) {
+  const targets = inspirationTargets(K, s, hero);
+  if (!targets.length) {
+    K.log(s, `${hero.name} is inspired — but no enemy is within range and line of sight.`);
+    return false;
+  }
+  s.pendingChoice = {
+    type: "options",
+    playerId: hero.playerId,
+    prompt: `${hero.name} is inspired! Choose a character within basic attack range and line of sight to strike — it costs no action point.`,
+    options: targets
+      .map((t) => ({ key: t.kind + ":" + t.id, label: `${t.name} (${t.hp} hp)` }))
+      .concat([{ key: "skip", label: "Hold the attack" }]),
+    meta: { about: "inspiration", heroId: hero.id }
+  };
+  K.log(s, `${hero.name} is INSPIRED — a free basic attack is waiting.`);
+  return true;
+}
+
+export function queueInspiration(K, s, hero) {
+  if (!hero || !hero.alive || !hero.pos) return;
+  s.inspoQueue = s.inspoQueue || [];
+  if (s.pendingChoice || s.inspoQueue.length) {
+    if (!s.inspoQueue.includes(hero.id)) s.inspoQueue.push(hero.id);
+    return;
+  }
+  promptInspiration(K, s, hero);
+}
+
+// the next inspired teammate gets their prompt once the last one is answered
+export function nextInspiration(K, s) {
+  s.inspoQueue = s.inspoQueue || [];
+  while (s.inspoQueue.length) {
+    const hero = s.heroes[s.inspoQueue.shift()];
+    if (!hero || !hero.alive || !hero.pos) continue;
+    if (promptInspiration(K, s, hero)) return;
   }
 }
 
@@ -646,10 +742,7 @@ export function onAllyDeath(K, s, dead, deathPos) {
       h.movement += 1;
       K.log(s, `Vengeful Shadows — ${h.name} gains +1 movement and +3 BA damage (stack ${h.flags.vengeful}).`);
     }
-    if (hasUpgrade(h, "inspiration") && !h.flags.extraBA) {
-      h.flags.extraBA = 1;
-      K.log(s, `Inspiration — ${h.name} may make a basic attack without spending an action.`);
-    }
+    if (hasUpgrade(h, "inspiration")) queueInspiration(K, s, h);
   });
   // Ultimate Fan keeps healing the team from beyond the grave
   team.forEach((h) => {

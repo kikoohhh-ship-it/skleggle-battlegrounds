@@ -1091,6 +1091,11 @@ export function createGame(config) {
   heroes.sort((a, b) => a.name.localeCompare(b.name));
   // the deck editor's changes: cards taken out of the deck and edited numbers
   const deckCfg = applyDeckOverrides(config.deckOverrides);
+  // the deck editor can star or un-star any upgrade: the game reads that live
+  const cards = { ...CARD_CATALOG };
+  Object.entries(deckCfg.stars || {}).forEach(([id, starred]) => {
+    if (cards[id]) cards[id] = { ...cards[id], starred: !!starred };
+  });
 
   const state = {
     version: 1,
@@ -1109,7 +1114,7 @@ export function createGame(config) {
     cardValues: deckCfg.values,
     discard: [],
     cardsPerTurn: Math.max(1, Math.min(3, config.cardsPerTurn || 1)),
-    catalog: { heroes, cards: CARD_CATALOG },
+    catalog: { heroes, cards },
     draft: { order: null, pickNo: 0, pool: heroes.map((h) => h.id), picks: [] },
     rolls: [],
     rollSeq: 0,
@@ -1296,7 +1301,7 @@ function beginPlay(s) {
 
 function startTurn(s, playerIndex) {
   const player = s.players[playerIndex];
-  s.turn = { playerIndex, step: "draw" };
+  s.turn = { playerIndex, step: "draw" }; s.inspoQueue = [];
   s.turnCount++;
   boardEventsTurnStart(TK, s, player);
   if (playerIndex === 0) s.round = Math.floor((s.turnCount - 1) / s.players.length) + 1;

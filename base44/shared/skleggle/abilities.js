@@ -5,7 +5,7 @@
 
 import { SUMMONS } from "./heroes.js";
 import { applyEventChoice } from "./events.js";
-import { applyEquipChoice, applyRivalChoice, applyGreedChoice, applyItemTargetChoice, shareableUpgrades, applySharedUpgrade, applyOrcsHireChoice, applyQuartermasterChoice } from "./upgrades.js";
+import { applyEquipChoice, applyRivalChoice, applyGreedChoice, applyItemTargetChoice, shareableUpgrades, applySharedUpgrade, applyOrcsHireChoice, applyQuartermasterChoice, baBonus, nextInspiration } from "./upgrades.js";
 
 const self = (p) => ({ kind: p.kind, id: p.id });
 
@@ -1135,6 +1135,27 @@ export function applyChoice(tk, s, action) {
   if (meta.about === "itemTarget") return applyItemTargetChoice(tk, s, action);
   // Orcs for Hire: which of the victim's cards the attacker takes
   if (meta.about === "orcsHire") return applyOrcsHireChoice(tk, s, action);
+
+  // Inspiration: the free basic attack a teammate earned when an ally died
+  if (meta.about === "inspiration") {
+    s.pendingChoice = null;
+    const inspired = s.heroes[meta.heroId];
+    if (opt.key === "skip" || !inspired || !inspired.alive) {
+      if (inspired) tk.log(s, `${inspired.name} holds the inspired attack.`);
+    } else {
+      const [kind, id] = opt.key.split(":");
+      const target = tk.getPiece(s, kind, id);
+      if (!target || !target.alive) {
+        tk.log(s, "That target is gone — the inspired attack is lost.");
+      } else {
+        const dmg = tk.resolveBA(s, inspired) + baBonus(tk, s, inspired, target, tk.cheb(inspired.pos, target.pos));
+        tk.log(s, `${inspired.name} strikes ${target.name} in a flash of inspiration — ${dmg} damage!`);
+        tk.applyDamage(s, { kind, id }, dmg, "basic", { kind: "hero", id: inspired.id }, "Inspiration");
+      }
+    }
+    nextInspiration(tk, s);
+    return null;
+  }
 
   // Upgrade Master's Gauntlet of Advancement — the shared upgrade
   if (meta.about === "gauntlet") {

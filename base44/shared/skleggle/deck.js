@@ -39,6 +39,8 @@ export function valueDefaults(cardId) {
 export function applyDeckOverrides(overrides) {
   const values = {};
   const excluded = [];
+  // the editor's star switch: 1 = starred upgrade, 0 = not starred
+  const stars = {};
   (overrides || []).forEach((o) => {
     if (!o || !o.cardId) return;
     if (o.excluded) excluded.push(o.cardId);
@@ -46,12 +48,14 @@ export function applyDeckOverrides(overrides) {
       const clean = {};
       Object.entries(o.values).forEach(([k, v]) => {
         const n = Number(v);
-        if (isFinite(n)) clean[k] = n;
+        if (!isFinite(n)) return;
+        if (k === "starred") stars[o.cardId] = !!n;
+        else clean[k] = n;
       });
       if (Object.keys(clean).length) values[o.cardId] = clean;
     }
   });
-  return { values, excluded };
+  return { values, excluded, stars };
 }
 
 // the number a card uses, falling back to its printed value
@@ -85,7 +89,7 @@ export function deckEditorView(catalog, overrideList) {
       name: c.name,
       type: c.type,
       text: c.text,
-      starred: !!c.starred,
+      starred: typeof saved.starred === "number" ? !!saved.starred : !!c.starred,
       included: !(byCard[c.id] && byCard[c.id].excluded),
       values,
       customised: !!byCard[c.id]
