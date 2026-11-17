@@ -108,21 +108,21 @@ export default function HotseatPage() {
           </div>
         </div>
 
-        <div className="rounded-xl border border-border bg-card p-4 space-y-3 self-start hidden">
-          <h2 className="font-serif font-bold text-lg flex items-center gap-2"><Building2 className="w-5 h-5" /> The battlefield</h2>
-          <div className="text-sm space-y-2">
-            <p className="hidden">
-              Every game spawns <b>six 3×2 buildings</b> and <b>one 4×5 building</b> at random locations, with random orientation.
-            </p>
-            <p className="text-xs text-muted-foreground hidden">
-              They are placed automatically when the game is created: never on a numbered space, never overlapping each other.
-            </p>
-          </div>
-          <div className="rounded-lg border border-border bg-muted/40 p-3 text-xs text-muted-foreground space-y-1 hidden">
-            <p><b className="text-foreground">46 heroes in the draft pool</b> — the 9 originals plus 37 new roster characters.</p>
-            <p>Draft 3 heroes each, then fight to be the last team standing.</p>
-          </div>
-        </div>
+        
+
+
+
+
+
+
+
+
+
+
+
+
+
+        
       </section>
     </div>);
 
