@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Skull, Flame, Heart, Plus, Minus, Maximize, Wind } from "lucide-react";
-import { BOARD_W, BOARD_H, CELL, ZONE_COLORS, zoneAt, k, initials, statuses, losBlocked, heroDef, heroArt, pieceArt, isSprite } from "@/lib/skleggle";
+import { BOARD_W, BOARD_H, CELL, ZONE_COLORS, zoneAt, k, initials, statuses, losBlocked, heroDef, pieceArt, isSprite } from "@/lib/skleggle";
 import { Image } from "@/components/ui/image";
 import SpriteImage from "@/components/skleggle/SpriteImage";
 import { cn } from "@/lib/utils";
@@ -532,6 +532,9 @@ export default function Board({ state, highlights, onCell, onHover, selectedId, 
               spread += 3;
               rings.push(`0 0 0 ${spread}px rgba(190,18,60,.95)`);
             }
+            // summons with their own sprite (Irina's Attack Dog) draw it instead of a token
+            const art = pieceArt(state, p);
+            const asSprite = p.kind === "summon" ? !!art : isSprite(heroDef(state, p));
             return (
             <div
               key={p.id}
@@ -544,9 +547,9 @@ export default function Board({ state, highlights, onCell, onHover, selectedId, 
                 boxShadow: rings.length ? rings.join(", ") : undefined
               }}
             >
-              {p.kind === "hero" && isSprite(heroDef(state, p)) ? (
+              {asSprite ? (
                 <SpriteImage
-                  src={heroArt(heroDef(state, p))}
+                  src={art}
                   alt={p.name}
                   className={cn("object-contain transition-all", p.underground && "opacity-50")}
                   style={{
@@ -576,9 +579,9 @@ export default function Board({ state, highlights, onCell, onHover, selectedId, 
                     borderStyle: p.underground ? "dashed" : "solid"
                   }}
                 >
-                  {p.kind === "hero" && heroArt(heroDef(state, p)) ? (
+                  {p.kind === "hero" && art ? (
                     <Image
-                      src={heroArt(heroDef(state, p))}
+                      src={art}
                       alt={p.name}
                       className="w-full h-full rounded-full object-cover object-top bg-black/20"
                       style={{ imageRendering: "pixelated" }}

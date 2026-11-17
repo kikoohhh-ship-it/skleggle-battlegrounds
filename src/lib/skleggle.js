@@ -171,11 +171,11 @@ export const SPRITE_ART = {
 // Irina rides her War Elephant while the elephant still has HP — the board and
 // her card switch to this art, and back to her own sprite once it collapses.
 export const IRINA_ELEPHANT_ART =
-  "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/59f667e9b_generated_image.png";
+  "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/2822174bb_generated_image.png";
 
 // summon sprites, keyed by the summon's summonKey
 export const SUMMON_ART = {
-  attack_dog: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/549c01158_generated_image.png"
+  attack_dog: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/99ad51f01_generated_image.png"
 };
 
 export const heroArt = (def) => (def ? SPRITE_ART[def.id] || def.art || null : null);
