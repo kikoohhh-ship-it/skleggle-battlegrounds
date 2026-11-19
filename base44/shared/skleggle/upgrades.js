@@ -286,6 +286,18 @@ export function incomingBonus(s, target, sourceType) {
   (target.effects || []).forEach((e) => {
     if (e.kind === "vuln") b += e.value || 2;
   });
+  // Bionic Fear: anyone within 2 squares of an enemy holding it takes +2 from basics
+  if (target.kind === "hero" && sourceType === "basic" && target.pos) {
+    const feared = Object.values(s.heroes).some(
+      (h) =>
+        h.alive &&
+        h.pos &&
+        h.playerId !== target.playerId &&
+        hasUpgrade(h, "bionic_fear") &&
+        Math.max(Math.abs(h.pos.x - target.pos.x), Math.abs(h.pos.y - target.pos.y)) <= 2
+    );
+    if (feared) b += 2;
+  }
   const shrine = target.flags && target.flags.shrineCursed;
   if (shrine && sourceType === "basic") b += 3;
   // The Architect's Building Bastion: +2 armor next to a building
@@ -321,7 +333,7 @@ export function baBonus(K, s, hero, target, dist) {
     b += 3;
     K.log(s, `Rival — ${target.name} is ${hero.name}'s rival, so the blow lands +3 harder.`);
   }
-  if (hasUpgrade(hero, "bionic_fear") && target && K.cheb(hero.pos, target.pos) <= 2) b += 2;
+  // Bionic Fear is an aura the TARGET feels — see incomingBonus
   if (hasUpgrade(hero, "temper_tantrum")) b += hero.hp > hero.maxHp / 2 ? 2 : 4;
   if (hasUpgrade(hero, "sore_winner") && hero.hp > hero.maxHp / 2) b += 2;
   if (hasUpgrade(hero, "anger_issues") && hero.flags && (hero.flags.angerActive || hero.flags.lostHealth)) b += 2;

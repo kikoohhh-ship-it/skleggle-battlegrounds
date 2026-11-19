@@ -175,7 +175,7 @@ export const IRINA_ELEPHANT_ART =
 
 // Max Fenrir's ultimate turns him into this werewolf
 export const FENRIR_WEREWOLF_ART =
-  "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/63623e040_generated_b73689ed.png";
+  "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/9c321667f_generated_image.png";
 
 // summon sprites, keyed by the summon's summonKey
 export const SUMMON_ART = {
@@ -212,6 +212,31 @@ export function upgradeMoveBonus(piece) {
   return m;
 }
 
+// upgrade-driven basic attack range (Longshot)
+export function upgradeRangeBonus(piece) {
+  if (!piece || piece.kind !== "hero") return 0;
+  return (piece.upgrades || []).includes("longshot") ? 2 : 0;
+}
+
+// effective armor: armor upgrades + Turtinator's shell + armor effects
+export function effArmor(state, piece) {
+  if (!piece || piece.kind !== "hero") return (piece && piece.armor) || 0;
+  let a = piece.armor || 0;
+  const has = (id) => (piece.upgrades || []).includes(id);
+  const count = (piece.upgrades || []).length;
+  if (has("big_boned")) a += 2;
+  if (has("cub_scout")) a += count;
+  if (has("eagle_scout")) a += count;
+  if (has("stubborn_ox") && piece.hp < piece.maxHp / 2) a += 3;
+  Object.values(state.heroes).forEach((h) => {
+    if (h.alive && h.pos && h.defId === "turtinator" && h.playerId === piece.playerId && h.id !== piece.id && cheb(h.pos, piece.pos) <= 2) a += 2;
+  });
+  (piece.effects || []).forEach((e) => {
+    if (e.kind === "armorAdd") a += e.value;
+  });
+  return a;
+}
+
 export function effMovement(state, piece) {
   let m = piece.movement;
   if (piece.kind === "hero") {
@@ -237,6 +262,7 @@ export function effRange(state, piece) {
     (h) => h.alive && h.defId === "swift_arrow" && h.playerId === piece.playerId && h.id !== piece.id
   );
   if (swift) r += 1;
+  r += upgradeRangeBonus(piece);
   (state.objects || []).forEach((o) => {
     if (o.type === "lantern" && o.playerId === piece.playerId && cheb({ x: o.x, y: o.y }, piece.pos) <= 2) r += 3;
   });
@@ -361,13 +387,15 @@ export function buildPath(map, destKey) {
 export function attackTargets(state, piece) {
   const def = heroDef(state, piece);
   const moji = def && def.id === "moji";
+  // Rule Breaker ignores anything that protects a character from being attacked
+  const ruleBreaker = (piece.upgrades || []).includes("rule_breaker");
   const range = effRange(state, piece);
   const out = [];
   allPieces(state).forEach((t) => {
     if (t.playerId === piece.playerId) return;
     if (t.kind === "hero" && t.underground) return;
-    if (hasEff(t, "invisible")) return;
-    if (hasEff(t, "baImmune")) return;
+    if (!ruleBreaker && hasEff(t, "invisible")) return;
+    if (!ruleBreaker && hasEff(t, "baImmune")) return;
     if (cheb(piece.pos, t.pos) > range) return;
     if (!moji && losBlocked(state, piece.pos, t.pos, false)) return;
     out.push(t);

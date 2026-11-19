@@ -232,7 +232,7 @@ export default function Board({ state, highlights, onCell, onHover, selectedId, 
             );
           })}
           {/* Pop-up Shop — marker on the square it appears on */}
-          {state.objects.filter((o) => o.type === "shop" && !o.used).map((o) => (
+          {state.objects.filter((o) => o.type === "shop").map((o) => (
             <div
               key={"shop" + o.id}
               className="absolute pointer-events-none flex items-center justify-center animate-pulse"
@@ -249,7 +249,7 @@ export default function Board({ state, highlights, onCell, onHover, selectedId, 
             >
               <span style={{ fontSize: 18, lineHeight: 1 }}>🏪</span>
               <span className="absolute -top-2 left-1/2 -translate-x-1/2 text-[6px] font-black bg-amber-900 text-white px-1 rounded whitespace-nowrap">
-                SHOP
+                SHOP{(o.usedBy || []).length ? ` ${o.usedBy.length}✓` : ""}
               </span>
             </div>
           ))}

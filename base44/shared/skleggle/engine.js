@@ -21,36 +21,7 @@ const ZONE_LAYOUT = [[1, 6, 3], [4, 5, 2]];
 const ZONE_ADJ = { 1: [6, 4], 6: [1, 3, 5], 3: [6, 2], 4: [1, 5], 5: [6, 4, 2], 2: [5, 3] };
 const POSSESSION_TYPES = ["movePath", "basicAttack", "punch", "tactical", "ultimate"];
 
-export const AMBIGUITIES = [
-  "How many cards are drawn per turn and what the play modes are is not specified — the host now picks the draw count at game creation (default 1).",
-  "Punch 'within 1 space' includes the character's own square (characters can share squares). Moving diagonally costs the same 1 movement as up, down, left or right; ranges and pushes count diagonally (Chebyshev).",
-  "The respawn square within a rolled zone is not specified — the engine picks a random free square in the rolled zone.",
-  "Zombies (per 2026-10 feedback): slain enemy heroes rise on Shank's team with 10 HP and 4 actions per turn, keeping abilities and tokens; upgrades and items are discarded.",
-  "Valkyrie's ultimate 'fly all heroes within 3 spaces' is implemented as allies only (not enemies, not summons). Please confirm.",
-  "Moji's ultimate 'reset all enemies cooldowns' is implemented as setting every enemy hero's tactical and ultimate tokens to 0. Please confirm.",
-  "Grigri's wall is placed as individual connecting pieces (up to 3 per use, 10 HP per piece, max 3 walls); a destroyed wall removes all of its pieces.",
-  "Fernando's coals are drawn out by picking four corners (any rectangle up to 5x5, every corner within 5 squares of him).",
-  "The deck recycling rule is not specified — when the deck runs out, the discard pile is reshuffled into it.",
-  "Cooldowns at game start: every hero begins with 1 tactical and 1 ultimate token (from setup) and gains 1 of each per turn, capped at the ability's cooldown cost. Maggie banks ultimate tokens with no cap.",
-  "Grigri may act (attack, use abilities) while underground; being underground only grants damage immunity.",
-  "Character classes were unreadable on the card images — pending.",
-  "The 2026 roster expansion added 37 new heroes (46 in the pool) — every tactical and ultimate is now implemented, plus the playable passives. Simplifications made while the designer clarifies are listed below.",
-  "New-roster simplifications: summon stats follow the designer's 2026-10 feedback (Blizzard Buddy 7 HP, Attack Dog 15 HP, Sentry 1.0 15 HP, Sentry 2.0 +20 HP, Celestial Guardian 8-HP absorb, Celestial Warden 20 HP, Skeleton crew shared 25 HP pool); Oakley's poisonous aroma damages enemies only; Max Fenrir's Territorial now offers a pop-up free move right when an enemy enters his zone; the Lucky Roll (Uno/Jitter/Emerson) applies to die rolls made on their own team's turn; Water Wave pushes away from Krabulon (the card also allows pulling); Whirlpool pulls enemies up to 3 spaces toward Krabulon; Warp Beam always teleports the target next to Telly; Hex's Shared Vitality is one shared HP pool (the team's combined max HP) that all damage and healing flow through — the team falls together when it drains; Traitor Joe's Quartermaster and Luminara/Oathsmith's Starlit Draw stay dormant until upgrade cards exist.",
-  "Blade Bind cannot be used while the enemy team has a single hero left (the card's minimum). Wither reduces a fixed basic attack by 3 (min 1); dice-based attacks lose 1 from their multiplier instead.",
-  "Apollo's Slip triggers automatically when he is basic attacked and puts his tactical on cooldown on a successful dodge. Uno/Jitter/Emerson's Event Cancel is offered automatically as a choice when an event card is drawn on another player's turn.",
-  "Henry's Big Game Hunter: +3 versus the highest-HP enemy hero and +3 versus the highest-basic-attack enemy hero; +5 total if the same hero is both.",
-  "Crazy Eyes' Frenzy lasts while any enemy is within 10 spaces at the start of his turn. Cursed Ground deals 3 damage per square of the cursed hero's own moves for 2 of their turns.",
-  "Captain Redfoot's Last Stand gives him 4 actions right after death; in hotseat those can interleave with the attacking player's remaining turn. Hex's Possession does not spend the victim's ability tokens.",
-  "Olaf's Rest Cycle grants +1 tactical token when he skips acting (or +1 ultimate token when the tactical is full).",
-  "The roster flags Jitter and Emerson's ultimates as copied from Uno, and Oathsmith/Howey duplicate Luminara/Bite Bite's text — implemented as written pending designer clarification.",
-  "Ambrosia's basic attack is 5 damage to an enemy; the +2 HP ally-heal alternative is the Heal Ally button.",
-  "Buildings now spawn automatically each game: six 3×2 buildings and one 4×5 building at random locations with random orientation; they never overlap and never cover a numbered space.",
-  "The full card deck is in play: 38 Event cards, 62 Upgrades and 8 Items (three copies of each item) plus the host's Zone of Extinction count. Flip Flop, Blacksmith's Sale and Blacksmith's Present are not in the deck.",
-  "Upgrades are permanent and each hero starts with 3 upgrade slots (Dirty High Roller +1, Greed +2, a demigod +2); items are single use and a hero can carry 1. A drawn upgrade or item asks which hero takes it, and goes to the discard pile if nobody has room.",
-  "Upgrade simplifications: Blackjack rolls its own die (a 6 doubles the damage) instead of calling a lucky number; Double Tap, The Last Dance and Professional Shooter roll automatically; Inspiration's free basic attack only works on the holder's own turn; Your Lucky Day discards every upgrade on the team and equips the first upgrade found in the deck; Troll Tax strips starred upgrades from every hero, and because the star graphic could not be read from the PDF the starred upgrades are the engine's best reading of the deck.",
-  "Board events (Pop-up Shop, Surprise Party, Celestial Shrine, Race Against Time, Zone of Healing) place a marker on the numbered square or zone rolled and resolve when a character arrives; shops and parties last until the drawer's next turn.",
-  "Item simplifications: Shield of Dishonor and Chaos Potion last until the holder's next turn, Stun Gun arms the holder's next basic attack, and You're Not Done Yet raises a 10 hp / 4 action zombie of the chosen dead hero beside the holder."
-];
+import { AMBIGUITIES } from "./notes.js";
 
 export function zoneAt(x, y) {
   return ZONE_LAYOUT[Math.floor(y / 8)][Math.floor(x / 8)];
@@ -113,8 +84,20 @@ function defOf(s, piece) {
   return piece.kind === "summon" ? null : s.catalog.heroes.find((d) => d.id === piece.defId);
 }
 
+// The ability being resolved right now, so the Celestial Shrine can refuse the
+// effects and forced movement an enemy tactical or ultimate would impose.
+let ABILITY_CTX = null;
+
+function shrineBlocks(piece) {
+  return !!(ABILITY_CTX && (ABILITY_CTX.kind === "tactical" || ABILITY_CTX.kind === "ultimate") && piece && piece.kind === "hero" && piece.flags && piece.flags.shrineImmune && piece.playerId !== ABILITY_CTX.playerId);
+}
+
 function addEffect(s, piece, eff) {
   const NEG = ["stun", "curse", "abilityLock", "banBA", "cursedGround", "baHalf", "focus"];
+  if (shrineBlocks(piece)) {
+    log(s, `The Celestial Shrine protects ${piece.name} from that enemy ${ABILITY_CTX.kind}.`);
+    return;
+  }
   if (eff.kind === "stun" && UP.calming(piece)) {
     log(s, `${piece.name}'s Calming Experience shrugs off the stun.`);
     return;
@@ -251,6 +234,7 @@ function heal(s, ref, amount) {
 }
 
 function teleportTo(s, piece, pos, ignoreLock) {
+  if (shrineBlocks(piece)) { log(s, `The Celestial Shrine holds ${piece.name} in place.`); return; }
   const lock = (piece.effects || []).find((e) => e.kind === "zoneLock");
   if (lock && !ignoreLock && zoneAt(pos.x, pos.y) !== lock.zone) {
     log(s, `${piece.name} is locked in Zone ${lock.zone} and cannot be moved out of it.`);
@@ -366,6 +350,7 @@ function summonUnit(s, owner, defKey, pos) {
 function pullToward(s, ref, dest, maxSteps) {
   const p = getPiece(s, ref.kind, ref.id);
   if (!p || !p.alive) return;
+  if (shrineBlocks(p)) { log(s, `The Celestial Shrine holds ${p.name} in place.`); return; }
   for (let i = 0; i < maxSteps; i++) {
     if (cheb(p.pos, dest) <= 1) return;
     const dx = dest.x - p.pos.x;
@@ -521,8 +506,10 @@ function applyDamage(s, targetRef, amount, sourceType, attackerRef, note) {
   const def = defOf(s, p);
   if (sourceType === "basic") {
     dmg -= effArmor(s, p, attackerRef, sourceType);
-    // Major Dan's Split Shield: half to the target, half back to the attacker
-    if (p.kind === "hero" && hasEffect(p, "splitShield") && attackerRef && attackerRef.kind !== "wall" && attackerRef.kind !== "object") {
+    // Major Dan's Split Shield: half to the target, half back to the attacker —
+    // Rule Breaker walks straight through it
+    const splitBreaker = !!attackerRef && attackerRef.kind === "hero" && UP.ignoresProtection(s.heroes[attackerRef.id]);
+    if (p.kind === "hero" && hasEffect(p, "splitShield") && !splitBreaker && attackerRef && attackerRef.kind !== "wall" && attackerRef.kind !== "object") {
       const toTarget = Math.max(0, half(dmg));
       const toAttacker = Math.max(0, dmg - toTarget);
       p.hp -= toTarget;
@@ -709,6 +696,10 @@ function killPiece(s, ref, attackerRef, sourceType) {
   }
   UP.onEnemyHeroDeath(TK, s, p, attackerRef);
   UP.onAllyDeath(TK, s, p, deathPos);
+  // Inspiration spurs EVERY living holder of the upgrade, on either team
+  Object.values(s.heroes).forEach((h) => {
+    if (h.alive && h.id !== p.id && UP.hasUpgrade(h, "inspiration")) UP.queueInspiration(TK, s, h);
+  });
   // Hex's shared vitality: when the pool dies, the whole team goes with it
   if (def && def.id === "hex") {
     Object.values(s.heroes).forEach((h) => {
@@ -857,6 +848,7 @@ function respawn(s, piece) {
 function pushPiece(s, ref, dx, dy, distance) {
   const p = getPiece(s, ref.kind, ref.id);
   if (!p || !p.alive) return;
+  if (shrineBlocks(p)) { log(s, `The Celestial Shrine holds ${p.name} in place.`); return; }
   for (let i = 0; i < distance; i++) {
     const nx = p.pos.x + dx;
     const ny = p.pos.y + dy;
@@ -901,6 +893,8 @@ function ramsesAutoAttack(s, ramses, target) {
 // they come within range on a turn, at most once per turn per enemy.
 function oakleyHit(s, oakley, target) {
   if (!oakley.alive || !oakley.pos || !target.alive || !target.pos) return;
+  // his aura only bites on his own team's turn — never as a reaction off-turn
+  if (!s.turn || s.players[s.turn.playerIndex].id !== oakley.playerId) return;
   if (target.playerId === oakley.playerId) return;
   if (cheb(oakley.pos, target.pos) > Math.max(3, effRange(s, oakley))) return;
   oakley.flags.oakleyHits = oakley.flags.oakleyHits || [];
@@ -1080,28 +1074,27 @@ function serpentineOrder(count, players) {
 function rollFirstDraft(s, action) {
   if (s.phase !== "draft") return "The draft already happened.";
   if (s.draft.order) return "The draft order is already set.";
-  const rolls = s.players.map((p) => ({ p, r: roll(s) }));
-  rolls.forEach((x) => log(s, `${x.p.name} rolls a ${x.r} for first draft pick.`));
-  let best = null;
-  rolls.forEach((x) => {
-    if (!best || x.r > best.r) best = x;
-  });
-  const winners = rolls.filter((x) => x.r === best.r);
-  if (winners.length > 1) {
-    log(s, "Tie! Rolling again for the tied players.");
-    let top = null;
-    winners.forEach((x) => {
-      const r2 = roll(s);
-      log(s, `${x.p.name} rolls a ${r2} in the tiebreak.`);
-      if (!top || r2 > top.r2) top = { p: x.p, r2 };
-    });
-    best = { p: top.p, r: top.r2 };
+  const results = s.players.map((p) => ({ playerId: p.id, name: p.name, rolls: [roll(s)] }));
+  results.forEach((x) => log(s, `${x.name} rolls a ${x.rolls[0]} for first draft pick.`));
+  let contenders = results;
+  let guard = 0;
+  // a tie is rolled again until exactly one player is left standing
+  while (contenders.length > 1 && guard++ < 40) {
+    const top = Math.max(...contenders.map((c) => c.rolls[c.rolls.length - 1]));
+    contenders = contenders.filter((c) => c.rolls[c.rolls.length - 1] === top);
+    if (contenders.length > 1) {
+      log(s, `Tie at ${top}! ${contenders.map((c) => c.name).join(" and ")} roll again.`);
+      contenders.forEach((c) => { const r = roll(s); c.rolls.push(r); log(s, `${c.name} rolls a ${r}.`); });
+    }
   }
+  const best = contenders[0] || results[0];
+  const first = s.players.find((p) => p.id === best.playerId);
+  s.draft.rolls = results;
   const rotated = [];
-  for (let i = 0; i < s.players.length; i++) rotated.push(s.players[(best.p.index + i) % s.players.length]);
+  for (let i = 0; i < s.players.length; i++) rotated.push(s.players[(first.index + i) % s.players.length]);
   s.draft.order = serpentineOrder(3, s.players.length).map((i) => rotated[i].id);
-  s.draft.firstPlayerId = best.p.id;
-  log(s, `${best.p.name} drafts first! Draft order (serpentine): ${s.draft.order.map((id) => s.players.find((p) => p.id === id).name).join(" → ")}.`);
+  s.draft.firstPlayerId = best.playerId;
+  log(s, `${best.name} drafts first! Draft order (serpentine): ${s.draft.order.map((id) => s.players.find((p) => p.id === id).name).join(" → ")}.`);
   return null;
 }
 
@@ -1854,7 +1847,7 @@ function doBasicAttack(s, action) {
     const tDef = defOf(s, target);
     // Senshi's smoke
     const smoke = (s.objects || []).find(
-      (o) => o.type === "smoke" && o.playerId !== target.playerId && Math.abs(o.x - target.pos.x) <= 1 && Math.abs(o.y - target.pos.y) <= 1
+      (o) => o.type === "smoke" && Math.abs(o.x - target.pos.x) <= 1 && Math.abs(o.y - target.pos.y) <= 1
     );
     if (smoke) {
       const r = roll(s);
@@ -2049,6 +2042,11 @@ function guardAbility(s, action, kind) {
   const piece = getPiece(s, "hero", action.pieceId);
   const def = defOf(s, piece);
   const ab = kind === "tactical" ? def.tactical : def.ultimate;
+  // the Celestial Shrine: its holder cannot be targeted by enemy abilities at all
+  const shrined = action.targetKind === "hero" && action.targetId ? s.heroes[action.targetId] : null;
+  if (shrined && shrined.alive && shrined.playerId !== piece.playerId && shrined.flags && shrined.flags.shrineImmune && !UP.ignoresProtection(piece)) {
+    return `The Celestial Shrine protects ${shrined.name} from enemy tacticals and ultimates.`;
+  }
   if (hasEffect(piece, "abilityLock")) return `${piece.name} cannot use abilities this turn.`;
   if (piece.actionsLeft < 1) return "No actions left.";
   if (kind === "tactical" && piece.tacticalUsed) return "This character already used their tactical this turn.";
@@ -2145,7 +2143,10 @@ function doTactical(s, action) {
   if (g) return g;
   const piece = getPiece(s, "hero", action.pieceId);
   const def = defOf(s, piece);
-  return runTacticalByDef(s, action, piece, def);
+  ABILITY_CTX = { playerId: piece.playerId, kind: "tactical" };
+  const err = runTacticalByDef(s, action, piece, def);
+  ABILITY_CTX = null;
+  return err;
 }
 
 function doUltimate(s, action) {
@@ -2156,7 +2157,9 @@ function doUltimate(s, action) {
   const fn = ULTIMATES_9[def.id] || NEW_ULTIMATES[def.id];
   if (!fn) return applyDamageEffect(s, action, "ultimate");
   const before = Object.keys(s.summons);
+  ABILITY_CTX = { playerId: piece.playerId, kind: "ultimate" };
   const err = fn(TK, s, action, piece, def);
+  ABILITY_CTX = null;
   tagAbilitySummons(s, before, "ultimate");
   return err;
 }
@@ -2402,6 +2405,11 @@ function afterActionSuccess(s, action) {
       s.turn.possession = null;
     }
   }
+  // a hero can never bank more ultimate tokens than their ultimate costs
+  Object.values(s.heroes).forEach((h) => {
+    const d = h.alive ? defOf(s, h) : null;
+    if (d && d.ultimate.cap !== null) h.ultimateTokens = Math.min(h.ultimateTokens, d.ultimate.cooldown);
+  });
 }
 
 export function applyAction(state, action) {

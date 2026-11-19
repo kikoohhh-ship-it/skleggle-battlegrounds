@@ -569,8 +569,10 @@ export const EVENT_EFFECTS = {
       s.discard.push("pop_up_shop");
       return;
     }
-    (s.objects || []).push({ id: "o" + s.nextId++, type: "shop", x: pos.x, y: pos.y, zone: z, playerId: drawerId(s), untilOwnTurnStartOf: drawerId(s) });
-    K.log(s, `Pop-up Shop — a shop appears on numbered square ${z} at (${pos.x}, ${pos.y}). Anyone who gets a hero there before the drawer's next turn draws 3 cards.`);
+    // the shop stays a full round: each team may use it once, and it only closes
+    // when the drawer's next turn begins
+    (s.objects || []).push({ id: "o" + s.nextId++, type: "shop", x: pos.x, y: pos.y, zone: z, playerId: drawerId(s), untilOwnTurnStartOf: drawerId(s), usedBy: [] });
+    K.log(s, `Pop-up Shop — a shop appears on numbered square ${z} at (${pos.x}, ${pos.y}). Every team may get a hero there once before the drawer's next turn to draw 3 cards.`);
     s.discard.push("pop_up_shop");
   },
 
@@ -606,8 +608,9 @@ export const EVENT_EFFECTS = {
 
   race_against_time(K, s) {
     const z = K.roll(s);
-    (s.objects || []).push({ id: "o" + s.nextId++, type: "race", zone: z, reached: [] });
-    K.log(s, `Race Against Time — Zone ${z} is live. The first hero from each team to reach it within 1 turn gets their ultimate.`);
+    // live for exactly one round — it closes when the drawer's next turn begins
+    (s.objects || []).push({ id: "o" + s.nextId++, type: "race", zone: z, reached: [], untilOwnTurnStartOf: drawerId(s) });
+    K.log(s, `Race Against Time — Zone ${z} is live for this round only. The first hero from each team to reach it before the drawer's next turn gets their ultimate.`);
     s.discard.push("race_against_time");
   },
 
@@ -842,14 +845,13 @@ function claimShrine(K, s, o, piece) {
 export function onEnterBoardObject(K, s, piece) {
   if (!piece.alive || !piece.pos) return;
   (s.objects || []).forEach((o) => {
-    if (o.type === "shop" && !o.used && piece.pos.x === o.x && piece.pos.y === o.y) {
-      o.used = true;
+    if (o.type === "shop" && !(o.usedBy || []).includes(piece.playerId) && piece.pos.x === o.x && piece.pos.y === o.y) {
+      o.usedBy = [...(o.usedBy || []), piece.playerId];
       K.log(s, `${piece.name} reaches the Pop-up Shop — 3 cards are drawn.`);
       for (let i = 0; i < 3; i++) {
         const c = K.drawFromDeck(s);
         if (c) K.resolveCard(s, c, piece.name);
       }
-      s.objects = s.objects.filter((q) => q.id !== o.id);
     }
     if (o.type === "party" && !(o.usedBy || []).includes(piece.playerId) && piece.pos.x === o.x && piece.pos.y === o.y) {
       o.usedBy = [...(o.usedBy || []), piece.playerId];
@@ -889,7 +891,7 @@ export function onEnterBoardObject(K, s, piece) {
 // upkeep for timed board events, called when a turn begins
 export function boardEventsTurnStart(K, s, player) {
   (s.objects || []).forEach((o) => {
-    if (o.untilOwnTurnStartOf === player.id && (o.type === "shop" || o.type === "party")) {
+    if (o.untilOwnTurnStartOf === player.id && (o.type === "shop" || o.type === "party" || o.type === "race")) {
       o.expired = true;
     }
     // Zone of Healing: one round of healing and fresh locks, then the zone is inert

@@ -51,6 +51,30 @@ export default function DraftPanel({ state, busy, onPick }) {
             );
           })}
       </div>
+      {state.draft.rolls && (
+        <div className="flex items-center gap-1.5 flex-wrap text-[11px]">
+          <span className="font-bold flex items-center gap-1">
+            <Dices className="w-3 h-3" /> Dice-off:
+          </span>
+          {state.draft.rolls.map((r) => {
+            const pl = state.players.find((p) => p.id === r.playerId);
+            const first = state.draft.firstPlayerId === r.playerId;
+            return (
+              <span
+                key={r.playerId}
+                className={
+                  "px-1.5 py-0.5 rounded border flex items-center gap-1 " +
+                  (first ? "border-[#8B4513] bg-[#F5E6C8] font-bold" : "opacity-70")
+                }
+              >
+                <span className="w-2 h-2 rounded-full" style={{ background: pl ? pl.color : "#666" }} />
+                {r.name}: {r.rolls.join(" → ")}
+                {first ? " ★" : ""}
+              </span>
+            );
+          })}
+        </div>
+      )}
       <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-3 gap-2">
         {state.catalog.heroes.map((def) => {
           const inPool = pool.includes(def.id);

@@ -2,7 +2,7 @@ import React from "react";
 import { Heart, Footprints, Crosshair, Swords, Shield, Sparkles } from "lucide-react";
 import { Image } from "@/components/ui/image";
 import SpriteImage from "@/components/skleggle/SpriteImage";
-import { heroDef, pieceArt, isSprite, baLabel, initials, statuses, effRange, effMovement, baValue } from "@/lib/skleggle";
+import { heroDef, pieceArt, isSprite, baLabel, initials, statuses, effRange, effMovement, effArmor, baValue } from "@/lib/skleggle";
 import { cn } from "@/lib/utils";
 
 // Character card inspector: art window, stat bar, and ability text,
@@ -94,7 +94,7 @@ export default function HeroCard({ state, piece, compact }) {
           {stat(Footprints, "Move", effMovement(state, piece) === piece.movement ? piece.movement : `${piece.movement}→${effMovement(state, piece)}`)}
           {stat(Crosshair, "Range", rangeLabel)}
           {stat(Swords, "BA", baLabel(piece))}
-          {stat(Shield, "Armor", piece.armor || 0)}
+          {stat(Shield, "Armor", effArmor(state, piece) === (piece.armor || 0) ? piece.armor || 0 : `${piece.armor || 0}→${effArmor(state, piece)}`)}
         </div>
         <div className="px-2 pb-2 space-y-1.5 text-[11px] text-black">
           <div>
