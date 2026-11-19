@@ -429,7 +429,7 @@ export function afterBasicAttack(K, s, hero, target, dmg) {
   maybeScaredy(K, s, hero);
   tooCoolToken(K, s, hero, target);
   if (!target || !target.alive) return;
-  if (hasUpgrade(hero, "better_luck_next_time") && target.kind === "hero") {
+  if (hasUpgrade(hero, "better_luck_next_time") && target.kind === "hero" && !K.afflictionImmune(target)) {
     if (hero.flags.blTarget === target.id) {
       hero.flags.blTarget = null;
       K.log(s, `Better Luck Next Time — the same enemy was hit on consecutive turns, so no token is lost.`);
@@ -450,9 +450,13 @@ export function afterBasicAttack(K, s, hero, target, dmg) {
     }
   }
   if (hero.flags && hero.flags.stunGun && target.kind === "hero") {
-    hero.flags.stunGun = false;
-    K.addEffect(s, target, { kind: "stun" });
-    K.log(s, `${target.name} is zapped by the Stun Gun and will miss their next turn.`);
+    if (K.afflictionImmune(target)) {
+      K.log(s, `${target.name} is immune to negative afflictions — the Stun Gun has no effect.`);
+    } else {
+      hero.flags.stunGun = false;
+      K.addEffect(s, target, { kind: "stun" });
+      K.log(s, `${target.name} is zapped by the Stun Gun and will miss their next turn.`);
+    }
   }
   if (hasUpgrade(hero, "stronger_than_looks") && target.pos) {
     const dx = Math.sign(target.pos.x - hero.pos.x);

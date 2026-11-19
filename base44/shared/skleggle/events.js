@@ -741,6 +741,10 @@ export function applyEventChoice(K, s, action) {
     case "gotta_tinkle":
     case "poop_your_pants": {
       if (!hero || !hero.alive) return "That hero is gone.";
+      if (K.afflictionShielded(s, hero, meta.eventId === "gotta_tinkle" ? "Gotta Tinkle" : "Poop Your Pants")) {
+        s.discard.push(meta.eventId);
+        return null;
+      }
       hero.actionsLeft = Math.max(0, hero.actionsLeft - meta.loss);
       K.log(s, `${hero.name} loses ${meta.loss} action${meta.loss === 1 ? "" : "s"} this turn.`);
       s.discard.push(meta.eventId);
@@ -748,6 +752,10 @@ export function applyEventChoice(K, s, action) {
     }
     case "lightning_strike": {
       if (!hero || !hero.alive) return "That hero is gone.";
+      if (K.afflictionShielded(s, hero, "Lightning Strike")) {
+        s.discard.push("lightning_strike");
+        return null;
+      }
       K.log(s, `Lightning strikes ${hero.name} for 7 hp!`);
       K.applyDamage(s, { kind: "hero", id: hero.id }, 7, "card", null, "Lightning Strike");
       hero.flags.noEquip = true;

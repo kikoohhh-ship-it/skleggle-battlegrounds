@@ -22,8 +22,12 @@ const ZONE_ADJ = { 1: [6, 4], 6: [1, 3, 5], 3: [6, 2], 4: [1, 5], 5: [6, 4, 2], 
 const POSSESSION_TYPES = ["movePath", "basicAttack", "punch", "tactical", "ultimate"];
 
 import { AMBIGUITIES } from "./notes.js";
+import { AFFLICT_CARDS, abilityIsAffliction, afflictionImmune, afflictionShielded, currentAffliction, isNegativeEffect, withAfflictionIf } from "./afflictions.js";
+import { clone, log, roll } from "./util.js";
 
 export function zoneAt(x, y) {
+  // a square off the board belongs to no zone (pieces can be flung past an edge)
+  if (x < 0 || y < 0 || x >= BOARD_W || y >= BOARD_H) return 0;
   return ZONE_LAYOUT[Math.floor(y / 8)][Math.floor(x / 8)];
 }
 
@@ -33,47 +37,6 @@ function numberedSpaces() {
     const zy = z === 1 || z === 6 || z === 3 ? 0 : 8;
     return { x: zx + 2, y: zy + 2, zone: z };
   });
-}
-
-function rawRoll(sides) {
-  return 1 + Math.floor(Math.random() * (sides || 6));
-}
-
-// Die roll with the Lucky Roll passive: on the owner's own turn a 1 counts as a 6.
-// Every roll is also recorded so the board can show the dice being thrown.
-function roll(s, sides) {
-  const r = rawRoll(sides);
-  let value = r;
-  if (r === 1 && s && s.turn) {
-    const player = s.players[s.turn.playerIndex];
-    const lucky = Object.values(s.heroes).some((h) => h.alive && h.playerId === player.id && h.defId === "uno");
-    if (lucky) value = 6;
-  }
-  if (s) {
-    s.rolls = s.rolls || [];
-    s.rollSeq = (s.rollSeq || 0) + 1;
-    s.rolls.push({ id: s.rollSeq, v: value, sides: sides || 6 });
-    if (s.rolls.length > 12) s.rolls.shift();
-  }
-  return value;
-}
-
-function clone(o) {
-  return JSON.parse(JSON.stringify(o));
-}
-
-// every entry is filed under one of three histories: combat, cards, or the
-// running commentary. The board shows combat and card draws in their own boxes.
-function logKind(text, kind) {
-  if (kind) return kind;
-  if (/damage|hp left|heals|healed|eliminated|punches|attacks|dies|slain|stabbed/i.test(text)) return "combat";
-  if (/card|draws|drew|deck|discard|upgrade|item|event/i.test(text)) return "card";
-  return "system";
-}
-
-function log(s, text, playerId, kind) {
-  s.log.push({ i: s.log.length, round: s.round, playerId: playerId || null, text, kind: logKind(text, kind) });
-  if (s.log.length > 400) s.log.splice(0, s.log.length - 400);
 }
 
 function isZoeSquare(s, x, y) {
@@ -93,7 +56,6 @@ function shrineBlocks(piece) {
 }
 
 function addEffect(s, piece, eff) {
-  const NEG = ["stun", "curse", "abilityLock", "banBA", "cursedGround", "baHalf", "focus"];
   if (shrineBlocks(piece)) {
     log(s, `The Celestial Shrine protects ${piece.name} from that enemy ${ABILITY_CTX.kind}.`);
     return;
@@ -102,11 +64,7 @@ function addEffect(s, piece, eff) {
     log(s, `${piece.name}'s Calming Experience shrugs off the stun.`);
     return;
   }
-  if (piece.playerId && NEG.includes(eff.kind) && s.negateAffliction && s.negateAffliction[piece.playerId]) {
-    s.negateAffliction[piece.playerId] = false;
-    log(s, `The gods shield ${piece.name} — ${eff.kind} is negated.`);
-    return;
-  }
+  if (isNegativeEffect(eff) && afflictionShielded(s, piece, currentAffliction() || eff.kind, log)) return;
   piece.effects = piece.effects || [];
   piece.effects.push(eff);
 }
@@ -410,6 +368,10 @@ function applyDamage(s, targetRef, amount, sourceType, attackerRef, note) {
     log(s, `${p.name} is invulnerable — no damage.`);
     return 0;
   }
+  // Negative afflictions: an immune character takes nothing from the hostile
+  // abilities and cards on that list (Rule Breaker walks through it).
+  const afflict = currentAffliction();
+  if (afflict && p.kind === "hero" && amount > 0 && !(attackerRef && attackerRef.kind === "hero" && UP.ignoresProtection(s.heroes[attackerRef.id])) && afflictionShielded(s, p, afflict, log)) return 0;
   // The Celestial Shrine: immune to enemy tacticals and ultimates — and to any
   // summon a tactical or ultimate brought onto the board.
   const shrineSummon =
@@ -1475,7 +1437,7 @@ function resolveCard(s, cardId, contextText) {
   log(s, `${contextText} draws "${card.name}" — ${card.text}`);
   const fn = EVENT_EFFECTS[cardId];
   if (fn) {
-    fn(TK, s, card, contextText);
+    withAfflictionIf(AFFLICT_CARDS.includes(cardId) ? card.name : null, () => fn(TK, s, card, contextText));
     return;
   }
   log(s, PENDING_EVENTS.includes(cardId) ? `"${card.name}" has no scripted effect — nothing changes.` : `"${card.name}" has no effect yet.`);
@@ -2047,6 +2009,8 @@ function guardAbility(s, action, kind) {
   if (shrined && shrined.alive && shrined.playerId !== piece.playerId && shrined.flags && shrined.flags.shrineImmune && !UP.ignoresProtection(piece)) {
     return `The Celestial Shrine protects ${shrined.name} from enemy tacticals and ultimates.`;
   }
+  // a character immune to negative afflictions cannot be picked as their target
+  if (shrined && shrined.alive && shrined.playerId !== piece.playerId && abilityIsAffliction(def.id, kind) && afflictionImmune(shrined) && !UP.ignoresProtection(piece)) return `${shrined.name} is immune to negative afflictions.`;
   if (hasEffect(piece, "abilityLock")) return `${piece.name} cannot use abilities this turn.`;
   if (piece.actionsLeft < 1) return "No actions left.";
   if (kind === "tactical" && piece.tacticalUsed) return "This character already used their tactical this turn.";
@@ -2144,7 +2108,7 @@ function doTactical(s, action) {
   const piece = getPiece(s, "hero", action.pieceId);
   const def = defOf(s, piece);
   ABILITY_CTX = { playerId: piece.playerId, kind: "tactical" };
-  const err = runTacticalByDef(s, action, piece, def);
+  const err = withAfflictionIf(abilityIsAffliction(def.id, "tactical") ? def.tactical.name : null, () => runTacticalByDef(s, action, piece, def));
   ABILITY_CTX = null;
   return err;
 }
@@ -2158,7 +2122,7 @@ function doUltimate(s, action) {
   if (!fn) return applyDamageEffect(s, action, "ultimate");
   const before = Object.keys(s.summons);
   ABILITY_CTX = { playerId: piece.playerId, kind: "ultimate" };
-  const err = fn(TK, s, action, piece, def);
+  const err = withAfflictionIf(abilityIsAffliction(def.id, "ultimate") ? def.ultimate.name : null, () => fn(TK, s, action, piece, def));
   ABILITY_CTX = null;
   tagAbilitySummons(s, before, "ultimate");
   return err;
@@ -2368,6 +2332,8 @@ const TK = {
     s.pendingChoice = choice;
   },
   runTactical: runTacticalByDef,
+  afflictionImmune,
+  afflictionShielded: (s, piece, label) => afflictionShielded(s, piece, label, log),
   resolveCard: (s2, id, ctx) => resolveCard(s2, id, ctx),
   baValue,
   applyZoeEvent,
