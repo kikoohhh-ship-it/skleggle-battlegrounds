@@ -94,3 +94,8 @@ ok("pool 20 vs 120 swaps up, capped at the pool's max", r.hex === 155 && r.enemy
 
 Math.random = realRandom;
 console.log("ALL INEQUIVALENT EXCHANGE CHECKS PASSED");
+// low -> high keeps its original behaviour: the pool rises to the strongest hero
+// on the board, even when that is one of Hex's own teammates
+r = exchange({ hexHp: 30, teammateHp: 55, enemyHp: 40, keepTeammate: true });
+ok("pool low rises to the strongest hero, teammate or not", r.hex === 155 && r.enemy === 40);
+console.log("LOW -> HIGH REVERSAL CHECKS PASSED");

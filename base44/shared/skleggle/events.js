@@ -270,13 +270,17 @@ export const EVENT_EFFECTS = {
 
   inequivalent_exchange(K, s) {
     // only living drafted heroes trade: summoned units and zombies are never swapped
-    // Hex's teammates share her pool, so their own HP is not a separate health total —
-    // the pool alone represents that team in the exchange
+    const everyone = aliveHeroes(s).filter((h) => !(h.flags && (h.flags.zombified || h.flags.zombieOf)));
+    // Hex's shared pool is her team's health, so a teammate is never the high side of
+    // the exchange. When the pool itself is the lowest health on the board it still
+    // rises to the strongest hero (teammates included), as it always has.
     const poolOf = (playerId) =>
       Object.values(s.heroes).find((h) => h.alive && h.playerId === playerId && h.defId === "hex") || null;
-    const heroes = aliveHeroes(s).filter(
-      (h) => !(h.flags && (h.flags.zombified || h.flags.zombieOf)) && !(h.defId !== "hex" && poolOf(h.playerId))
+    const effOf = (h) => (h.defId === "hex" ? Math.floor(h.hp / 3) : h.hp);
+    const poolIsLowest = everyone.some(
+      (hx) => hx.defId === "hex" && everyone.every((h) => h === hx || effOf(h) >= effOf(hx))
     );
+    const heroes = poolIsLowest ? everyone : everyone.filter((h) => !(h.defId !== "hex" && poolOf(h.playerId)));
     if (heroes.length < 2) {
       K.log(s, "Fewer than two heroes are alive — the exchange does nothing.");
       s.discard.push("inequivalent_exchange");
