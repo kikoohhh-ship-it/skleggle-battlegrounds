@@ -83,6 +83,8 @@ function effMovement(s, piece) {
   });
   (piece.effects || []).forEach((e) => {
     if (e.kind === "moveMult") m = Math.round(m * e.value);
+    // Frugal Gear's second Energy Bar always rounds up
+    if (e.kind === "moveMultCeil") m = Math.ceil(m * e.value);
   });
   return Math.max(0, m);
 }
@@ -469,6 +471,8 @@ function applyDamage(s, targetRef, amount, sourceType, attackerRef, note) {
   const def = defOf(s, p);
   if (sourceType === "basic") {
     dmg -= effArmor(s, p, attackerRef, sourceType);
+    // Frugal Gear's second Shield of Dishonor halves basic attack damage
+    if (hasEffect(p, "baResist")) dmg = half(dmg);
     // Major Dan's Split Shield: half to the target, half back to the attacker —
     // Rule Breaker walks straight through it
     const splitBreaker = !!attackerRef && attackerRef.kind === "hero" && UP.ignoresProtection(s.heroes[attackerRef.id]);
@@ -1236,6 +1240,12 @@ function startTurn(s, playerIndex) {
     const ultCap = def.ultimate.cap === null ? 999 : def.ultimate.cooldown;
     if (h.ultimateTokens < ultCap) h.ultimateTokens++;
     h.actionsLeft = 4 + UP.extraActions(h);
+    // Frugal Gear's second Stun Gun costs the target 2 actions this turn
+    const actionPenalty = (h.effects || []).filter((e) => e.kind === "actionPenalty").reduce((a, e) => a + (e.value || 0), 0);
+    if (actionPenalty) {
+      h.actionsLeft = Math.max(0, h.actionsLeft - actionPenalty);
+      log(s, `${h.name} is still reeling from the Stun Gun — ${actionPenalty} fewer actions this turn.`);
+    }
     h.movesUsed = 0;
     h.basicAttackUsed = false;
     h.punchUsed = false;
@@ -1717,6 +1727,8 @@ function applyBaMult(s, piece, dmg) {
   (piece.effects || []).forEach((e) => {
     if (e.kind === "baX2") mult *= 2;
     if (e.kind === "baHalf") mult *= 0.5;
+    // Frugal Gear's second Chaos Potion is a 1.5x boost
+    if (e.kind === "baMult") mult *= e.value;
   });
   return Math.max(0, Math.floor(dmg * mult));
 }

@@ -467,9 +467,15 @@ export function afterBasicAttack(K, s, hero, target, dmg) {
     if (K.afflictionImmune(target)) {
       K.log(s, `${target.name} is immune to negative afflictions — the Stun Gun has no effect.`);
     } else {
+      const reduced = hero.flags.stunGun === "half";
       hero.flags.stunGun = false;
-      K.addEffect(s, target, { kind: "stun" });
-      K.log(s, `${target.name} is zapped by the Stun Gun and will miss their next turn.`);
+      if (reduced) {
+        K.addEffect(s, target, { kind: "actionPenalty", value: 2, untilOwnTurnStartOf: target.playerId });
+        K.log(s, `${target.name} is zapped by the Stun Gun — 2 fewer actions on their next turn.`);
+      } else {
+        K.addEffect(s, target, { kind: "stun" });
+        K.log(s, `${target.name} is zapped by the Stun Gun and will miss their next turn.`);
+      }
     }
   }
   if (hasUpgrade(hero, "stronger_than_looks") && target.pos) {
@@ -1065,6 +1071,14 @@ export function itemNeedsTarget(itemId) {
   return itemId === "sigil_of_death" || itemId === "not_done_yet";
 }
 
+// Old Man Jenkins' Frugal Gear: his team's gear survives its first use and can
+// be used once more, with the weaker effects listed in useItem.
+const FRUGAL_ITEMS = ["dig_deep", "energy_bar", "stun_gun", "chrono_stone", "shield_of_dishonor", "chaos_potion"];
+
+export function jenkinsOnTeam(s, hero) {
+  return Object.values(s.heroes).some((h) => h.alive && h.playerId === hero.playerId && h.defId === "old_man_jenkins");
+}
+
 export function useItem(K, s, action) {
   const hero = s.heroes[action.pieceId];
   if (!hero || !hero.alive) return "That hero is not on the board.";
@@ -1099,31 +1113,49 @@ export function useItem(K, s, action) {
     };
     return null;
   }
-  hero.items = (hero.items || []).filter((i) => i !== itemId);
-  s.discard.push(itemId);
-  K.log(s, `${hero.name} uses "${item.name}" — ${item.text}`);
+  hero.flags = hero.flags || {};
+  // Frugal Gear: with Jenkins on the team the gear stays in hand for one more,
+  // weaker use instead of going straight to the discard pile
+  const frugal = FRUGAL_ITEMS.includes(itemId) && jenkinsOnTeam(s, hero);
+  const second = frugal && hero.flags.itemReuse === itemId;
+  if (frugal && !second) {
+    hero.flags.itemReuse = itemId;
+  } else {
+    hero.items = (hero.items || []).filter((i) => i !== itemId);
+    s.discard.push(itemId);
+    hero.flags.itemReuse = null;
+  }
+  K.log(s, `${hero.name} uses "${item.name}"${second ? " a second time" : ""} — ${item.text}`);
   switch (itemId) {
     case "dig_deep":
-      hero.actionsLeft += 2;
-      K.log(s, `${hero.name} gains 2 extra actions.`);
+      hero.actionsLeft += second ? 1 : 2;
+      K.log(s, `${hero.name} gains ${second ? "1 extra action" : "2 extra actions"}.`);
       return null;
     case "energy_bar":
-      K.addEffect(s, hero, { kind: "moveMult", value: 2, untilOwnTurnStartOf: hero.playerId });
+      if (second) K.addEffect(s, hero, { kind: "moveMultCeil", value: 1.5, untilOwnTurnStartOf: hero.playerId });
+      else K.addEffect(s, hero, { kind: "moveMult", value: 2, untilOwnTurnStartOf: hero.playerId });
       return null;
     case "chrono_stone":
-      hero.ultimateTokens += 2;
+      hero.ultimateTokens += second ? 1 : 2;
       capUltTokens(K, s, hero);
-      K.log(s, `${hero.name} gains 2 ultimate tokens.`);
+      K.log(s, `${hero.name} gains ${second ? "1 ultimate token" : "2 ultimate tokens"}.`);
       return null;
     case "shield_of_dishonor":
-      K.addEffect(s, hero, { kind: "baImmune", untilOwnTurnStartOf: hero.playerId });
+      if (second) K.addEffect(s, hero, { kind: "baResist", untilOwnTurnStartOf: hero.playerId });
+      else K.addEffect(s, hero, { kind: "baImmune", untilOwnTurnStartOf: hero.playerId });
       return null;
     case "chaos_potion":
-      K.addEffect(s, hero, { kind: "baX2", untilOwnTurnStartOf: hero.playerId });
+      if (second) K.addEffect(s, hero, { kind: "baMult", value: 1.5, untilOwnTurnStartOf: hero.playerId });
+      else K.addEffect(s, hero, { kind: "baX2", untilOwnTurnStartOf: hero.playerId });
       return null;
     case "stun_gun":
-      hero.flags.stunGun = true;
-      K.log(s, `${hero.name} readies the Stun Gun — the next enemy they basic attack misses their next turn.`);
+      hero.flags.stunGun = second ? "half" : true;
+      K.log(
+        s,
+        second
+          ? `${hero.name} readies the Stun Gun again — the next enemy they basic attack loses 2 actions on their next turn.`
+          : `${hero.name} readies the Stun Gun — the next enemy they basic attack misses their next turn.`
+      );
       return null;
     case "sigil_of_death": {
       const [kind, id] = String(action.targetId || "").split(":");

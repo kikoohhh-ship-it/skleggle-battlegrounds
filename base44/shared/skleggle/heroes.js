@@ -362,7 +362,10 @@ export const HEROES = [
     range: 3,
     baDamage: { type: "fixed", value: 8 },
     armor: 0,
-    passive: { name: "Frugal Gear", text: "Team can use items twice before discarding; second use has half efficacy." },
+    passive: {
+      name: "Frugal Gear",
+      text: "His team's items can be used twice before discarding. Second use: Dig Deep +1 action, Energy Bar 1.5x movement (rounded up), Stun Gun −2 actions to the target on their next turn, Chrono Stone +1 token, Shield of Dishonor ½ basic attack damage, Chaos Potion 1.5x basic attack, vegetable heals 2."
+    },
     tactical: { name: "Fresh Vegetable", cooldown: 2, text: "Give yourself or a teammate a vegetable item (+4 HP) — it fills an item slot and they choose when to eat it." },
     ultimate: { name: "Demolition Shockwave", cooldown: 5, text: "Enemies within 2 spaces of a building take 7 damage; can be damaged by multiple buildings." }
   },

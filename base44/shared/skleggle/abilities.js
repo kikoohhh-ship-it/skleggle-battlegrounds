@@ -1109,10 +1109,21 @@ export const EXTRA_ACTIONS = {
   },
   eatVegetable: (tk, s, action, piece) => {
     if (!(piece.flags.vegetable > 0)) return "No vegetable in the item slot.";
+    // Frugal Gear lets Jenkins' team eat the vegetable twice: 4 HP, then 2 HP
+    const frugal = Object.values(s.heroes).some((h) => h.alive && h.playerId === piece.playerId && h.defId === "old_man_jenkins");
+    if (frugal && !piece.flags.vegetableBitten) {
+      piece.flags.vegetableBitten = true;
+      tk.heal(s, self(piece), 4);
+      tk.log(s, `${piece.name} eats their Fresh Vegetable — +4 HP, with one more bite left.`);
+      return null;
+    }
     piece.flags.vegetable--;
-    if (piece.flags.vegetable <= 0) piece.itemId = null;
-    tk.heal(s, self(piece), 4);
-    tk.log(s, `${piece.name} eats their Fresh Vegetable — +4 HP.`);
+    if (piece.flags.vegetable <= 0) {
+      piece.itemId = null;
+      piece.flags.vegetableBitten = false;
+    }
+    tk.heal(s, self(piece), frugal ? 2 : 4);
+    tk.log(s, `${piece.name} eats their Fresh Vegetable — +${frugal ? 2 : 4} HP.`);
     return null;
   },
   campfireTeleport: (tk, s, action, piece) => {
