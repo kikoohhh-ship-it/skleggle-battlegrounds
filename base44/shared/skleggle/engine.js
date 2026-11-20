@@ -861,6 +861,22 @@ function ramsesTrample(s, ramses) {
   });
 }
 
+// Irina's War Elephant tramples every enemy hero or summon she walks over or
+// lands on — 6 damage each, at most once per character each turn.
+function irinaTrample(s, irina) {
+  if (!irina.alive || !irina.pos) return;
+  irina.flags.irinaHits = irina.flags.irinaHits || [];
+  allPieces(s).forEach((t) => {
+    if (!t.alive || !t.pos || t.playerId === irina.playerId) return;
+    if (t.pos.x !== irina.pos.x || t.pos.y !== irina.pos.y) return;
+    const key = t.kind + ":" + t.id;
+    if (irina.flags.irinaHits.includes(key)) return;
+    irina.flags.irinaHits.push(key);
+    log(s, `${irina.name}'s War Elephant runs over ${t.name} — 6 damage!`);
+    applyDamage(s, { kind: t.kind, id: t.id }, 6, "card", { kind: "hero", id: irina.id }, "War Elephant trample");
+  });
+}
+
 // Oakley's basic attack is his poisonous aura: it hits an enemy the first time
 // they come within range on a turn, at most once per turn per enemy.
 function oakleyHit(s, oakley, target) {
@@ -1232,7 +1248,7 @@ function startTurn(s, playerIndex) {
     h.effects = (h.effects || []).filter((e) => !(e.untilOwnTurnStartOf === player.id));
     h.flags.actedThisTurn = false;
     h.flags.freeMove = 0; // unused territorial moves expire
-    h.flags.trampleUsed = false;
+    h.flags.irinaHits = [];
     h.flags.baShots = 0;
     // Rival always has a mark: the choice made earlier, or the first enemy alive
     if (UP.hasUpgrade(h, "rival")) {
@@ -1651,17 +1667,10 @@ function doMovePath(s, action) {
     // Ramses automatically basic attacks every enemy he passes through or lands on
     if (piece.kind === "hero" && piece.defId === "ramses") ramsesTrample(s, piece);
     if (!piece.alive) break;
-    // Irina's War Elephant tramples enemies she moves through (once per turn)
-    if (piece.kind === "hero" && piece.defId === "irina" && (piece.flags.elephantHp || 0) > 0 && !piece.flags.trampleUsed) {
-      {
-        const victims = allPieces(s).filter((q) => q.playerId !== piece.playerId && q.pos.x === step.x && q.pos.y === step.y);
-        if (victims.length) {
-          piece.flags.trampleUsed = true;
-          log(s, `${piece.name}'s War Elephant runs over ${victims.map((v) => v.name).join(", ")} — 6 damage!`);
-          victims.forEach((v) => applyDamage(s, { kind: v.kind, id: v.id }, 6, "card", { kind: "hero", id: piece.id }, "War Elephant trample"));
-          if (!piece.alive) break;
-        }
-      }
+    // Irina's War Elephant tramples every enemy she moves through or lands on
+    if (piece.kind === "hero" && piece.defId === "irina" && (piece.flags.elephantHp || 0) > 0) {
+      irinaTrample(s, piece);
+      if (!piece.alive) break;
     }
   }
   if (freeMove) {

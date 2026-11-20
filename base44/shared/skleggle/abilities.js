@@ -620,8 +620,8 @@ export const NEW_ULTIMATES = {
     // the elephant is a riding state on Irina, not a separate piece: it has 20 HP
     // and takes every wound she takes
     piece.flags.elephantHp = 20;
-    piece.flags.trampleUsed = false;
-    tk.log(s, `${piece.name} mounts her WAR ELEPHANT — +1 movement and +1 basic attack damage, and it absorbs the next 20 HP of damage she would take. She tramples enemies she moves through (6 damage, once per turn).`);
+    piece.flags.irinaHits = [];
+    tk.log(s, `${piece.name} mounts her WAR ELEPHANT — +1 movement and +1 basic attack damage, and it absorbs the next 20 HP of damage she would take. Every enemy she moves through or lands on takes 6 damage (once each per turn).`);
     return null;
   },
   swift_arrow: (tk, s, action, piece) => {

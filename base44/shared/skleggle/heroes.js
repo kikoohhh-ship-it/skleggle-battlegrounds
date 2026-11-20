@@ -333,7 +333,7 @@ export const HEROES = [
     armor: 0,
     passive: { name: "Pickpocket", text: "Each turn, may attempt to steal an enemy upgrade by rolling 6. Rolling 4 or 5 deals 2 damage to target; target must have an upgrade." },
     tactical: { name: "Summon Attack Dog", cooldown: 3, text: "Summon an attack dog; maximum 2." },
-    ultimate: { name: "Summon War Elephant", cooldown: 5, text: "Summon a war elephant and ride it: +1 movement and +1 basic attack damage while it lives; she tramples enemies she moves through (6 damage, once per turn). It collapses after she takes 20 HP of damage." }
+    ultimate: { name: "Summon War Elephant", cooldown: 5, text: "Summon a war elephant and ride it: +1 movement and +1 basic attack damage while it lives; every enemy she moves through or lands on takes 6 damage (once each per turn). It collapses after she takes 20 HP of damage." }
   },
   {
     id: "swift_arrow",
