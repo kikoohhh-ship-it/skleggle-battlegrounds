@@ -270,7 +270,13 @@ export const EVENT_EFFECTS = {
 
   inequivalent_exchange(K, s) {
     // only living drafted heroes trade: summoned units and zombies are never swapped
-    const heroes = aliveHeroes(s).filter((h) => !(h.flags && (h.flags.zombified || h.flags.zombieOf)));
+    // Hex's teammates share her pool, so their own HP is not a separate health total —
+    // the pool alone represents that team in the exchange
+    const poolOf = (playerId) =>
+      Object.values(s.heroes).find((h) => h.alive && h.playerId === playerId && h.defId === "hex") || null;
+    const heroes = aliveHeroes(s).filter(
+      (h) => !(h.flags && (h.flags.zombified || h.flags.zombieOf)) && !(h.defId !== "hex" && poolOf(h.playerId))
+    );
     if (heroes.length < 2) {
       K.log(s, "Fewer than two heroes are alive — the exchange does nothing.");
       s.discard.push("inequivalent_exchange");
