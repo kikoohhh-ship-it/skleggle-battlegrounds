@@ -719,10 +719,10 @@ export const NEW_ULTIMATES = {
     sentry.maxHp += 20;
     sentry.hp += 20;
     sentry.movement = d.movement;
-    sentry.actions = d.actions;
-    // the robot stands up with its full action points right away, so it can move
-    // AND attack on the turn it is upgraded
-    sentry.actionsLeft = Math.max(sentry.actionsLeft || 0, d.actions);
+    // no action points: like every other summon it gets one move and one basic
+    // attack each turn, and it can act on the turn it is upgraded
+    sentry.actions = d.actions != null ? d.actions : null;
+    sentry.actionsLeft = 0;
     sentry.range = d.range;
     sentry.baDamage = JSON.parse(JSON.stringify(d.baDamage));
     tk.log(s, `${piece.name} upgrades the sentry to SENTRY 2.0 — it stands up with +20 HP, moves 4, attacks every turn for 14 at range 7!`);

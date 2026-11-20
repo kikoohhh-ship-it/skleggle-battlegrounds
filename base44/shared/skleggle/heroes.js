@@ -787,7 +787,7 @@ export const SUMMONS = {
   war_elephant: { name: "War Elephant", hp: 30, movement: 4, range: 1, baDamage: { type: "fixed", value: 8 } },
   clone: { name: "Clone", hp: 12, movement: 3, range: 5, baDamage: { type: "fixed", value: 3 } },
   sentry_1: { name: "Sentry 1.0", hp: 15, movement: 0, range: 10, baDamage: { type: "fixed", value: 7 }, actions: 1 },
-  sentry_2: { name: "Sentry 2.0", hp: 20, movement: 4, range: 7, baDamage: { type: "fixed", value: 14 }, actions: 2 },
+  sentry_2: { name: "Sentry 2.0", hp: 20, movement: 4, range: 7, baDamage: { type: "fixed", value: 14 } },
   celestial_guardian: { name: "Celestial Guardian", hp: 8, movement: 3, range: 6, baDamage: { type: "fixed", value: 4 } },
   celestial_warden: { name: "Celestial Warden", hp: 20, movement: 10, range: 2, baDamage: { type: "fixed", value: 15 } },
   skeleton_pirate: { name: "Skeleton Pirate", hp: 25, movement: 5, range: 1, baDamage: { type: "fixed", value: 5 } }
@@ -814,7 +814,7 @@ export const SUMMON_INFO = {
   },
   sentry_2: {
     limit: "One at a time",
-    text: "The upgraded sentry, either built from an existing Sentry 1.0 or summoned fresh. It moves 4 spaces and fires twice each turn for 14 damage within 7 spaces."
+    text: "The upgraded sentry, either built from an existing Sentry 1.0 or summoned fresh. Each turn it may move once (up to 4 spaces) and fire once for 14 damage within 7 spaces."
   },
   celestial_guardian: {
     limit: "Up to 3 at once",
