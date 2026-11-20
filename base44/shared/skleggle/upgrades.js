@@ -152,11 +152,11 @@ export function isStarred(s, cardId) {
 const STARLIT_DRAW_HEROES = ["luminara", "oathsmith"];
 
 export function onStarredUpgradeDrawn(K, s, cardId, playerId) {
-  if (!playerId || !UPGRADE_CATALOG[cardId] || !isStarred(s, cardId)) return;
+  if (!UPGRADE_CATALOG[cardId] || !isStarred(s, cardId)) return;
   Object.values(s.heroes).forEach((h) => {
-    if (!h.alive || h.playerId !== playerId || !STARLIT_DRAW_HEROES.includes(h.defId)) return;
+    if (!h.alive || !STARLIT_DRAW_HEROES.includes(h.defId)) return;
     K.addEffect(s, h, { kind: "ba", value: 2 });
-    K.log(s, `${h.name}'s Starlit Draw — a starred upgrade was drawn, so their basic attack damage rises by 2 for the rest of the game.`);
+    K.log(s, `${h.name}'s Starlit Draw — a starred upgrade was drawn from the deck, so their basic attack damage rises by 2 for the rest of the game.`);
   });
 }
 
