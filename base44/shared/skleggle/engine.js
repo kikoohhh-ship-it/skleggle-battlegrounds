@@ -1329,7 +1329,10 @@ function drawCardFromDeck(s) {
     log(s, "The deck ran out — the discard pile is reshuffled into a new deck.");
   }
   if (!s.deck.length) return null;
-  return s.deck.pop();
+  const cardId = s.deck.pop();
+  // Luminara's Starlit Draw reads every card as it leaves the deck
+  UP.onStarredUpgradeDrawn(TK, s, cardId, s.turn ? s.players[s.turn.playerIndex].id : null);
+  return cardId;
 }
 
 // A new Zone of Extinction may never seal one group of characters away from

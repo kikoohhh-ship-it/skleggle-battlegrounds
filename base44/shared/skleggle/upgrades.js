@@ -146,6 +146,20 @@ export function isStarred(s, cardId) {
   return !!(c && c.starred);
 }
 
+// Luminara's Starlit Draw (Oathsmith carries the same passive): every starred
+// upgrade drawn from the deck raises the hero's basic attack damage by 2 for the
+// rest of the game
+const STARLIT_DRAW_HEROES = ["luminara", "oathsmith"];
+
+export function onStarredUpgradeDrawn(K, s, cardId, playerId) {
+  if (!playerId || !UPGRADE_CATALOG[cardId] || !isStarred(s, cardId)) return;
+  Object.values(s.heroes).forEach((h) => {
+    if (!h.alive || h.playerId !== playerId || !STARLIT_DRAW_HEROES.includes(h.defId)) return;
+    K.addEffect(s, h, { kind: "ba", value: 2 });
+    K.log(s, `${h.name}'s Starlit Draw — a starred upgrade was drawn, so their basic attack damage rises by 2 for the rest of the game.`);
+  });
+}
+
 export function upgradeCount(piece) {
   return piece && piece.upgrades ? piece.upgrades.length : 0;
 }
