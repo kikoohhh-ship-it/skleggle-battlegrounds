@@ -5,7 +5,7 @@
 
 import { SUMMONS } from "./heroes.js";
 import { applyEventChoice } from "./events.js";
-import { applyEquipChoice, applyEquipSwapChoice, applyIrinaStealChoice, giveUpgrade, cardName, applyRivalChoice, applyGreedChoice, applyItemTargetChoice, shareableUpgrades, applySharedUpgrade, applyOrcsHireChoice, applyQuartermasterChoice, baBonus, nextInspiration } from "./upgrades.js";
+import { applyEquipChoice, applyEquipSwapChoice, applyIrinaStealChoice, giveUpgrade, cardName, applyRivalChoice, applyGreedChoice, applyItemTargetChoice, shareableUpgrades, applySharedUpgrade, applyOrcsHireChoice, applyQuartermasterChoice, baBonus, nextInspiration, itemReady, markItemUsed } from "./upgrades.js";
 
 const self = (p) => ({ kind: p.kind, id: p.id });
 
@@ -1109,6 +1109,8 @@ export const EXTRA_ACTIONS = {
   },
   eatVegetable: (tk, s, action, piece) => {
     if (!(piece.flags.vegetable > 0)) return "No vegetable in the item slot.";
+    if (!itemReady(piece, "vegetable")) return "The vegetable was already eaten this turn — the next bite waits until your next turn.";
+    markItemUsed(piece, "vegetable");
     // Frugal Gear lets Jenkins' team eat the vegetable twice: 4 HP, then 2 HP
     const frugal = Object.values(s.heroes).some((h) => h.alive && h.playerId === piece.playerId && h.defId === "old_man_jenkins");
     if (frugal && !piece.flags.vegetableBitten) {

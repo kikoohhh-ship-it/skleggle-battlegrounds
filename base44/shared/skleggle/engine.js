@@ -1251,6 +1251,7 @@ function startTurn(s, playerIndex) {
     h.punchUsed = false;
     h.baTargets = [];
     h.itemUsed = false;
+    h.flags.itemsUsedThisTurn = [];
     h.tacticalUsed = false;
     h.ultimateUsed = false;
     h.flags.baCount = 0;

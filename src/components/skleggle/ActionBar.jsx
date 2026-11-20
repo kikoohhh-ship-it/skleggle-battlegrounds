@@ -12,6 +12,9 @@ const EXTRA_ICONS = {
   senshiReturn: Undo2
 };
 
+// items are usable once per turn — ready again at the owner's next turn
+const usedThisTurn = (piece, itemId) => ((piece.flags && piece.flags.itemsUsedThisTurn) || []).includes(itemId);
+
 // Action buttons for the selected character. mode-setting actions are handled
 // by the parent page; direct actions fire immediately.
 export default function ActionBar({ state, piece, busy, mode, onSetMode, onAct }) {
@@ -129,20 +132,24 @@ export default function ActionBar({ state, piece, busy, mode, onSetMode, onAct }
         <Btn
           onClick={() => onAct({ type: "extra", key: "eatVegetable", playerId: piece.playerId, pieceKind: "hero", pieceId: piece.id })}
           icon={HeartPulse}
-          label={`Eat Vegetable +4 (${piece.flags.vegetable})`}
-          disabled={busy}
+          label={usedThisTurn(piece, "vegetable") ? "Vegetable eaten this turn" : `Eat Vegetable +4 (${piece.flags.vegetable})`}
+          disabled={busy || usedThisTurn(piece, "vegetable")}
         />
       )}
       <CampfireBtn state={state} piece={piece} mode={mode} onSetMode={onSetMode} />
-      {(piece.items || []).map((itemId, i) => (
-        <Btn
-          key={itemId + i}
-          onClick={() => onAct({ type: "useItem", playerId: piece.playerId, pieceId: piece.id, itemId })}
-          icon={FlaskConical}
-          label={`Use ${(state.catalog.cards[itemId] || { name: itemId }).name}`}
-          disabled={busy}
-        />
-      ))}
+      {(piece.items || []).map((itemId, i) => {
+        const spent = usedThisTurn(piece, itemId);
+        const name = (state.catalog.cards[itemId] || { name: itemId }).name;
+        return (
+          <Btn
+            key={itemId + i}
+            onClick={() => onAct({ type: "useItem", playerId: piece.playerId, pieceId: piece.id, itemId })}
+            icon={FlaskConical}
+            label={spent ? `${name} — used this turn` : `Use ${name}`}
+            disabled={busy || spent}
+          />
+        );
+      })}
       {def.id === "the_inspector" && (
         <span className="text-[10px] text-muted-foreground basis-full">
           {piece.flags && piece.flags.lastAttacked

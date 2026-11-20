@@ -1079,6 +1079,17 @@ export function jenkinsOnTeam(s, hero) {
   return Object.values(s.heroes).some((h) => h.alive && h.playerId === hero.playerId && h.defId === "old_man_jenkins");
 }
 
+// One use per item each turn — the gear is ready again at the owner's next turn.
+export function itemReady(hero, itemId) {
+  return !(((hero.flags && hero.flags.itemsUsedThisTurn) || []).includes(itemId));
+}
+
+export function markItemUsed(hero, itemId) {
+  hero.flags = hero.flags || {};
+  hero.flags.itemsUsedThisTurn = hero.flags.itemsUsedThisTurn || [];
+  if (!hero.flags.itemsUsedThisTurn.includes(itemId)) hero.flags.itemsUsedThisTurn.push(itemId);
+}
+
 export function useItem(K, s, action) {
   const hero = s.heroes[action.pieceId];
   if (!hero || !hero.alive) return "That hero is not on the board.";
@@ -1114,6 +1125,9 @@ export function useItem(K, s, action) {
     return null;
   }
   hero.flags = hero.flags || {};
+  // an item can only be used once per turn
+  if (!itemReady(hero, itemId)) return `${item.name} was already used this turn — it can be used again on your next turn.`;
+  markItemUsed(hero, itemId);
   // Frugal Gear: with Jenkins on the team the gear stays in hand for one more,
   // weaker use instead of going straight to the discard pile
   const frugal = FRUGAL_ITEMS.includes(itemId) && jenkinsOnTeam(s, hero);
