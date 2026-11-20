@@ -1038,7 +1038,7 @@ export const EXTRA_ACTIONS = {
   irinaSteal: (tk, s, action, piece) => {
     if (piece.flags.stealUsed) return "Pickpocket can be attempted once per turn.";
     // Pickpocket needs no line of sight
-    const t = tk.validateTargetEnemy(s, piece, action, 10, "tactical", true);
+    const t = tk.validateTargetEnemy(s, piece, action, 999, "tactical", true);
     if (t.error) return t.error;
     if (t.target.kind !== "hero") return "Pickpocket needs an enemy hero.";
     if (!t.target.upgrades || !t.target.upgrades.length) return "That hero has no upgrade to steal yet (the full deck is pending).";

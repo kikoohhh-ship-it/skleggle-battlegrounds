@@ -654,7 +654,7 @@ export const EXTRAS = {
     key: "irinaSteal",
     label: () => "Pickpocket",
     enabled: (p) => !(p.flags && p.flags.stealUsed),
-    target: { mode: "enemy", range: 10, label: "Pickpocket: pick an enemy hero with an upgrade (10R)" }
+    target: { mode: "enemy", range: 999, label: "Pickpocket: pick any enemy hero with an upgrade" }
   },
   ambrosia: {
     key: "ambrosiaHeal",
