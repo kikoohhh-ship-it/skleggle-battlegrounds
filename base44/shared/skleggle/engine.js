@@ -1217,6 +1217,7 @@ function startTurn(s, playerIndex) {
     h.ultimateUsed = false;
     h.flags.baCount = 0;
     h.flags.noEquip = false;
+    h.flags.stealUsed = false;
     UP.onOwnTurnStart(TK, s, h, player.id);
     h.effects = (h.effects || []).filter((e) => !(e.untilOwnTurnStartOf === player.id));
     h.flags.actedThisTurn = false;
