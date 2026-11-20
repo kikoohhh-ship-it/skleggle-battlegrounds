@@ -1382,6 +1382,23 @@ function findEventCanceler(s) {
   return null;
 }
 
+// an event card's actual effect — run once it is allowed to happen
+function applyEventCard(s, cardId, contextText) {
+  const card = s.catalog.cards[cardId];
+  if (!card) return;
+  if (card.id === "zoe") {
+    applyZoeEvent(TK, s, cardId, contextText);
+    return;
+  }
+  const fn = EVENT_EFFECTS[cardId];
+  if (fn) {
+    withAfflictionIf(AFFLICT_CARDS.includes(cardId) ? card.name : null, () => fn(TK, s, card, contextText));
+    return;
+  }
+  log(s, PENDING_EVENTS.includes(cardId) ? `"${card.name}" has no scripted effect — nothing changes.` : `"${card.name}" has no effect yet.`);
+  s.discard.push(cardId);
+}
+
 function resolveCard(s, cardId, contextText) {
   const card = s.catalog.cards[cardId];
   if (!card) return;
@@ -1397,32 +1414,27 @@ function resolveCard(s, cardId, contextText) {
     UP.equipPrompt(TK, s, owner, cardId);
     return;
   }
-  if (card.type === "event" && card.id === "zoe") {
-    log(s, `${contextText} draws "${card.name}"!`);
-    const canceler = findEventCanceler(s);
+  if (card.type === "event") {
+    log(s, card.id === "zoe" ? `${contextText} draws "${card.name}"!` : `${contextText} draws "${card.name}" — ${card.text}`);
+    // Uno's Event Cancel is offered before ANY event with an effect takes hold
+    const canceler = card.id === "zoe" || EVENT_EFFECTS[cardId] ? findEventCanceler(s) : null;
     if (canceler) {
       s.pendingChoice = {
         type: "options",
         playerId: canceler.playerId,
-        prompt: `A Zone of Extinction card was drawn! Let it happen, or use ${canceler.hero.name}'s Event Cancel?`,
+        prompt: `"${card.name}" was drawn! Let it happen, or use ${canceler.hero.name}'s Event Cancel?`,
         options: [
           { key: "allow", label: "Let it happen" },
           { key: "cancel", label: `Cancel it — ${canceler.hero.name}'s tactical goes on cooldown` }
         ],
-        meta: { about: "zoeCancel", heroId: canceler.hero.id, cardId, contextText }
+        meta: { about: "eventCancel", heroId: canceler.hero.id, cardId, contextText }
       };
       return;
     }
-    applyZoeEvent(TK, s, cardId, contextText);
+    applyEventCard(s, cardId, contextText);
     return;
   }
   log(s, `${contextText} draws "${card.name}" — ${card.text}`);
-  const fn = EVENT_EFFECTS[cardId];
-  if (fn) {
-    withAfflictionIf(AFFLICT_CARDS.includes(cardId) ? card.name : null, () => fn(TK, s, card, contextText));
-    return;
-  }
-  log(s, PENDING_EVENTS.includes(cardId) ? `"${card.name}" has no scripted effect — nothing changes.` : `"${card.name}" has no effect yet.`);
   s.discard.push(cardId);
 }
 
@@ -2313,6 +2325,7 @@ const TK = {
   afflictionImmune,
   afflictionShielded: (s, piece, label) => afflictionShielded(s, piece, label, log),
   resolveCard: (s2, id, ctx) => resolveCard(s2, id, ctx),
+  applyEventCard: (s2, id, ctx) => applyEventCard(s2, id, ctx),
   baValue,
   applyZoeEvent: (s2, id, ctx) => applyZoeEvent(TK, s2, id, ctx),
   checkTwoTeamZoe,

@@ -1240,7 +1240,8 @@ export function applyChoice(tk, s, action) {
     return null;
   }
 
-  if (meta.about === "zoeCancel") {
+  if (meta.about === "eventCancel" || meta.about === "zoeCancel") {
+    const card = s.catalog.cards[meta.cardId];
     if (opt.key === "cancel") {
       if (hero && hero.alive) {
         const d = tk.defOf(s, hero);
@@ -1248,9 +1249,10 @@ export function applyChoice(tk, s, action) {
         hero.tacticalUsed = true;
       }
       s.discard.push(meta.cardId);
-      tk.log(s, `${hero ? hero.name : "A hero"} cancels the event card with Event Cancel — it fizzles!`);
+      tk.log(s, `${hero ? hero.name : "A hero"} cancels "${card ? card.name : "the event"}" with Event Cancel — it fizzles!`);
     } else {
-      tk.applyZoeEvent(s, meta.cardId, meta.contextText);
+      tk.log(s, `${hero ? hero.name : "The team"} lets "${card ? card.name : "the event"}" happen.`);
+      tk.applyEventCard(s, meta.cardId, meta.contextText);
     }
     s.pendingChoice = null;
     return null;

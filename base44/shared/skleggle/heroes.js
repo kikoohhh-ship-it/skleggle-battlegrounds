@@ -633,7 +633,7 @@ export const HEROES = [
     baDamage: { type: "dice", count: 2, mult: 1 },
     armor: 0,
     passive: { name: "Lucky Roll", text: "When your team rolls a 1, it may count as a 6." },
-    tactical: { name: "Event Cancel", cooldown: 3, text: "Prevent an event card from activating, including during another player's turn; does not work on Zones of Extinction. When it's ready and an event is drawn, you are asked automatically — the button only shows readiness." },
+    tactical: { name: "Event Cancel", cooldown: 3, text: "Prevent an event card from activating, including during another player's turn. When it's ready and any event is drawn, you are asked automatically — the button only shows readiness." },
     ultimate: { name: "Retaliation", cooldown: 4, text: "Deal 1.5× damage back to whoever dealt the most damage to Uno since last turn." }
   },
   {
