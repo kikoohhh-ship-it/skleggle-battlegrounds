@@ -899,9 +899,60 @@ export function payOvercharge(K, s, hero, missing) {
 
 // ---------------------------------------------------------------- equipping
 
-function cardName(cardId) {
+export function cardName(cardId) {
   const c = UPGRADE_CATALOG[cardId] || ITEM_CATALOG[cardId];
   return c ? c.name : cardId;
+}
+
+// hand an upgrade to a hero: at their limit they pick which equipped upgrade
+// they throw away to make room for the new one
+export function giveUpgrade(K, s, hero, cardId) {
+  hero.upgrades = hero.upgrades || [];
+  if (freeSlot(hero) <= 0) {
+    s.pendingChoice = {
+      type: "options",
+      playerId: hero.playerId,
+      prompt: `${hero.name} already holds ${upgradeCount(hero)}/${slots(hero)} upgrades — choose which one to discard for "${cardName(cardId)}".`,
+      options: hero.upgrades.map((u, i) => ({ key: String(i), label: cardName(u) })),
+      meta: { about: "equipSwap", heroId: hero.id, cardId }
+    };
+    K.log(s, `${hero.name} is at their upgrade limit — pick an upgrade to discard for "${cardName(cardId)}".`);
+    return;
+  }
+  hero.upgrades.push(cardId);
+  applyEquipEffect(K, s, hero, cardId);
+}
+
+export function applyEquipSwapChoice(K, s, action) {
+  const pc = s.pendingChoice;
+  const hero = s.heroes[pc.meta.heroId];
+  s.pendingChoice = null;
+  if (!hero || !hero.alive) return "That hero is gone.";
+  const dropped = (hero.upgrades || [])[Number(action.choiceKey)];
+  if (dropped === undefined) return "That upgrade is no longer equipped.";
+  hero.upgrades.splice(Number(action.choiceKey), 1);
+  s.discard.push(dropped);
+  K.log(s, `${hero.name} discards "${cardName(dropped)}" to make room for "${cardName(pc.meta.cardId)}".`);
+  hero.upgrades.push(pc.meta.cardId);
+  applyEquipEffect(K, s, hero, pc.meta.cardId);
+  return null;
+}
+
+// Irina's Pickpocket: the successful roll lets her owner pick which of the
+// victim's upgrades she takes
+export function applyIrinaStealChoice(K, s, action) {
+  const pc = s.pendingChoice;
+  const thief = s.heroes[pc.meta.thiefId];
+  const victim = s.heroes[pc.meta.victimId];
+  s.pendingChoice = null;
+  if (!thief || !thief.alive) return "Irina is no longer on the board.";
+  if (!victim || !victim.alive) return "The target is gone.";
+  const card = (victim.upgrades || [])[Number(action.choiceKey)];
+  if (card === undefined) return "That upgrade is no longer there.";
+  victim.upgrades.splice(Number(action.choiceKey), 1);
+  K.log(s, `${thief.name} steals "${cardName(card)}" from ${victim.name}!`);
+  giveUpgrade(K, s, thief, card);
+  return null;
 }
 
 export function equipPrompt(K, s, playerId, cardId) {
@@ -912,7 +963,8 @@ export function equipPrompt(K, s, playerId, cardId) {
   }
   const isUpgrade = card.type === "upgrade";
   const heroes = Object.values(s.heroes).filter((h) => h.alive && h.playerId === playerId && canEquip(h));
-  const able = heroes.filter((h) => (isUpgrade ? freeSlot(h) > 0 : (h.items || []).length < MAX_ITEMS));
+  // an upgrade may go to a hero at their limit too — they swap one out
+  const able = isUpgrade ? heroes : heroes.filter((h) => (h.items || []).length < MAX_ITEMS);
   K.log(s, `${card.type === "upgrade" ? "Upgrade" : "Item"} drawn: "${card.name}" — ${card.text}`);
   if (!able.length) {
     s.discard.push(cardId);
@@ -921,7 +973,9 @@ export function equipPrompt(K, s, playerId, cardId) {
   }
   const options = able.map((h) => ({
     key: h.id,
-    label: `${h.name}${isUpgrade ? ` (${upgradeCount(h)}/${slots(h)} upgrades)` : ` (${(h.items || []).length}/${MAX_ITEMS} items)`}`
+    label: isUpgrade
+      ? `${h.name} (${upgradeCount(h)}/${slots(h)} upgrades${freeSlot(h) > 0 ? "" : " — swap one out"})`
+      : `${h.name} (${(h.items || []).length}/${MAX_ITEMS} items)`
   }));
   options.push({ key: "discard", label: "Send it to the discard pile" });
   s.pendingChoice = {
@@ -947,9 +1001,7 @@ export function applyEquipChoice(K, s, action) {
   if (!hero || !hero.alive) return "That hero is gone.";
   if (!canEquip(hero)) return `${hero.name} is a zombie and cannot take upgrades or items.`;
   if (card.type === "upgrade") {
-    if (freeSlot(hero) <= 0) return `${hero.name} has no free upgrade slot.`;
-    hero.upgrades.push(cardId);
-    applyEquipEffect(K, s, hero, cardId);
+    giveUpgrade(K, s, hero, cardId);
   } else {
     if ((hero.items || []).length >= MAX_ITEMS) return `${hero.name} cannot carry another item.`;
     hero.items = hero.items || [];

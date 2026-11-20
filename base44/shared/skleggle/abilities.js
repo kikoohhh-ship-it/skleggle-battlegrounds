@@ -5,7 +5,7 @@
 
 import { SUMMONS } from "./heroes.js";
 import { applyEventChoice } from "./events.js";
-import { applyEquipChoice, applyRivalChoice, applyGreedChoice, applyItemTargetChoice, shareableUpgrades, applySharedUpgrade, applyOrcsHireChoice, applyQuartermasterChoice, baBonus, nextInspiration } from "./upgrades.js";
+import { applyEquipChoice, applyEquipSwapChoice, applyIrinaStealChoice, giveUpgrade, cardName, applyRivalChoice, applyGreedChoice, applyItemTargetChoice, shareableUpgrades, applySharedUpgrade, applyOrcsHireChoice, applyQuartermasterChoice, baBonus, nextInspiration } from "./upgrades.js";
 
 const self = (p) => ({ kind: p.kind, id: p.id });
 
@@ -1046,10 +1046,22 @@ export const EXTRA_ACTIONS = {
     const r = tk.roll(s);
     tk.log(s, `${piece.name} tries to pickpocket ${t.target.name} — rolls a ${r}.`);
     if (r === 6) {
-      const card = t.target.upgrades.shift();
-      piece.upgrades = piece.upgrades || [];
-      piece.upgrades.push(card);
-      tk.log(s, `She steals their "${card}" upgrade!`);
+      const ups = t.target.upgrades || [];
+      if (ups.length > 1) {
+        // a successful steal lets her owner pick which upgrade she takes
+        tk.setOptions(s, {
+          type: "options",
+          playerId: piece.playerId,
+          prompt: `${piece.name} pickpocketed ${t.target.name} — which upgrade does she take?`,
+          options: ups.map((u, i) => ({ key: String(i), label: cardName(u) })),
+          meta: { about: "irinaSteal", thiefId: piece.id, victimId: t.target.id }
+        });
+        return null;
+      }
+      const card = ups.shift();
+      t.target.upgrades = ups;
+      tk.log(s, `${piece.name} steals "${cardName(card)}" from ${t.target.name}!`);
+      giveUpgrade(tk, s, piece, card);
     } else if (r >= 4) {
       tk.applyDamage(s, t.ref, 2, "card", self(piece), "caught pickpocketing");
     } else {
@@ -1129,6 +1141,8 @@ export function applyChoice(tk, s, action) {
   // Event cards ask their own questions (targets, attributes, payments)
   if (meta.about === "event") return applyEventChoice(tk, s, action);
   if (meta.about === "equip") return applyEquipChoice(tk, s, action);
+  if (meta.about === "equipSwap") return applyEquipSwapChoice(tk, s, action);
+  if (meta.about === "irinaSteal") return applyIrinaStealChoice(tk, s, action);
   if (meta.about === "greed") return applyGreedChoice(tk, s, action);
   if (meta.about === "rival") return applyRivalChoice(tk, s, action);
   if (meta.about === "quartermaster") return applyQuartermasterChoice(tk, s, action);
