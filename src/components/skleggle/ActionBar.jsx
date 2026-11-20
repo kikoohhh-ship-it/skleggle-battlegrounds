@@ -1,6 +1,6 @@
 import React from "react";
 import { Move, Sword, Grab, Zap, Star, Flame, EyeOff, Dices, Hand, HeartPulse, Undo2, FlameKindling, FlaskConical } from "lucide-react";
-import { heroDef, effMovement, ultCost, ABILITY_UI, EXTRAS } from "@/lib/skleggle";
+import { heroDef, effMovement, ultCost, ABILITY_UI, EXTRAS, summonTurnReady } from "@/lib/skleggle";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -20,11 +20,13 @@ const usedThisTurn = (piece, itemId) => ((piece.flags && piece.flags.itemsUsedTh
 export default function ActionBar({ state, piece, busy, mode, onSetMode, onAct }) {
   const def = heroDef(state, piece);
   if (!def) {
-    // summon: move + basic attack only
+    // summon: one move and one basic attack each turn (action points only when
+    // the summon's own stats grant them)
+    const ready = summonTurnReady(piece);
     return (
       <div className="flex flex-wrap gap-1.5">
-        <Btn active={mode && mode.type === "move"} onClick={() => onSetMode("move")} icon={Move} label={`Move (${piece.actionsLeft >= 1 ? piece.movement : 0})`} disabled={piece.actionsLeft < 1} />
-        <Btn active={mode && mode.type === "attack"} onClick={() => onSetMode("attack")} icon={Sword} label="Basic Attack" disabled={piece.basicAttackUsed || piece.actionsLeft < 1} />
+        <Btn active={mode && mode.type === "move"} onClick={() => onSetMode("move")} icon={Move} label={`Move (${ready.move ? piece.movement : 0})`} disabled={!ready.move} />
+        <Btn active={mode && mode.type === "attack"} onClick={() => onSetMode("attack")} icon={Sword} label="Basic Attack" disabled={!ready.attack} />
         <CampfireBtn state={state} piece={piece} mode={mode} onSetMode={onSetMode} />
       </div>
     );

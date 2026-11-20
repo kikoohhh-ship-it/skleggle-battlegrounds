@@ -851,7 +851,8 @@ export function summonsFor(heroId) {
       movement: d.movement,
       range: d.range,
       baDamage: d.baDamage,
-      actions: d.actions != null ? d.actions : 2,
+      // null = no action points: the summon gets one move and one attack a turn
+      actions: d.actions != null ? d.actions : null,
       limit: info.limit || null,
       text: info.text || ""
     };

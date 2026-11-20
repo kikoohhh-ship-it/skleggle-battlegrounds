@@ -91,7 +91,7 @@ export default function CharacterCard({ def }) {
                   <Chip Icon={Footprints} label="move" value={m.movement} />
                   <Chip Icon={Crosshair} label="range" value={m.range} />
                   <Chip Icon={Swords} label="ba" value={baText(m.baDamage)} />
-                  <Chip Icon={Clock} label="acts" value={m.actions} />
+                  <Chip Icon={Clock} label="acts" value={m.actions != null ? m.actions : "1 move + 1 attack"} />
                 </div>
                 <p className="mt-1 text-[11px] leading-snug text-black/75">{m.text}</p>
               </div>

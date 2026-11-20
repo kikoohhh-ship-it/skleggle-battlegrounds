@@ -255,6 +255,23 @@ export function effMovement(state, piece) {
   return Math.max(0, m);
 }
 
+// Summons act on their own rules: unless their stats grant action points (the
+// sentries), a summon gets one move and one basic attack each turn.
+export function summonTurnReady(piece) {
+  if (!piece || piece.kind !== "summon") return null;
+  if (piece.actions != null) {
+    return { move: piece.actionsLeft >= 1, attack: piece.actionsLeft >= 1 && !piece.basicAttackUsed, points: true };
+  }
+  return { move: !(piece.movesUsed > 0), attack: !piece.basicAttackUsed, points: false };
+}
+
+// how a character's remaining turn budget reads in the UI
+export function apLabel(piece) {
+  const ready = summonTurnReady(piece);
+  if (ready && !ready.points) return "1 move + 1 attack";
+  return `${piece.actionsLeft} AP`;
+}
+
 export function effRange(state, piece) {
   if (piece.kind === "summon") return piece.range;
   let r = piece.range;
@@ -341,7 +358,9 @@ export function losBlocked(state, from, to, ignoreTerrain) {
 // underground; Senshi wraps across edges).
 export function reachable(state, piece, underground) {
   const freebie = !!(piece.flags && (piece.flags.freeMove > 0 || piece.flags.scaredyMove));
-  const budget = piece.actionsLeft >= 1 || freebie ? effMovement(state, piece) : 0;
+  const summonReady = summonTurnReady(piece);
+  const canMove = summonReady ? summonReady.move : piece.actionsLeft >= 1 || freebie;
+  const budget = canMove ? effMovement(state, piece) : 0;
   const startKey = k(piece.pos.x, piece.pos.y);
   const map = { [startKey]: { x: piece.pos.x, y: piece.pos.y, parentKey: null } };
   if (budget < 1) return { budget: 0, map };

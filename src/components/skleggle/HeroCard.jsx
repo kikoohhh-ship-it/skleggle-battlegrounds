@@ -2,7 +2,7 @@ import React from "react";
 import { Heart, Footprints, Crosshair, Swords, Shield, Sparkles } from "lucide-react";
 import { Image } from "@/components/ui/image";
 import SpriteImage from "@/components/skleggle/SpriteImage";
-import { heroDef, pieceArt, isSprite, baLabel, initials, statuses, effRange, effMovement, effArmor, baValue } from "@/lib/skleggle";
+import { heroDef, pieceArt, isSprite, baLabel, initials, statuses, effRange, effMovement, effArmor, baValue, apLabel } from "@/lib/skleggle";
 import { cn } from "@/lib/utils";
 
 // Character card inspector: art window, stat bar, and ability text,
@@ -15,7 +15,7 @@ export default function HeroCard({ state, piece, compact }) {
       <div className="rounded-lg border-2 border-[#7D684A] bg-[#E8E3D3] p-3">
         <div className="font-serif font-bold text-black">{piece.name} <span className="text-xs text-[#7D684A]">(summon{piece.ownerId ? " — dies with its owner" : ""})</span></div>
         <div className="text-xs text-black/70 mt-1">
-          HP {piece.hp}/{piece.maxHp} · Move {piece.movement} · BA {baLabel(piece)} · Range {piece.range} · Actions {piece.actionsLeft}
+          HP {piece.hp}/{piece.maxHp} · Move {piece.movement} · BA {baLabel(piece)} · Range {piece.range} · {apLabel(piece)}
         </div>
         <div className="text-[11px] text-black/60 mt-1">Provisional stats — awaiting designer confirmation. Cannot act the turn it is summoned; cannot use items or upgrades.</div>
       </div>

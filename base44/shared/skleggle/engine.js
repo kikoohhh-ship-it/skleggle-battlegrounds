@@ -295,9 +295,11 @@ function summonUnit(s, owner, defKey, pos) {
     movement: d.movement,
     range: d.range,
     baDamage: clone(d.baDamage),
-    actions: d.actions != null ? d.actions : 2,
+    // only a summon whose own stats grant action points has them (the sentries);
+    // every other summon gets one move and one basic attack each turn
+    actions: d.actions != null ? d.actions : null,
     // summons are ready the moment they appear
-    actionsLeft: d.actions != null ? d.actions : 2,
+    actionsLeft: d.actions != null ? d.actions : 0,
     movesUsed: 0,
     basicAttackUsed: false,
     zoeStreak: 0,
@@ -306,6 +308,17 @@ function summonUnit(s, owner, defKey, pos) {
     summonedThisTurn: true
   };
   return s.summons[id];
+}
+
+// A summon acts on its own rules: unless its stats grant action points (the
+// sentries), it may make one move and one basic attack each turn — no action
+// points to spend, so it can never pay for a second move.
+function summonTurnReady(piece) {
+  if (!piece || piece.kind !== "summon") return null;
+  if (piece.actions != null) {
+    return { move: piece.actionsLeft >= 1, attack: piece.actionsLeft >= 1 && !piece.basicAttackUsed, points: true };
+  }
+  return { move: !(piece.movesUsed > 0), attack: !piece.basicAttackUsed, points: false };
 }
 
 function pullToward(s, ref, dest, maxSteps) {
@@ -1306,7 +1319,10 @@ function startTurn(s, playerIndex) {
   });
   Object.values(s.summons).forEach((m) => {
     if (m.playerId !== player.id || !m.alive) return;
-    m.actionsLeft = m.actions != null ? m.actions : 2;
+    // games saved before summons lost their action points adopt the new rule
+    const sDef = SUMMONS[m.summonKey];
+    if (sDef && sDef.actions == null) m.actions = null;
+    m.actionsLeft = m.actions != null ? m.actions : 0;
     m.movesUsed = 0;
     m.basicAttackUsed = false;
     m.summonedThisTurn = false;
@@ -1601,7 +1617,11 @@ function doMovePath(s, action) {
   // a free move comes from Territorial or from Scaredy Cat
   const scaredyMove = piece.kind === "hero" && UP.hasUpgrade(piece, "scaredy_cat") && !!piece.flags.scaredyMove;
   const freeMove = (piece.flags.freeMove || 0) > 0 || scaredyMove;
-  if (piece.actionsLeft < 1 && !freeMove) return "No action points left to move.";
+  // summons without action points get a single move each turn
+  const summonReady = summonTurnReady(piece);
+  if (summonReady && !summonReady.points) {
+    if (!summonReady.move) return `${piece.name} has already moved this turn.`;
+  } else if (piece.actionsLeft < 1 && !freeMove) return "No action points left to move.";
   const budget = effMovement(s, piece);
   if (path.length > budget) return `A move action covers up to ${budget} square${budget === 1 ? "" : "s"}.`;
   const underground = !!action.underground && piece.kind === "hero" && piece.defId === "grigri";
@@ -1656,6 +1676,8 @@ function doMovePath(s, action) {
       piece.flags.scaredyMove = false;
       log(s, `${piece.name} scurries away — Scaredy Cat pays for the move.`);
     }
+  } else if (summonReady && !summonReady.points) {
+    piece.movesUsed = (piece.movesUsed || 0) + 1;
   } else {
     piece.actionsLeft--;
   }
@@ -1764,8 +1786,10 @@ function doBasicAttack(s, action) {
   // extra basic attacks granted by Commandeer are spent before the hero's own
   const usingExtra = !freeBA && (piece.flags.extraBA || 0) > 0;
   const doubleStrike = UP.extraBasicAttackLeft(piece);
+  // summons without action points still get their one basic attack each turn
+  const summonReady = summonTurnReady(piece);
   if (!freeBA && !usingExtra) {
-    if (piece.actionsLeft < 1) return "No actions left.";
+    if (!(summonReady && !summonReady.points) && piece.actionsLeft < 1) return "No actions left.";
     if (piece.basicAttackUsed && !doubleStrike) return "This character already used their basic attack this turn.";
   }
   const t = enemyRef(s, action);
@@ -1805,7 +1829,7 @@ function doBasicAttack(s, action) {
     piece.flags.extraBA--;
   } else if (!freeBA) {
     piece.basicAttackUsed = true;
-    piece.actionsLeft--;
+    if (!(summonReady && !summonReady.points)) piece.actionsLeft--;
   }
   // defensive reactions
   if (target && target.kind === "hero") {
