@@ -235,10 +235,14 @@ export default function GamePage() {
     const p = possession && possession.heroId === selPiece.id ? { ...selPiece, playerId: currentPlayer.id } : selPiece;
     const allyTeam = selPiece.playerId;
     if (mode.type === "move") {
-      const { map } = reachable(state, p, !!mode.underground);
+      // a chained Ramses keeps moving from the square he has already walked to
+      const path = mode.path || [];
+      const from = path.length ? { ...p, pos: path[path.length - 1] } : p;
+      const { map } = reachable(state, from, !!mode.underground);
       Object.entries(map).forEach(([key]) => {
         h[key] = "move";
       });
+      path.forEach((q) => (h[k(q.x, q.y)] = "preview"));
     } else if (mode.type === "attack") {
       const { targets, wallKeys, objects } = attackTargets(state, p);
       targets.forEach((t) => (h[k(t.pos.x, t.pos.y)] = "target"));
@@ -457,6 +461,37 @@ export default function GamePage() {
       return;
     }
     if (mode.type === "move") {
+      const movePath = async (path) => {
+        setMode(null);
+        if (!path.length) return;
+        await act({ type: "movePath", playerId: p.playerId, pieceKind: p.kind, pieceId: p.id, path, underground: !!mode.underground });
+      };
+      // Ramses chains his clicks into ONE move action: he keeps walking until the
+      // player stops him or he runs out of movement.
+      if (p.kind === "hero" && p.defId === "ramses") {
+        const walked = mode.path || [];
+        const at = walked.findIndex((q) => q.x === x && q.y === y);
+        if (at >= 0) {
+          // clicking a square he already walked back to cuts the chain short
+          const cut = walked.slice(0, at + 1);
+          if (cut.length >= walked.length) return;
+          setMode({ ...mode, path: cut, label: `Ramses: ${cut.length} square${cut.length === 1 ? "" : "s"} — click more squares, or click him to stop` });
+          return;
+        }
+        const from = walked.length ? { ...p, pos: walked[walked.length - 1] } : p;
+        const { map, budget } = reachable(state, from, !!mode.underground);
+        if (!map[key]) {
+          await movePath(walked);
+          return;
+        }
+        const next = [...walked, ...buildPath(map, key)];
+        if (next.length >= budget) {
+          await movePath(next);
+          return;
+        }
+        setMode({ ...mode, path: next, label: `Ramses: ${next.length}/${budget} squares — click more squares, or click him to stop` });
+        return;
+      }
       const { map } = reachable(state, p, !!mode.underground);
       if (map[key]) {
         const path = buildPath(map, key);
@@ -713,7 +748,10 @@ export default function GamePage() {
     const def = heroDef(state, selPiece);
     // a possessed hero acts for the possessing player
     const apid = possession && possession.heroId === selPiece.id ? currentPlayer.id : selPiece.playerId;
-    if (m === "move") return setMode({ type: "move" });
+    if (m === "move") {
+      if (def && def.id === "ramses") return setMode({ type: "move", path: [], label: "Ramses: click squares to move — click him to stop (one action point)" });
+      return setMode({ type: "move" });
+    }
     if (m === "moveUnder") return setMode({ type: "move", underground: true });
     if (m === "attack") {
       // the Lantern Keeper's attack sweeps everyone in range — no target to pick
