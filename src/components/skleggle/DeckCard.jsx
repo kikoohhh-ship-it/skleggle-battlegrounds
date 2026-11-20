@@ -55,6 +55,8 @@ export default function DeckCard({ card, dirty, busy, onToggle, onValue, onStar,
                 {v.label}
                 <Input
                   type="number"
+                  min={v.min}
+                  max={v.max}
                   value={v.value}
                   onChange={(e) => onValue(key, e.target.value === "" ? "" : Number(e.target.value))}
                   className="h-7 w-16 px-1 text-xs bg-white"

@@ -24,6 +24,7 @@ const POSSESSION_TYPES = ["movePath", "basicAttack", "punch", "tactical", "ultim
 import { AMBIGUITIES } from "./notes.js";
 import { AFFLICT_CARDS, abilityIsAffliction, afflictionImmune, afflictionShielded, currentAffliction, isNegativeEffect, withAfflictionIf } from "./afflictions.js";
 import { clone, log, roll } from "./util.js";
+import { applyZoeEvent } from "./zones.js";
 
 export function zoneAt(x, y) {
   // a square off the board belongs to no zone (pieces can be flung past an edge)
@@ -1022,7 +1023,8 @@ export function createGame(config) {
     buildings,
     numberedSpaces: numbered,
     zoeZones: [],
-    deck: buildDeck(config.zoeCards, deckCfg.excluded),
+    // the deck editor's Zone of Extinction count wins; otherwise the host's setting
+    deck: buildDeck(deckCfg.zoeCount != null ? deckCfg.zoeCount : config.zoeCards, deckCfg.excluded),
     deckExcluded: deckCfg.excluded,
     cardValues: deckCfg.values,
     discard: [],
@@ -1362,58 +1364,8 @@ function drawCardFromDeck(s) {
   return cardId;
 }
 
-// A new Zone of Extinction may never seal one group of characters away from
-// the rest of the board: it is rerolled until the remaining safe zones still
-// connect every zone somebody is standing in.
-function zoeCutsBoard(s, addedZone) {
-  const blocked = s.zoeZones.concat([addedZone]);
-  const occupied = [];
-  allPieces(s).forEach((p) => {
-    const z = zoneAt(p.pos.x, p.pos.y);
-    if (!occupied.includes(z) && !blocked.includes(z)) occupied.push(z);
-  });
-  if (occupied.length < 2) return false;
-  const seen = [occupied[0]];
-  const queue = [occupied[0]];
-  while (queue.length) {
-    const z = queue.pop();
-    ZONE_ADJ[z].forEach((n) => {
-      if (!blocked.includes(n) && !seen.includes(n)) {
-        seen.push(n);
-        queue.push(n);
-      }
-    });
-  }
-  return occupied.some((z) => !seen.includes(z));
-}
-
-function applyZoeEvent(s, cardId, contextText) {
-  const d = roll(s);
-  log(s, `${contextText} — the Zone of Extinction takes effect! (dice roll: ${d})`);
-  if (s.zoeZones.length >= 6) {
-    log(s, "All 6 zones are already Zones of Extinction.");
-  } else {
-    let z = d;
-    let guard = 0;
-    while ((s.zoeZones.includes(z) || zoeCutsBoard(s, z)) && guard < 60) {
-      const r = roll(s);
-      log(
-        s,
-        s.zoeZones.includes(z)
-          ? `Zone ${z} is already a ZOE — rerolling... (${r})`
-          : `Zone ${z} would cut the characters off from each other — rerolling... (${r})`
-      );
-      z = r;
-      guard++;
-    }
-    if (!s.zoeZones.includes(z)) {
-      s.zoeZones.push(z);
-      log(s, `Zone ${z} becomes a ZONE OF EXTINCTION! Entering it deals -5, and ending consecutive turns inside it takes -5, -10, -20...`);
-      checkTwoTeamZoe(s);
-    }
-  }
-  s.discard.push(cardId);
-}
+// Zone of Extinction placement lives in zones.js — a new ZOE is rerolled
+// whenever it would cut the characters off from each other.
 
 function findEventCanceler(s) {
   const drawerId = s.turn ? s.players[s.turn.playerIndex].id : null;
@@ -1461,7 +1413,7 @@ function resolveCard(s, cardId, contextText) {
       };
       return;
     }
-    applyZoeEvent(s, cardId, contextText);
+    applyZoeEvent(TK, s, cardId, contextText);
     return;
   }
   log(s, `${contextText} draws "${card.name}" — ${card.text}`);
@@ -2362,7 +2314,7 @@ const TK = {
   afflictionShielded: (s, piece, label) => afflictionShielded(s, piece, label, log),
   resolveCard: (s2, id, ctx) => resolveCard(s2, id, ctx),
   baValue,
-  applyZoeEvent,
+  applyZoeEvent: (s2, id, ctx) => applyZoeEvent(TK, s2, id, ctx),
   checkTwoTeamZoe,
   resolveBA,
   effMovement,

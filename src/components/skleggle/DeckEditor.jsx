@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/use-toast";
 import DeckCard from "@/components/skleggle/DeckCard";
 import { skGetDeck, skSaveDeck } from "@/lib/skleggle";
@@ -62,6 +63,21 @@ export default function DeckEditor({ token }) {
 
   const included = cards.map(editOf).filter((c) => c.included).length;
 
+  // the Zone of Extinction count, edited right at the top of the editor
+  const zoeCard = cards.find((c) => c.id === "zoe");
+  const zoeSaved = zoeCard ? Number(zoeCard.values.count.value) : 12;
+  const [zoeCount, setZoeCount] = useState("");
+  useEffect(() => {
+    setZoeCount(String(zoeSaved));
+  }, [zoeSaved]);
+
+  const saveZoeCount = () => {
+    if (!zoeCard) return;
+    const n = Math.max(0, Math.min(12, Number(zoeCount) || 0));
+    setZoeCount(String(n));
+    save(zoeCard, { excluded: !zoeCard.included, values: { count: n } });
+  };
+
   const patch = (cardId, p) =>
     setEdits((e) => {
       const cur = e[cardId] || {};
@@ -122,6 +138,35 @@ export default function DeckEditor({ token }) {
           {included} of {cards.length} cards in the deck
         </span>
       </div>
+
+      {!loading && zoeCard && (
+        <div className="flex flex-wrap items-center gap-2 rounded-lg border-2 border-[#7D684A] bg-[#E8E3D3] px-3 py-2">
+          <span className="text-xs font-bold text-black/80">Zone of Extinction cards in the deck</span>
+          <Input
+            type="number"
+            min={0}
+            max={12}
+            value={zoeCount}
+            onChange={(e) => setZoeCount(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") saveZoeCount();
+            }}
+            className="h-7 w-16 px-1 text-xs bg-white"
+          />
+          <span className="text-[10px] text-black/60">0–12</span>
+          <Button
+            size="sm"
+            className="h-7 text-xs ml-auto bg-[#8B4513] hover:bg-[#7a3c10]"
+            disabled={busyId === "zoe" || String(zoeSaved) === String(zoeCount)}
+            onClick={saveZoeCount}
+          >
+            Save
+          </Button>
+          {!zoeCard.included && (
+            <span className="text-[10px] font-bold text-[#B45309]">Card is removed from the deck below, so no ZOEs will be used.</span>
+          )}
+        </div>
+      )}
 
       {loading ? (
         <p className="text-muted-foreground text-sm">Loading the deck…</p>

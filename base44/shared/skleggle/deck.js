@@ -6,6 +6,8 @@
 
 // every adjustable number on a card: key -> label + printed default
 export const CARD_VALUES = {
+  // how many Zone of Extinction cards the deck holds (0-12)
+  zoe: { count: { label: "ZOE cards in the deck", default: 12, min: 0, max: 12 } },
   blessed_poor: { heal: { label: "HP healed", default: 5 } },
   regenerative_medicine: { heal: { label: "HP healed", default: 3 } },
   sacred_promise: { heal: { label: "HP healed", default: 4 } },
@@ -55,7 +57,10 @@ export function applyDeckOverrides(overrides) {
       if (Object.keys(clean).length) values[o.cardId] = clean;
     }
   });
-  return { values, excluded, stars };
+  // the Zone of Extinction count saved in the editor, clamped to the deck's range
+  const zoeRaw = values.zoe && typeof values.zoe.count === "number" ? values.zoe.count : null;
+  const zoeCount = zoeRaw === null ? null : Math.max(0, Math.min(12, zoeRaw));
+  return { values, excluded, stars, zoeCount };
 }
 
 // the number a card uses, falling back to its printed value
@@ -81,7 +86,9 @@ export function deckEditorView(catalog, overrideList) {
       values[k] = {
         label: v.label,
         default: v.default,
-        value: typeof saved[k] === "number" ? saved[k] : v.default
+        value: typeof saved[k] === "number" ? saved[k] : v.default,
+        min: v.min,
+        max: v.max
       };
     });
     return {
