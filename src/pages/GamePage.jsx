@@ -396,6 +396,22 @@ export default function GamePage() {
   }, [state, selPiece, mode, hover, possession, currentPlayer]);
 
   // ---------------------------------------------------------------- cell clicks
+  // Heroes whose clicks chain into one move action: the player keeps clicking
+  // squares until the move is completed. Ramses always, and Irina while she
+  // rides her War Elephant.
+  const chainsMove = (piece) =>
+    piece.kind === "hero" &&
+    (piece.defId === "ramses" || (piece.defId === "irina" && (piece.flags?.elephantHp || 0) > 0));
+
+  // ends a chained move: the whole route is sent as ONE move action
+  const finishChainedMove = async () => {
+    if (!mode || mode.type !== "move" || !selPiece) return;
+    const path = mode.path || [];
+    setMode(null);
+    if (!path.length) return;
+    await act({ type: "movePath", playerId: selPiece.playerId, pieceKind: selPiece.kind, pieceId: selPiece.id, path, underground: !!mode.underground });
+  };
+
   const onCell = async (x, y) => {
     if (!state || busy) return;
     if (online && !myChoice) return;
@@ -466,16 +482,16 @@ export default function GamePage() {
         if (!path.length) return;
         await act({ type: "movePath", playerId: p.playerId, pieceKind: p.kind, pieceId: p.id, path, underground: !!mode.underground });
       };
-      // Ramses chains his clicks into ONE move action: he keeps walking until the
-      // player stops him or he runs out of movement.
-      if (p.kind === "hero" && p.defId === "ramses") {
+      // Chained movers (Ramses, Irina on her elephant) keep walking until the
+      // player completes the move or they run out of movement.
+      if (chainsMove(p)) {
         const walked = mode.path || [];
         const at = walked.findIndex((q) => q.x === x && q.y === y);
         if (at >= 0) {
           // clicking a square he already walked back to cuts the chain short
           const cut = walked.slice(0, at + 1);
           if (cut.length >= walked.length) return;
-          setMode({ ...mode, path: cut, label: `Ramses: ${cut.length} square${cut.length === 1 ? "" : "s"} — click more squares, or click him to stop` });
+          setMode({ ...mode, path: cut, label: `${p.name}: ${cut.length} square${cut.length === 1 ? "" : "s"} — click more squares, or click ${p.name} to finish the move` });
           return;
         }
         const from = walked.length ? { ...p, pos: walked[walked.length - 1] } : p;
@@ -484,12 +500,19 @@ export default function GamePage() {
           await movePath(walked);
           return;
         }
-        const next = [...walked, ...buildPath(map, key)];
+        // only the movement left in this action can still be walked
+        const room = budget - walked.length;
+        const stepPath = buildPath(map, key).slice(0, room);
+        if (!stepPath.length) {
+          await movePath(walked);
+          return;
+        }
+        const next = [...walked, ...stepPath];
         if (next.length >= budget) {
           await movePath(next);
           return;
         }
-        setMode({ ...mode, path: next, label: `Ramses: ${next.length}/${budget} squares — click more squares, or click him to stop` });
+        setMode({ ...mode, path: next, label: `${p.name}: ${next.length}/${budget} squares — click more squares, or click ${p.name} to finish the move` });
         return;
       }
       const { map } = reachable(state, p, !!mode.underground);
@@ -749,7 +772,12 @@ export default function GamePage() {
     // a possessed hero acts for the possessing player
     const apid = possession && possession.heroId === selPiece.id ? currentPlayer.id : selPiece.playerId;
     if (m === "move") {
-      if (def && def.id === "ramses") return setMode({ type: "move", path: [], label: "Ramses: click squares to move — click him to stop (one action point)" });
+      if (def && (def.id === "ramses" || (def.id === "irina" && (selPiece.flags?.elephantHp || 0) > 0)))
+        return setMode({
+          type: "move",
+          path: [],
+          label: `${selPiece.name}: click each square to walk — click ${selPiece.name} to finish the move (one action point)`
+        });
       return setMode({ type: "move" });
     }
     if (m === "moveUnder") return setMode({ type: "move", underground: true });
@@ -1096,6 +1124,17 @@ export default function GamePage() {
                 </Button>
                 <Button size="sm" variant="outline" onClick={() => act({ type: "skipDraw", playerId: currentPlayer.id })} disabled={busy}>
                   Skip
+                </Button>
+              </div>
+            )}
+            {mode && mode.type === "move" && (mode.path || []).length > 0 && (
+              <div className="mb-2 flex flex-wrap items-center gap-2 rounded-lg border border-[#7D684A] bg-[#F5EFDF] px-3 py-2">
+                <span className="text-xs font-semibold text-black/80">{mode.label}</span>
+                <Button size="sm" className="ml-auto bg-[#8B4513] hover:bg-[#7a3c10]" onClick={finishChainedMove} disabled={busy}>
+                  Finish Move
+                </Button>
+                <Button size="sm" variant="outline" onClick={() => setMode(null)} disabled={busy}>
+                  Cancel
                 </Button>
               </div>
             )}
