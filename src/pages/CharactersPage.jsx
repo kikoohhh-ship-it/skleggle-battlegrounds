@@ -1,0 +1,77 @@
+import React, { useEffect, useMemo, useState } from "react";
+import { Search } from "lucide-react";
+import TopNav from "@/components/skleggle/TopNav";
+import CharacterCard from "@/components/skleggle/CharacterCard";
+import { Input } from "@/components/ui/input";
+import { skGetRoster } from "@/lib/skleggle";
+
+// The full character roster: every playable character with its sprite, stats,
+// abilities and summons.
+export default function CharactersPage() {
+  const [heroes, setHeroes] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [query, setQuery] = useState("");
+
+  useEffect(() => {
+    let live = true;
+    skGetRoster()
+      .then((r) => {
+        if (live && r && r.heroes) setHeroes(r.heroes);
+      })
+      .finally(() => live && setLoading(false));
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  const shown = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return heroes;
+    return heroes.filter(
+      (h) =>
+        h.name.toLowerCase().includes(q) ||
+        [h.passive, h.tactical, h.ultimate].some((a) => a && (a.name.toLowerCase().includes(q) || a.text.toLowerCase().includes(q)))
+    );
+  }, [heroes, query]);
+
+  return (
+    <div className="mx-auto max-w-6xl p-4 space-y-5">
+      <TopNav />
+
+      <header className="space-y-2">
+        <h1 className="font-serif text-3xl font-black text-[#8B4513]">Characters</h1>
+        <p className="max-w-2xl text-sm text-muted-foreground">
+          Every character in the game with their stats, passive, tactical and ultimate. Characters who
+          summon have their summons listed with what those summons do.
+        </p>
+      </header>
+
+      <div className="relative max-w-sm">
+        <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+        <Input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search a character or ability"
+          className="pl-8"
+        />
+      </div>
+
+      {loading ? (
+        <p className="py-10 text-center text-sm text-muted-foreground">Loading the roster…</p>
+      ) : shown.length === 0 ? (
+        <p className="py-10 text-center text-sm text-muted-foreground">No characters match that search.</p>
+      ) : (
+        <>
+          <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
+            {shown.length} character{shown.length === 1 ? "" : "s"}
+          </p>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {shown.map((def) => (
+              <CharacterCard key={def.id} def={def} />
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

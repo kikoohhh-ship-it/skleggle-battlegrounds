@@ -10,7 +10,7 @@
 
 import { createClientFromRequest } from "npm:@base44/sdk@0.8.54";
 import { createGame, applyAction } from "../../shared/skleggle/engine.js";
-import { PLAYABLE_HEROES } from "../../shared/skleggle/heroes.js";
+import { PLAYABLE_HEROES, summonsFor } from "../../shared/skleggle/heroes.js";
 import { applyOverrides } from "../../shared/skleggle/roster.js";
 import { CARD_CATALOG } from "../../shared/skleggle/cards.js";
 import { deckEditorView } from "../../shared/skleggle/deck.js";
@@ -180,7 +180,8 @@ export default async function (req) {
 
     if (payload.type === "getRoster") {
       const overrides = await db.HeroOverride.list();
-      const heroes = applyOverrides(PLAYABLE_HEROES, overrides);
+      // the roster browser also needs each character's summons spelled out
+      const heroes = applyOverrides(PLAYABLE_HEROES, overrides).map((h) => ({ ...h, summons: summonsFor(h.id) }));
       return Response.json({ ok: true, heroes, overrideIds: overrides.map((o) => o.heroId) });
     }
 

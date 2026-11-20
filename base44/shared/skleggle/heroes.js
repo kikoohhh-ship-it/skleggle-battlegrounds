@@ -792,3 +792,68 @@ export const SUMMONS = {
   celestial_warden: { name: "Celestial Warden", hp: 20, movement: 10, range: 2, baDamage: { type: "fixed", value: 15 } },
   skeleton_pirate: { name: "Skeleton Pirate", hp: 25, movement: 5, range: 1, baDamage: { type: "fixed", value: 5 } }
 };
+
+// What each summoned unit actually does, in plain language, plus how many can be
+// out at once. Shown in the character roster browser.
+export const SUMMON_INFO = {
+  blizzard_buddy: {
+    limit: "Up to 3 at once",
+    text: "A snow spirit raised next to Frost. It takes its orders on your turn and strikes for 4 damage within 1 space."
+  },
+  attack_dog: {
+    limit: "Up to 2 at once",
+    text: "A fast hound raised next to Irina. It covers 9 spaces in a move and bites for 7 within 1 space."
+  },
+  war_elephant: {
+    limit: "One, and only while it lives",
+    text: "Irina's mount rather than a separate piece. While it lives she has +1 movement and +1 basic attack damage, and every enemy she moves through or lands on takes 6 damage (once each per turn). It soaks 20 HP of damage for her, then collapses and takes those bonuses with it."
+  },
+  sentry_1: {
+    limit: "Only one active",
+    text: "A planted turret. It cannot move at all, but it fires for 7 damage at up to 10 spaces once each turn."
+  },
+  sentry_2: {
+    limit: "One at a time",
+    text: "The upgraded sentry, either built from an existing Sentry 1.0 or summoned fresh. It moves 4 spaces and fires twice each turn for 14 damage within 7 spaces."
+  },
+  celestial_guardian: {
+    limit: "Up to 3 at once",
+    text: "A guardian spirit bound to one hero. It takes that hero's damage first (8 HP, with any overflow carrying on to its ward), follows them as they move, and strikes for 4 damage within 6 spaces."
+  },
+  celestial_warden: {
+    limit: "One per summon",
+    text: "A heavy guardian. It moves 10 spaces and hits for 15 damage within 2 spaces."
+  },
+  skeleton_pirate: {
+    limit: "Five, sharing one pool",
+    text: "A crew of five raised anywhere in a zone of your choosing. They share a single 25 HP pool, so damage to any of them drains it, and each moves 5 spaces and attacks for 5."
+  }
+};
+
+// which summons each character can put on the board
+export const HERO_SUMMONS = {
+  frost: ["blizzard_buddy"],
+  irina: ["attack_dog", "war_elephant"],
+  machine_whisperer: ["sentry_1", "sentry_2"],
+  luminara: ["celestial_guardian", "celestial_warden"],
+  captain_redfoot: ["skeleton_pirate"]
+};
+
+// the roster browser's view of one character's summons
+export function summonsFor(heroId) {
+  return (HERO_SUMMONS[heroId] || []).map((key) => {
+    const d = SUMMONS[key];
+    const info = SUMMON_INFO[key] || {};
+    return {
+      key,
+      name: d.name,
+      hp: d.hp,
+      movement: d.movement,
+      range: d.range,
+      baDamage: d.baDamage,
+      actions: d.actions != null ? d.actions : 2,
+      limit: info.limit || null,
+      text: info.text || ""
+    };
+  });
+}

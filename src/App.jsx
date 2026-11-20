@@ -12,6 +12,7 @@ import LobbyPage from './pages/LobbyPage';
 import HotseatPage from './pages/HotseatPage';
 import GamePage from './pages/GamePage';
 import EditorPage from './pages/EditorPage';
+import CharactersPage from './pages/CharactersPage';
 import Login from './pages/Login';
 import Register from './pages/Register';
 import ForgotPassword from './pages/ForgotPassword';
@@ -53,6 +54,7 @@ const AuthenticatedApp = () => {
       <Route path="/lobby/:id" element={<LobbyPage />} />
       <Route path="/hotseat" element={<HotseatPage />} />
       <Route path="/game/:id" element={<GamePage />} />
+      <Route path="/characters" element={<CharactersPage />} />
       <Route path="/editor" element={<EditorPage />} />
       <Route path="*" element={<PageNotFound />} />
     </Routes>
