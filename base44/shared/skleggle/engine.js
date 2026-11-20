@@ -851,6 +851,16 @@ function ramsesAutoAttack(s, ramses, target) {
   }
 }
 
+// Ramses tramples every enemy he walks over or lands on
+function ramsesTrample(s, ramses) {
+  if (!ramses.alive || !ramses.pos) return;
+  allPieces(s).forEach((t) => {
+    if (t.alive && t.pos && t.playerId !== ramses.playerId && t.pos.x === ramses.pos.x && t.pos.y === ramses.pos.y) {
+      ramsesAutoAttack(s, ramses, t);
+    }
+  });
+}
+
 // Oakley's basic attack is his poisonous aura: it hits an enemy the first time
 // they come within range on a turn, at most once per turn per enemy.
 function oakleyHit(s, oakley, target) {
@@ -1637,6 +1647,9 @@ function doMovePath(s, action) {
     if (piece.alive && !wasZoe && isZoeSquare(s, step.x, step.y)) {
       applyDamage(s, { kind: piece.kind, id: piece.id }, 5, "zoe", null, "entering a Zone of Extinction");
     }
+    if (!piece.alive) break;
+    // Ramses automatically basic attacks every enemy he passes through or lands on
+    if (piece.kind === "hero" && piece.defId === "ramses") ramsesTrample(s, piece);
     if (!piece.alive) break;
     // Irina's War Elephant tramples enemies she moves through (once per turn)
     if (piece.kind === "hero" && piece.defId === "irina" && (piece.flags.elephantHp || 0) > 0 && !piece.flags.trampleUsed) {
