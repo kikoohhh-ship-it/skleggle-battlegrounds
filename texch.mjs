@@ -77,25 +77,26 @@ function exchange({ hexHp, teammateHp, enemyHp, keepTeammate }) {
   return { hex: byDef("hex").hp, teammate: keepTeammate ? byDef("rudy").hp : null, enemy: byDef("monk_clazo").hp };
 }
 
-// the pool holds a third of its size as the team's exchange value: 90 -> 30
+// the pool exchanges one third of its size and keeps the other two thirds:
+// 90 -> third 30, rest 60 + the low hero's 10 = 70, and the low hero takes the 30
 let r = exchange({ hexHp: 90, teammateHp: 55, enemyHp: 10, keepTeammate: true });
-ok("hex pool high drops to the low hero's health (30)", r.hex === 30 && r.enemy === 30);
+ok("hex pool high gives up one third (30) and keeps the rest plus 10", r.hex === 70 && r.enemy === 30);
 ok("a teammate's own HP is never swapped", r.teammate === 55);
 
 r = exchange({ hexHp: 30, teammateHp: 55, enemyHp: 90, keepTeammate: true });
-ok("hex pool low rises to the high hero's health (capped at max)", r.hex === 155 && r.enemy === 10);
+ok("hex pool low trades one third (10) for the high hero's 90", r.hex === 110 && r.enemy === 10);
 ok("the teammate still keeps their own HP", r.teammate === 55);
 
 r = exchange({ hexHp: 120, enemyHp: 20, keepTeammate: false });
-ok("pool 120 vs 20 swaps to 60 and 40", r.hex === 60 && r.enemy === 40);
+ok("pool 120 gives up a third (40) and takes 20 — 100 and 40", r.hex === 100 && r.enemy === 40);
 
 r = exchange({ hexHp: 20, enemyHp: 120, keepTeammate: false });
-ok("pool 20 vs 120 swaps up, capped at the pool's max", r.hex === 155 && r.enemy === 6);
+ok("pool 20 gives up a third (6) and takes 120 — 134 and 6", r.hex === 134 && r.enemy === 6);
 
 Math.random = realRandom;
 console.log("ALL INEQUIVALENT EXCHANGE CHECKS PASSED");
 // low -> high keeps its original behaviour: the pool rises to the strongest hero
 // on the board, even when that is one of Hex's own teammates
 r = exchange({ hexHp: 30, teammateHp: 55, enemyHp: 40, keepTeammate: true });
-ok("pool low rises to the strongest hero, teammate or not", r.hex === 155 && r.enemy === 40);
+ok("pool low trades a third (10) for the strongest hero's 55", r.hex === 75 && r.enemy === 40);
 console.log("LOW -> HIGH REVERSAL CHECKS PASSED");

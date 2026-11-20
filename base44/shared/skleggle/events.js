@@ -289,14 +289,6 @@ export const EVENT_EFFECTS = {
     // Hex's shared vitality is judged on a THIRD of its size: only one third of the
     // pool is exchanged, the other two thirds stay with the team
     const eff = (h) => (h.defId === "hex" ? Math.floor(h.hp / 3) : h.hp);
-    const setHp = (h, value) => {
-      if (h.defId === "hex") {
-        const remainder = h.hp - eff(h) * 3;
-        h.hp = Math.min(h.maxHp, value * 3 + remainder);
-      } else {
-        h.hp = Math.min(h.maxHp, value);
-      }
-    };
     const low = heroes.reduce((a, b) => (eff(b) < eff(a) ? b : a));
     const high = heroes.reduce((a, b) => (eff(b) > eff(a) ? b : a));
     if (low.id === high.id || eff(low) === eff(high)) {
@@ -306,12 +298,21 @@ export const EVENT_EFFECTS = {
     }
     const lowBefore = low.hp;
     const highBefore = high.hp;
-    const lowEff = eff(low);
-    const highEff = eff(high);
-    setHp(low, highEff);
-    setHp(high, lowEff);
-    if (low.defId === "hex" || high.defId === "hex") {
+    // Hex's shared vitality: only ONE THIRD of the pool is exchanged, measured
+    // before the swap. The hero trading with her takes that third and her other
+    // two thirds stay with the team — the same in both directions.
+    const hexPiece = low.defId === "hex" ? low : high.defId === "hex" ? high : null;
+    if (hexPiece) {
+      const third = Math.floor(hexPiece.hp / 3);
+      const rest = hexPiece.hp - third;
+      const other = hexPiece === low ? high : low;
+      const otherBefore = other.hp;
+      other.hp = Math.min(other.maxHp, third);
+      hexPiece.hp = Math.min(hexPiece.maxHp, rest + otherBefore);
       K.log(s, "Hex's shared vitality is exchanged on one third of its total — the other two thirds stay with the team.");
+    } else {
+      low.hp = Math.min(low.maxHp, highBefore);
+      high.hp = Math.min(high.maxHp, lowBefore);
     }
     K.log(s, `${low.name} (${lowBefore} hp) and ${high.name} (${highBefore} hp) switch health — now ${low.hp} hp and ${high.hp} hp.`);
     // the swap is announced on screen so nobody misses who traded with whom
