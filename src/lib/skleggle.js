@@ -596,7 +596,7 @@ export const ABILITY_UI = {
   oakley: { t: null, u: null },
   hex: {
     t: { mode: "pos", range: 1, label: "Totem: place it within 1 space of Hex" },
-    u: { mode: "enemy", range: 6, label: "Possession: pick an enemy hero (6R) and act 4 times as them" }
+    u: { mode: "enemy", range: 999, label: "Possession: pick any enemy hero anywhere and act 4 times as them" }
   },
   senshi: {
     t: { mode: "pos", range: 5, label: "Smoke Bomb: pick the center square (5R)" },

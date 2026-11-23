@@ -113,7 +113,7 @@ const LIST = [
   I("stun_gun", "Stun Gun", "When used, the enemy you basic attack misses their next turn."),
   I("chrono_stone", "Chrono Stone", "Gain 2 ultimate tokens."),
   I("shield_of_dishonor", "Shield of Dishonor", "You cannot take basic attack damage until the start of your next turn."),
-  I("sigil_of_death", "Sigil of Death", "10R: the character hit takes +2 damage from all sources until after their next turn."),
+  I("sigil_of_death", "Sigil of Death", "10R: the character hit takes +2 damage from all sources until the start of their next turn."),
   I("chaos_potion", "Chaos Potion", "Double basic attack damage for 1 turn (all buffs are applied before doubling)."),
   I("not_done_yet", "You're Not Done Yet", "Summon a zombie of any dead hero within 1 space of you.")
 ];
@@ -1105,7 +1105,7 @@ export function useItem(K, s, action) {
       s.pendingChoice = {
         type: "options",
         playerId: hero.playerId,
-        prompt: "Sigil of Death — choose the character within 10 spaces to mark (+2 damage from all sources until after their next turn).",
+        prompt: "Sigil of Death — choose the character within 10 spaces to mark (+2 damage from all sources until the start of their next turn).",
         options: targets.map((t) => ({ key: t.kind + ":" + t.id, label: `${t.name} (${t.hp} hp)` })),
         meta: { about: "itemTarget", heroId: hero.id, itemId }
       };
@@ -1176,9 +1176,9 @@ export function useItem(K, s, action) {
       const target = K.getPiece(s, kind, id);
       if (!target || !target.alive) return "That target is gone.";
       if (K.cheb(hero.pos, target.pos) > 10) return "That target is out of range (10R).";
-      const nextId = K.nextTurnPlayerId(s);
-      K.addEffect(s, target, { kind: "vuln", value: 2, untilOwnTurnStartOf: nextId });
-      K.log(s, `${target.name} is marked by the Sigil of Death — +2 damage from all sources.`);
+      // the mark lasts until the start of the marked character's own turn
+      K.addEffect(s, target, { kind: "vuln", value: 2, untilOwnTurnStartOf: target.playerId });
+      K.log(s, `${target.name} is marked by the Sigil of Death — +2 damage from all sources until the start of their turn.`);
       return null;
     }
     case "not_done_yet": {

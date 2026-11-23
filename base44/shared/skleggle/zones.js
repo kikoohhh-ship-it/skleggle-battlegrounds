@@ -64,7 +64,6 @@ export function applyZoeEvent(TK, s, cardId, contextText) {
     if (z && !s.zoeZones.includes(z)) {
       s.zoeZones.push(z);
       TK.log(s, `Zone ${z} becomes a ZONE OF EXTINCTION! Entering it deals -5, and ending consecutive turns inside it takes -5, -10, -20...`);
-      TK.checkTwoTeamZoe(s);
     } else if (!z) {
       TK.log(s, "No zone can be sealed without cutting the board in two — the Zone of Extinction fizzles out.");
     }

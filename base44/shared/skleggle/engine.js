@@ -18,7 +18,6 @@ import { BOARD_W, BOARD_H, cheb, inBounds, buildingAt, wallRecordAt, coalsAt, ge
 export { BOARD_W, BOARD_H };
 export const ZONE_COLORS = { 1: "#D32F2F", 6: "#2E7D32", 3: "#0288D1", 4: "#1565C0", 5: "#7B1FA2", 2: "#F9A825" };
 const ZONE_LAYOUT = [[1, 6, 3], [4, 5, 2]];
-const ZONE_ADJ = { 1: [6, 4], 6: [1, 3, 5], 3: [6, 2], 4: [1, 5], 5: [6, 4, 2], 2: [5, 3] };
 const POSSESSION_TYPES = ["movePath", "basicAttack", "punch", "tactical", "ultimate"];
 
 import { AMBIGUITIES } from "./notes.js";
@@ -757,7 +756,6 @@ function killPiece(s, ref, attackerRef, sourceType) {
     }
   }
   checkVictory(s);
-  checkTwoTeamZoe(s);
 }
 
 
@@ -770,37 +768,6 @@ function checkVictory(s) {
     s.winner = alive.length ? alive[0].id : null;
     log(s, alive.length ? `${alive[0].name} wins — last team standing!` : "The game ends with no survivors.");
   }
-}
-
-function checkTwoTeamZoe(s) {
-  const alive = s.players.filter((p) => !p.eliminated);
-  if (alive.length !== 2) return;
-  const zoneSets = alive.map((p) => {
-    const set = [];
-    Object.values(s.heroes).forEach((h) => {
-      if (h.playerId === p.id && h.alive && h.pos && !set.includes(zoneAt(h.pos.x, h.pos.y))) set.push(zoneAt(h.pos.x, h.pos.y));
-    });
-    return set;
-  });
-  if (!zoneSets[0].length || !zoneSets[1].length) return;
-  const nonZoe = (z) => !s.zoeZones.includes(z);
-  const start = zoneSets[0].filter(nonZoe);
-  if (!start.length) return; // already fully separated
-  const seen = [];
-  const queue = [...start];
-  start.forEach((z) => seen.push(z));
-  while (queue.length) {
-    const z = queue.pop();
-    if (zoneSets[1].includes(z)) return; // connected through free zones
-    ZONE_ADJ[z].forEach((n) => {
-      if (nonZoe(n) && !seen.includes(n)) {
-        seen.push(n);
-        queue.push(n);
-      }
-    });
-  }
-  for (let z = 1; z <= 6; z++) if (!s.zoeZones.includes(z)) s.zoeZones.push(z);
-  log(s, "Only two teams remain and they are separated by Zones of Extinction — the ENTIRE board becomes a Zone of Extinction!");
 }
 
 // Zones of Extinction only bite when a character ENDS THEIR TURN inside one —
@@ -2365,7 +2332,6 @@ const TK = {
   applyEventCard: (s2, id, ctx) => applyEventCard(s2, id, ctx),
   baValue,
   applyZoeEvent: (s2, id, ctx) => applyZoeEvent(TK, s2, id, ctx),
-  checkTwoTeamZoe,
   resolveBA,
   effMovement,
   effRange,

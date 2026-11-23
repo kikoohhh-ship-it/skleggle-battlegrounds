@@ -743,7 +743,8 @@ export const NEW_ULTIMATES = {
     return null;
   },
   hex: (tk, s, action, piece) => {
-    const t = tk.validateTargetEnemy(s, piece, action, 6, "ultimate");
+    // Possession reaches the whole board and needs no line of sight
+    const t = tk.validateTargetEnemy(s, piece, action, 999, "ultimate", true);
     if (t.error) return t.error;
     if (t.target.kind !== "hero") return "Possession needs an enemy hero.";
     tk.consumeAbility(s, action, "ultimate");
@@ -1457,7 +1458,6 @@ export function applyChoice(tk, s, action) {
     if (!s.zoeZones.includes(z)) {
       s.zoeZones.push(z);
       tk.log(s, `${hero.name} DECLARES EXTINCTION — Zone ${z} becomes a Zone of Extinction!`);
-      tk.checkTwoTeamZoe(s);
     } else {
       tk.log(s, `Zone ${z} is already a Zone of Extinction.`);
     }
