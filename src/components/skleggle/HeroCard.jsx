@@ -125,6 +125,11 @@ export default function HeroCard({ state, piece, compact }) {
               {`Rival: ${(state.heroes[(piece.flags || {}).rivalId] || {}).name || "pick one"} — +3 basic attack damage against them.`}
             </div>
           )}
+          {piece.defId === "upgrade_master" && (piece.flags || {}).teamUpgrade && (
+            <div className="text-[#B45309] font-semibold border-t border-[#7D684A]/30 pt-1">
+              {`Gauntlet of Advancement — "${upgradeName(piece.flags.teamUpgrade)}" applies to the whole team.`}
+            </div>
+          )}
           {(piece.upgrades || []).length > 0 && (
             <div className="flex flex-wrap gap-1">
               {piece.upgrades.map((u) => (

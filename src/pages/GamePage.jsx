@@ -870,6 +870,9 @@ export default function GamePage() {
             ? 1
             : 3 + (((h.flags || {}).extraSlots) || 0) + (held.includes("greed") ? 2 : 0);
           const def = heroDef(state, h);
+          // Upgrade Master's Gauntlet of Advancement is a second choice on his
+          // own row: give this upgrade to the whole team instead
+          const teamOpt = revealAssign.options.find((o) => o.key === h.id + "|team") || null;
           return {
             id: h.id,
             name: h.name,
@@ -877,6 +880,8 @@ export default function GamePage() {
             count: held.length,
             slots: heroSlots,
             canTake: revealAssign.options.some((o) => o.key === h.id),
+            teamKey: teamOpt ? teamOpt.key : null,
+            teamLabel: teamOpt ? teamOpt.label.replace(`${h.name} — `, "") : null,
             cards: held.map((cid) => ({
               id: cid,
               name: (state.catalog.cards[cid] || {}).name || cid,
