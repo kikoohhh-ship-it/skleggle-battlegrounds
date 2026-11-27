@@ -547,8 +547,9 @@ export const NEW_ULTIMATES = {
     const t = tk.validateTargetAlly(s, piece, action, 999, false);
     if (t.error) return t.error;
     tk.consumeAbility(s, action, "ultimate");
-    tk.addEffect(s, t.target, { kind: "invisible", untilOwnTurnStartOf: tk.nextTurnPlayerId(s) });
-    tk.log(s, `${piece.name} cloaks ${t.target.name} — they cannot be hit for 1 turn.`);
+    // the cloak lasts a full round — until Camo's team's next turn begins
+    tk.addEffect(s, t.target, { kind: "invisible", untilOwnTurnStartOf: piece.playerId });
+    tk.log(s, `${piece.name} cloaks ${t.target.name} — they cannot be hit for 1 full round (until ${piece.name}'s team's next turn).`);
     return null;
   },
   ian: (tk, s, action, piece) => {
