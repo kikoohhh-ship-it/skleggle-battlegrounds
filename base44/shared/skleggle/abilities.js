@@ -583,11 +583,34 @@ export const NEW_ULTIMATES = {
     if (tk.cheb(pos, piece.pos) > 8) return "Flashbang reaches up to 8 spaces.";
     tk.consumeAbility(s, action, "ultimate");
     tk.log(s, `${piece.name} lobs a Flashbang at (${pos.x}, ${pos.y})!`);
+    // every enemy character caught in the blast — and the creator of every enemy
+    // object caught in it — has what they put on the board shattered
+    const creators = new Set();
     tk.allPieces(s).forEach((p) => {
       if (p.playerId !== piece.playerId && tk.cheb(p.pos, pos) <= 6) {
         tk.addEffect(s, p, { kind: "abilityLock", untilOwnTurnStartOf: piece.playerId });
+        creators.add(p.id);
       }
     });
+    (s.objects || []).forEach((o) => {
+      if (o.playerId === piece.playerId || o.x == null || o.y == null || !o.ownerId) return;
+      if (tk.cheb({ x: o.x, y: o.y }, pos) <= 6) creators.add(o.ownerId);
+    });
+    // summons die when the blast catches them or the character who raised them
+    Object.values(s.summons).forEach((m) => {
+      if (!m.alive || m.playerId === piece.playerId) return;
+      const caught = creators.has(m.id) || creators.has(m.ownerId) || (m.pos && tk.cheb(m.pos, pos) <= 6);
+      if (!caught) return;
+      m.alive = false;
+      m.pos = null;
+      tk.log(s, `${m.name} is destroyed by the Flashbang!`);
+    });
+    // Grigri's walls, Fernando's coals, Rudy's planted objects and the like go too
+    const before = (s.objects || []).length;
+    s.objects = (s.objects || []).filter((o) => !(o.playerId !== piece.playerId && o.ownerId && creators.has(o.ownerId)));
+    if ((s.objects || []).length !== before) {
+      tk.log(s, `Everything the characters caught in the blast put on the board is destroyed (${before - s.objects.length} piece(s)).`);
+    }
     tk.log(s, "Characters within 6 squares of the blast cannot use abilities for 1 turn.");
     return null;
   },

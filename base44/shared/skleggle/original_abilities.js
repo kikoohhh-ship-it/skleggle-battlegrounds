@@ -217,9 +217,28 @@ export const ULTIMATES_9 = {
     if (!t.target || t.target.kind !== "hero") return "You must target an enemy hero.";
     tk.consumeAbility(s, action, "ultimate");
     const a = ally.hp;
+    // Hex's team shares one pool: what is swapped is the pool's share per living
+    // character (pool ÷ characters alive), and the pool then gives that share up
+    // and takes the ally's health in its place
+    const hex = Object.values(s.heroes).find((h) => h.alive && h.playerId === t.target.playerId && h.defId === "hex");
+    if (hex) {
+      const living = Object.values(s.heroes).filter((h) => h.alive && h.playerId === t.target.playerId).length;
+      const share = Math.floor(hex.hp / Math.max(1, living));
+      const before = hex.hp;
+      ally.hp = Math.min(ally.maxHp, share);
+      hex.hp = Math.min(hex.maxHp, before - share + a);
+      tk.log(
+        s,
+        `${piece.name} uses LIFE EXCHANGE — ${ally.name}'s ${a}hp is traded for ${t.target.name}'s team share of ${share}hp (${before}hp ÷ ${living} alive). The shared pool is now ${Math.max(0, hex.hp)}hp.`
+      );
+      if (ally.hp <= 0) tk.killPiece(s, { kind: "hero", id: ally.id }, { kind: "hero", id: piece.id }, "ultimate");
+      if (hex.hp <= 0) tk.killPiece(s, { kind: "hero", id: hex.id }, { kind: "hero", id: piece.id }, "ultimate");
+      return null;
+    }
     const b = t.target.hp;
-    ally.hp = b;
-    t.target.hp = a;
+    // neither side of the exchange may be pushed above their own maximum
+    ally.hp = Math.min(ally.maxHp, b);
+    t.target.hp = Math.min(t.target.maxHp, a);
     tk.log(s, `${piece.name} uses LIFE EXCHANGE — ${ally.name} and ${t.target.name} swap health (${a}hp ⇄ ${b}hp)!`);
     if (ally.hp <= 0) tk.killPiece(s, { kind: "hero", id: ally.id }, { kind: "hero", id: piece.id }, "ultimate");
     if (t.target.hp <= 0) tk.killPiece(s, { kind: "hero", id: t.target.id }, { kind: "hero", id: piece.id }, "ultimate");

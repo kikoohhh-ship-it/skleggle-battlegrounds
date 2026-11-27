@@ -650,19 +650,8 @@ export const ABILITY_UI = {
 // hero-specific extra action buttons (passive-powered).
 // target = null fires immediately; otherwise a targeting mode is entered.
 export const EXTRAS = {
-  // Upgrade Master's Gauntlet of Advancement: hand one non-starred equipped
-  // upgrade to the whole team, once per game.
-  upgrade_master: {
-    key: "gauntlet",
-    label: () => "Gauntlet of Advancement",
-    enabled: (p, state) =>
-      !(p.flags && p.flags.gauntletUsed) &&
-      (p.upgrades || []).some((id) => {
-        const c = state.catalog.cards[id];
-        return c && !c.starred && id !== "rival" && id !== "dance_with_devil";
-      }),
-    target: null
-  },
+  // Upgrade Master's Gauntlet of Advancement is chosen when an upgrade is
+  // equipped to him, so he has no extra action button of his own.
   old_man_jenkins: {
     key: "eatVegetable",
     label: (p) => `Eat Vegetable +4 (${(p.flags && p.flags.vegetable) || 0})`,

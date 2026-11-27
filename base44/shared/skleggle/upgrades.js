@@ -212,26 +212,54 @@ export function shareableUpgrades(hero) {
   });
 }
 
-export function applySharedUpgrade(K, s, piece, cardId) {
+// Upgrade Master's Gauntlet of Advancement: the upgrade he was just given applies
+// to his whole team. The choice is made in the equip prompt, and the team-wide
+// upgrade stays in place until he receives a new one and it is switched.
+export function canShareWithTeam(s, hero, cardId) {
+  if (!hero || hero.defId !== "upgrade_master" || !canEquip(hero)) return false;
+  const card = UPGRADE_CATALOG[cardId];
+  return !!card && !isStarred(s, cardId) && !GAUNTLET_EXCLUDED.includes(cardId);
+}
+
+export function applyTeamUpgrade(K, s, piece, cardId) {
   const card = UPGRADE_CATALOG[cardId];
   if (!card) return "That upgrade is unknown.";
   piece.flags = piece.flags || {};
-  piece.flags.gauntletUsed = true;
+  const prev = piece.flags.teamUpgrade;
+  if (prev && prev !== cardId) {
+    Object.values(s.heroes).forEach((h) => {
+      if (!h.alive || h.playerId !== piece.playerId || h.id === piece.id) return;
+      const shared = (h.flags && h.flags.teamShared) || [];
+      if (!shared.includes(prev)) return;
+      h.flags.teamShared = shared.filter((c) => c !== prev);
+      const i = (h.upgrades || []).lastIndexOf(prev);
+      if (i !== -1) h.upgrades.splice(i, 1);
+      h.flags.extraSlots = Math.max(0, (h.flags.extraSlots || 0) - 1);
+      K.log(s, `"${cardName(prev)}" no longer applies to ${h.name}.`);
+    });
+  }
+  piece.flags.teamUpgrade = cardId;
   let granted = 0;
   Object.values(s.heroes).forEach((h) => {
-    if (!h.alive || h.playerId !== piece.playerId || hasUpgrade(h, cardId) || !canEquip(h)) return;
+    if (!h.alive || h.playerId !== piece.playerId || h.id === piece.id || hasUpgrade(h, cardId) || !canEquip(h)) return;
     h.flags = h.flags || {};
     h.upgrades.push(cardId);
     // the shared copy rides along outside the hero's own slots
     h.flags.extraSlots = (h.flags.extraSlots || 0) + 1;
+    h.flags.teamShared = (h.flags.teamShared || []).concat([cardId]);
     applyEquipEffect(K, s, h, cardId);
     granted++;
   });
   K.log(
     s,
-    `${piece.name}'s Gauntlet of Advancement grants "${card.name}" to ${granted} teammate${granted === 1 ? "" : "s"} — it takes no upgrade slot.`
+    `${piece.name}'s Gauntlet of Advancement applies "${card.name}" to the whole team${granted ? ` (${granted} teammate${granted === 1 ? "" : "s"})` : ""} — it takes no upgrade slot and stays until he receives a new upgrade.`
   );
   return null;
+}
+
+export function applySharedUpgrade(K, s, piece, cardId) {
+  if (!UPGRADE_CATALOG[cardId]) return "That upgrade is unknown.";
+  return applyTeamUpgrade(K, s, piece, cardId);
 }
 
 // ---------------------------------------------------------------- static modifiers
@@ -983,6 +1011,12 @@ export function equipPrompt(K, s, playerId, cardId) {
       ? `${h.name} (${upgradeCount(h)}/${slots(h)} upgrades${freeSlot(h) > 0 ? "" : " — swap one out"})`
       : `${h.name} (${(h.items || []).length}/${MAX_ITEMS} items)`
   }));
+  // Upgrade Master decides right here whether the upgrade applies to his team
+  able.forEach((h) => {
+    if (canShareWithTeam(s, h, cardId)) {
+      options.push({ key: h.id + "|team", label: `${h.name} — apply "${card.name}" to the whole team` });
+    }
+  });
   options.push({ key: "discard", label: "Send it to the discard pile" });
   s.pendingChoice = {
     type: "options",
@@ -1003,11 +1037,16 @@ export function applyEquipChoice(K, s, action) {
     K.log(s, `"${card.name}" goes to the discard pile.`);
     return null;
   }
-  const hero = s.heroes[action.choiceKey];
+  // "…|team" is Upgrade Master applying the upgrade to his whole team
+  const teamWide = typeof action.choiceKey === "string" && action.choiceKey.endsWith("|team");
+  const heroId = teamWide ? action.choiceKey.slice(0, -5) : action.choiceKey;
+  const hero = s.heroes[heroId];
   if (!hero || !hero.alive) return "That hero is gone.";
   if (!canEquip(hero)) return `${hero.name} is a zombie and cannot take upgrades or items.`;
   if (card.type === "upgrade") {
+    if (teamWide && !canShareWithTeam(s, hero, cardId)) return "That upgrade cannot be applied to the whole team.";
     giveUpgrade(K, s, hero, cardId);
+    if (teamWide) applyTeamUpgrade(K, s, hero, cardId);
   } else {
     if ((hero.items || []).length >= MAX_ITEMS) return `${hero.name} cannot carry another item.`;
     hero.items = hero.items || [];

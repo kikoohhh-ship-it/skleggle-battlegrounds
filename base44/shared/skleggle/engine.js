@@ -651,14 +651,14 @@ function killPiece(s, ref, attackerRef, sourceType) {
         p.effects = [];
         p.underground = false;
         p.zoeStreak = 0;
-        // zombies are ready to act immediately
-        p.actionsLeft = 4;
-        p.basicAttackUsed = false;
-        p.punchUsed = false;
-        p.tacticalUsed = false;
-        p.ultimateUsed = false;
+        // a freshly risen zombie cannot act until its new team's next turn
+        p.actionsLeft = 0;
+        p.basicAttackUsed = true;
+        p.punchUsed = true;
+        p.tacticalUsed = true;
+        p.ultimateUsed = true;
         p.flags.guardianId = null;
-        log(s, `${p.name} has been slain by ${shank.name}'s team... and RISES AS A ZOMBIE under their banner! 10 HP, 4 actions per turn, abilities and tokens kept — no upgrades or items.`);
+        log(s, `${p.name} has been slain by ${shank.name}'s team... and RISES AS A ZOMBIE under their banner! 10 HP, 4 actions per turn from their next turn on, abilities and tokens kept — no upgrades or items.`);
         return;
       }
       log(s, `Shank's team is at the 4-controllable-character cap — ${p.name} stays dead.`);
@@ -882,6 +882,11 @@ function oakleyHit(s, oakley, target) {
 // auras that react to any character arriving on a new square
 function checkAuras(s, piece) {
   if (!piece.alive || !piece.pos) return;
+  // Oakley's own aura bites every enemy he closes within range of during his turn
+  if (piece.kind === "hero" && piece.defId === "oakley") {
+    allPieces(s).forEach((q) => oakleyHit(s, piece, q));
+    if (!piece.alive || !piece.pos) return;
+  }
   Object.values(s.heroes).forEach((o) => {
     if (o.alive && o.pos && o.defId === "oakley" && o.playerId !== piece.playerId) oakleyHit(s, o, piece);
   });
@@ -2273,6 +2278,23 @@ function doEndTurn(s, action) {
       if (isAliveRef(s, { kind: p.kind, id: p.id })) p.zoeStreak = (p.zoeStreak || 0) + 1;
     } else {
       p.zoeStreak = 0;
+    }
+  });
+  // placed objects burn too: Oakley's flowers and Hex's totem take ZOE damage
+  (s.objects || []).forEach((o) => {
+    if (o.hp == null || o.x == null || o.y == null || o.playerId !== player.id) return;
+    if (!isZoeSquare(s, o.x, o.y)) {
+      o.zoeStreak = 0;
+      return;
+    }
+    const dmg = 5 * Math.pow(2, o.zoeStreak || 0);
+    o.hp -= dmg;
+    if (o.hp <= 0) {
+      s.objects = s.objects.filter((q) => q.id !== o.id);
+      log(s, `The ${o.type} at (${o.x}, ${o.y}) is destroyed by the Zone of Extinction!`);
+    } else {
+      o.zoeStreak = (o.zoeStreak || 0) + 1;
+      log(s, `The ${o.type} at (${o.x}, ${o.y}) takes ${dmg} damage from the Zone of Extinction (${o.hp}hp left).`);
     }
   });
   // advance to the next player who is still in the game

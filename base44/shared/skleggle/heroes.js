@@ -16,7 +16,7 @@ export const HEROES = [
     armor: 0,
     passive: {
       name: "Gauntlet of Advancement",
-      text: "Apply one of his equipped upgrades to the whole team. Cannot be a starred upgrade."
+      text: "Whenever he is given an upgrade, choose whether it applies to his whole team. It stays team-wide until he is given a new upgrade, and only a newly drawn upgrade can switch it. Starred upgrades can never be applied to the team."
     },
     tactical: {
       name: "Gambler's Fortune",
