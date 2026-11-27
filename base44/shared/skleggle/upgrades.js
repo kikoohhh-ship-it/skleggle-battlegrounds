@@ -204,14 +204,6 @@ export function nearBuilding(s, pos) {
 // charges its holder health.
 const GAUNTLET_EXCLUDED = ["rival", "dance_with_devil"];
 
-export function shareableUpgrades(hero) {
-  if (!canEquip(hero)) return [];
-  return (hero && hero.upgrades ? hero.upgrades : []).filter((id) => {
-    const c = UPGRADE_CATALOG[id];
-    return c && !c.starred && !GAUNTLET_EXCLUDED.includes(id);
-  });
-}
-
 // Upgrade Master's Gauntlet of Advancement: the upgrade he was just given applies
 // to his whole team. The choice is made in the equip prompt, and the team-wide
 // upgrade stays in place until he receives a new one and it is switched.
@@ -255,11 +247,6 @@ export function applyTeamUpgrade(K, s, piece, cardId) {
     `${piece.name}'s Gauntlet of Advancement applies "${card.name}" to the whole team${granted ? ` (${granted} teammate${granted === 1 ? "" : "s"})` : ""} — it takes no upgrade slot and stays until he receives a new upgrade.`
   );
   return null;
-}
-
-export function applySharedUpgrade(K, s, piece, cardId) {
-  if (!UPGRADE_CATALOG[cardId]) return "That upgrade is unknown.";
-  return applyTeamUpgrade(K, s, piece, cardId);
 }
 
 // ---------------------------------------------------------------- static modifiers
@@ -1013,15 +1000,20 @@ export function equipPrompt(K, s, playerId, cardId) {
   }));
   // Upgrade Master decides right here whether the upgrade applies to his team
   able.forEach((h) => {
-    if (canShareWithTeam(s, h, cardId)) {
-      options.push({ key: h.id + "|team", label: `${h.name} — apply "${card.name}" to the whole team` });
-    }
+    if (!canShareWithTeam(s, h, cardId)) return;
+    const prev = h.flags && h.flags.teamUpgrade;
+    const swap = prev && prev !== cardId ? ` — replaces "${cardName(prev)}" team-wide` : "";
+    options.push({ key: h.id + "|team", label: `${h.name} — apply "${card.name}" to the whole team${swap}` });
   });
   options.push({ key: "discard", label: "Send it to the discard pile" });
+  let prompt = `${card.name} — ${card.text} Who takes it?`;
+  if (isUpgrade && able.some((h) => h.defId === "upgrade_master") && isStarred(s, cardId)) {
+    prompt += " A starred upgrade can never be applied to Upgrade Master's whole team.";
+  }
   s.pendingChoice = {
     type: "options",
     playerId,
-    prompt: `${card.name} — ${card.text} Who takes it?`,
+    prompt,
     options,
     meta: { about: "equip", cardId }
   };
