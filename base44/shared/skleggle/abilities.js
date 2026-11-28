@@ -294,14 +294,14 @@ export const NEW_TACTICALS = {
     return null;
   },
   oakley: (tk, s, action, piece) => {
+    const pos = action.pos;
+    if (!pos) return "Pick a square within 1 space of Oakley to plant the flower.";
+    if (!tk.inBounds(pos.x, pos.y)) return "That square is off the board.";
+    if (tk.cheb(pos, piece.pos) > 1) return "The flower must be planted within 1 space of Oakley.";
+    if (tk.buildingAt(s, pos.x, pos.y) || tk.wallRecordAt(s, pos.x, pos.y)) return "You cannot plant a flower on a building or wall.";
     tk.consumeAbility(s, action, "tactical");
-    const spot = tk.randomFreeNear(s, piece.pos, 1);
-    if (!spot) {
-      tk.log(s, "No free square next to Oakley — no flower is planted.");
-      return null;
-    }
-    s.objects.push({ id: "o" + s.nextId++, type: "flower", playerId: piece.playerId, ownerId: piece.id, x: spot.x, y: spot.y, hp: 3 });
-    tk.log(s, `${piece.name} plants a flower at (${spot.x}, ${spot.y}) — his team heals +1 HP per flower at the start of their turns.`);
+    s.objects.push({ id: "o" + s.nextId++, type: "flower", playerId: piece.playerId, ownerId: piece.id, x: pos.x, y: pos.y, hp: 3 });
+    tk.log(s, `${piece.name} plants a flower at (${pos.x}, ${pos.y}) — his team heals +1 HP per flower at the start of their turns.`);
     return null;
   },
   hex: (tk, s, action, piece) => {

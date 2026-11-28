@@ -67,6 +67,8 @@ export function losBlocked(s, from, to, ignoreTerrain) {
   let err = dx - dy;
   while (!(x0 === x1 && y0 === y1)) {
     const e2 = 2 * err;
+    const px = x0;
+    const py = y0;
     if (e2 > -dy) {
       err -= dy;
       x0 += sx;
@@ -75,6 +77,9 @@ export function losBlocked(s, from, to, ignoreTerrain) {
       err += dx;
       y0 += sy;
     }
+    // a diagonal step squeezes through the corner shared by the two squares
+    // either side of it: two buildings meeting at that corner close the gap
+    if (!ignoreTerrain && x0 !== px && y0 !== py && buildingAt(s, px + sx, py) && buildingAt(s, px, py + sy)) return true;
     if (x0 === x1 && y0 === y1) break;
     if (!ignoreTerrain && (buildingAt(s, x0, y0) || wallRecordAt(s, x0, y0))) return true;
   }

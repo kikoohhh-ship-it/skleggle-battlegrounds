@@ -339,6 +339,8 @@ export function losBlocked(state, from, to, ignoreTerrain) {
   let err = dx - dy;
   while (!(x0 === x1 && y0 === y1)) {
     const e2 = 2 * err;
+    const px = x0;
+    const py = y0;
     if (e2 > -dy) {
       err -= dy;
       x0 += sx;
@@ -347,6 +349,9 @@ export function losBlocked(state, from, to, ignoreTerrain) {
       err += dx;
       y0 += sy;
     }
+    // a diagonal step squeezes through the corner shared by the two squares
+    // either side of it: two buildings meeting at that corner close the gap
+    if (!ignoreTerrain && x0 !== px && y0 !== py && buildingAt(state, px + sx, py) && buildingAt(state, px, py + sy)) return true;
     if (x0 === x1 && y0 === y1) break;
     if (!ignoreTerrain && (buildingAt(state, x0, y0) || wallAt(state, x0, y0))) return true;
   }
@@ -593,7 +598,10 @@ export const ABILITY_UI = {
     u: { mode: "enemy", range: 10, label: "Dice Cannon: pick a target (10R)" }
   },
   machine_whisperer: { t: null, u: null },
-  oakley: { t: null, u: null },
+  oakley: {
+    t: { mode: "pos", range: 1, label: "Plant Flower: click a square within 1 space of Oakley" },
+    u: null
+  },
   hex: {
     t: { mode: "pos", range: 1, label: "Totem: place it within 1 space of Hex" },
     u: { mode: "enemy", range: 999, label: "Possession: pick any enemy hero anywhere and act 4 times as them" }
