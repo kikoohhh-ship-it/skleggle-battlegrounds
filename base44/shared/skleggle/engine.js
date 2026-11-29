@@ -1540,10 +1540,8 @@ function doResolvePos(s, action) {
     const steps = [];
     while ((cx !== pos.x || cy !== pos.y) && steps.length < pp.budget) {
       const lock = (hero.effects || []).find((e) => e.kind === "zoneLock");
-      const step =
-        Math.abs(pos.x - cx) >= Math.abs(pos.y - cy)
-          ? { x: cx + Math.sign(pos.x - cx), y: cy }
-          : { x: cx, y: cy + Math.sign(pos.y - cy) };
+      // diagonals count as one square, so he covers his full movement
+      const step = { x: cx + Math.sign(pos.x - cx), y: cy + Math.sign(pos.y - cy) };
       if (lock && zoneAt(step.x, step.y) !== lock.zone) return `${hero.name} is locked in Zone ${lock.zone}.`;
       if (!inBounds(step.x, step.y) || buildingAt(s, step.x, step.y) || wallRecordAt(s, step.x, step.y)) {
         return "A building or wall blocks that square.";
