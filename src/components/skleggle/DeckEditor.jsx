@@ -140,7 +140,7 @@ export default function DeckEditor({ token }) {
       </div>
 
       {!loading && zoeCard && (
-        <div className="flex flex-wrap items-center gap-2 rounded-lg border-2 border-[#7D684A] bg-[#E8E3D3] px-3 py-2">
+        <div className="flex flex-wrap items-center gap-2 rounded-lg border-2 border-[hsl(var(--theme-muted-border-1))] bg-[hsl(var(--theme-card-background-2))] px-3 py-2">
           <span className="text-xs font-bold text-black/80">Zone of Extinction cards in the deck</span>
           <Input
             type="number"
@@ -156,14 +156,14 @@ export default function DeckEditor({ token }) {
           <span className="text-[10px] text-black/60">0–12</span>
           <Button
             size="sm"
-            className="h-7 text-xs ml-auto bg-[#8B4513] hover:bg-[#7a3c10]"
+            className="h-7 text-xs ml-auto bg-[hsl(var(--theme-primary-background-1))] hover:bg-[hsl(var(--theme-accent-foreground-background-1))]"
             disabled={busyId === "zoe" || String(zoeSaved) === String(zoeCount)}
             onClick={saveZoeCount}
           >
             Save
           </Button>
           {!zoeCard.included && (
-            <span className="text-[10px] font-bold text-[#B45309]">Card is removed from the deck below, so no ZOEs will be used.</span>
+            <span className="text-[10px] font-bold text-[hsl(var(--theme-destructive-text-1))]">Card is removed from the deck below, so no ZOEs will be used.</span>
           )}
         </div>
       )}
