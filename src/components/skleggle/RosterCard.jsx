@@ -8,7 +8,7 @@ import { initials } from "@/lib/skleggle";
 function Num({ icon: Icon, label, value, onChange }) {
   return (
     <label className="flex items-center gap-1 text-[11px] font-semibold text-black/80">
-      <Icon className="w-3 h-3 text-[#3C5885]" />
+      <Icon className="w-3 h-3 text-[hsl(var(--theme-secondary-text-1))]" />
       {label}
       <Input
         type="number"
@@ -25,9 +25,9 @@ export default function RosterCard({ hero, dirty, customised, busy, onChange, on
   const ba = hero.baDamage;
   const set = (patch) => onChange(patch);
   return (
-    <div className="rounded-xl border-2 border-[#7D684A] bg-[#E8E3D3] overflow-hidden">
-      <div className="flex items-center gap-2 px-2 py-1.5 bg-[#B89C6F]">
-        <div className="w-8 h-8 rounded overflow-hidden bg-[#8B7355] shrink-0">
+    <div className="rounded-xl border-2 border-[hsl(var(--theme-muted-border-1))] bg-[hsl(var(--theme-card-background-2))] overflow-hidden">
+      <div className="flex items-center gap-2 px-2 py-1.5 bg-[hsl(var(--theme-border-background-2))]">
+        <div className="w-8 h-8 rounded overflow-hidden bg-[hsl(var(--theme-muted-background-7))] shrink-0">
           {hero.art ? (
             <Image src={hero.art} alt={hero.name} className="w-full h-full object-cover object-top" />
           ) : (
@@ -36,9 +36,9 @@ export default function RosterCard({ hero, dirty, customised, busy, onChange, on
         </div>
         <div className="min-w-0 flex-1">
           <div className="font-serif font-black text-black text-sm truncate">{hero.name}</div>
-          {customised && <div className="text-[9px] font-bold text-[#7B4E8C] uppercase tracking-wide">customised</div>}
+          {customised && <div className="text-[9px] font-bold text-[hsl(var(--theme-accent-text-3))] uppercase tracking-wide">customised</div>}
         </div>
-        {dirty && <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-[#B45309] text-white">unsaved</span>}
+        {dirty && <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-[hsl(var(--theme-destructive-background-1))] text-white">unsaved</span>}
       </div>
 
       <div className="p-2 space-y-2">
@@ -49,7 +49,7 @@ export default function RosterCard({ hero, dirty, customised, busy, onChange, on
         </div>
 
         <div className="flex items-center gap-1.5 flex-wrap text-[11px] font-semibold text-black/80">
-          <Swords className="w-3 h-3 text-[#3C5885]" />
+          <Swords className="w-3 h-3 text-[hsl(var(--theme-secondary-text-1))]" />
           BA
           <select
             value={ba.type}
