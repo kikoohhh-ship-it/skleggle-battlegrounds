@@ -11,10 +11,10 @@ const baText = (b) => {
 };
 
 const Chip = ({ Icon, label, value }) => (
-  <span className="flex items-center gap-1 rounded border border-[#7D684A] bg-[#C8B58F] px-1.5 py-0.5">
-    {Icon && <Icon className="w-3 h-3 text-[#5D4037]" />}
+  <span className="flex items-center gap-1 rounded border border-[hsl(var(--theme-muted-border-1))] bg-[hsl(var(--theme-muted-background-4))] px-1.5 py-0.5">
+    {Icon && <Icon className="w-3 h-3 text-[hsl(var(--theme-foreground-text-3))]" />}
     <span className="text-[11px] font-bold text-black">{value}</span>
-    <span className="text-[9px] uppercase tracking-wide text-[#5D4037]">{label}</span>
+    <span className="text-[9px] uppercase tracking-wide text-[hsl(var(--theme-foreground-text-3))]">{label}</span>
   </span>
 );
 
@@ -22,10 +22,10 @@ const Ability = ({ Icon, tag, name, cooldown, text, tone }) => (
   <div className="rounded border border-[#7D684A]/40 bg-white/50 p-2">
     <div className="flex items-baseline gap-1.5">
       <Icon className={"w-3.5 h-3.5 shrink-0 " + tone} />
-      <span className="text-[9px] font-black uppercase tracking-wider text-[#7D684A]">{tag}</span>
+      <span className="text-[9px] font-black uppercase tracking-wider text-[hsl(var(--theme-muted-text-1))]">{tag}</span>
       <span className="font-serif font-bold text-[13px] text-black leading-tight">{name}</span>
       {cooldown != null && (
-        <span className="ml-auto shrink-0 text-[9px] font-bold text-[#5D4037]">CD {cooldown}</span>
+        <span className="ml-auto shrink-0 text-[9px] font-bold text-[hsl(var(--theme-foreground-text-3))]">CD {cooldown}</span>
       )}
     </div>
     <p className="mt-1 text-[11px] leading-snug text-black/75">{text}</p>
@@ -38,8 +38,8 @@ export default function CharacterCard({ def }) {
   const art = heroArt(def);
   const summons = def.summons || [];
   return (
-    <article className="flex flex-col overflow-hidden rounded-xl border-2 border-[#7D684A] bg-[#E8E3D3] shadow-md">
-      <div className="relative flex h-52 items-center justify-center bg-gradient-to-b from-[#C8B58F] to-[#A98F63] p-2">
+    <article className="flex flex-col overflow-hidden rounded-xl border-2 border-[hsl(var(--theme-muted-border-1))] bg-[hsl(var(--theme-card-background-2))] shadow-md">
+      <div className="relative flex h-52 items-center justify-center bg-gradient-to-b from-[color-mix(in_srgb,hsl(var(--theme-muted-background-4))_100%,transparent)] to-[color-mix(in_srgb,hsl(var(--theme-muted-background-5))_100%,transparent)] p-2">
         {art ? (
           <Image
             src={art}
@@ -53,7 +53,7 @@ export default function CharacterCard({ def }) {
         )}
       </div>
 
-      <div className="bg-[#8B4513] px-3 py-1.5">
+      <div className="bg-[hsl(var(--theme-primary-background-1))] px-3 py-1.5">
         <h3 className="truncate font-serif text-lg font-black text-white">{def.name}</h3>
       </div>
 
@@ -73,10 +73,10 @@ export default function CharacterCard({ def }) {
         </div>
 
         {summons.length > 0 && (
-          <div className="mt-auto space-y-1.5 rounded border border-[#7D684A]/40 bg-[#D9D0BA] p-2">
+          <div className="mt-auto space-y-1.5 rounded border border-[#7D684A]/40 bg-[hsl(var(--theme-muted-background-6))] p-2">
             <div className="flex items-center gap-1">
-              <PawPrint className="w-3.5 h-3.5 text-[#5D4037]" />
-              <span className="text-[9px] font-black uppercase tracking-wider text-[#5D4037]">
+              <PawPrint className="w-3.5 h-3.5 text-[hsl(var(--theme-foreground-text-3))]" />
+              <span className="text-[9px] font-black uppercase tracking-wider text-[hsl(var(--theme-foreground-text-3))]">
                 Summons
               </span>
             </div>
@@ -84,7 +84,7 @@ export default function CharacterCard({ def }) {
               <div key={m.key} className="rounded bg-white/60 p-1.5">
                 <div className="flex flex-wrap items-baseline gap-x-2">
                   <span className="font-serif text-[13px] font-bold text-black">{m.name}</span>
-                  {m.limit && <span className="text-[9px] font-bold uppercase tracking-wide text-[#8B4513]">{m.limit}</span>}
+                  {m.limit && <span className="text-[9px] font-bold uppercase tracking-wide text-[hsl(var(--theme-primary-text-1))]">{m.limit}</span>}
                 </div>
                 <div className="mt-1 flex flex-wrap gap-1">
                   <Chip Icon={Heart} label="hp" value={m.hp} />
