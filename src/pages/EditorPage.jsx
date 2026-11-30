@@ -25,10 +25,10 @@ export default function EditorPage() {
   return (
     <div className="max-w-[1500px] mx-auto p-4 lg:p-6 space-y-4">
       <div className="flex items-center gap-3 flex-wrap">
-        <Link to="/" className="inline-flex items-center gap-1 text-sm font-semibold text-[#3C5885] hover:underline">
+        <Link to="/" className="inline-flex items-center gap-1 text-sm font-semibold text-[hsl(var(--theme-secondary-text-1))] hover:underline">
           <ArrowLeft className="w-4 h-4" /> Back
         </Link>
-        <h1 className="font-serif font-black text-2xl text-[#8B4513]">Editor</h1>
+        <h1 className="font-serif font-black text-2xl text-[hsl(var(--theme-primary-text-1))]">Editor</h1>
         <Button size="sm" variant="outline" className="ml-auto h-7 text-xs gap-1" onClick={lock}>
           <Unlock className="w-3 h-3" /> Lock
         </Button>
