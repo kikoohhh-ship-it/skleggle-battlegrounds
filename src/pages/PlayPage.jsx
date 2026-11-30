@@ -145,7 +145,7 @@ export default function PlayPage() {
             placeholder="Your team name"
             maxLength={24}
           />
-          <Button onClick={join} disabled={busy} className="w-full h-11 font-bold bg-[hsl(var(--theme-secondary-background-2))] hover:bg-[#2E4468]">
+          <Button onClick={join} disabled={busy} className="w-full h-11 font-bold bg-[hsl(var(--theme-secondary-background-2))] hover:bg-[hsl(var(--theme-primary-background-2))]">
             {busy ? "Joining…" : "Join lobby →"}
           </Button>
         </div>
