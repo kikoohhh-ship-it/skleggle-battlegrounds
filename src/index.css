@@ -134,3 +134,8 @@
     --theme-accent-text-3: 283.548387 28.440367% 42.745098%;
     --theme-accent-text-4: 262.122905 83.255814% 57.843137%;
 }
+
+:root {
+    --theme-muted-background-8: 25.000000 5.263158% 44.705882%;
+    --theme-primary-background-2: 217.241379 38.666667% 29.411765%;
+}
