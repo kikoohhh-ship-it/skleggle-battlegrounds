@@ -11,8 +11,8 @@ export default function Home() {
         <div className="w-full max-w-3xl space-y-10 text-center">
           <header className="space-y-3">
             <div className="flex items-center justify-center gap-3">
-              <Swords className="w-10 h-10 text-[#8B4513]" />
-              <h1 className="font-serif font-black text-4xl lg:text-5xl text-[#8B4513]">Skleggle Battlegrounds</h1>
+              <Swords className="w-10 h-10 text-[hsl(var(--theme-primary-text-1))]" />
+              <h1 className="font-serif font-black text-4xl lg:text-5xl text-[hsl(var(--theme-primary-text-1))]">Skleggle Battlegrounds</h1>
             </div>
             <p className="text-muted-foreground max-w-xl mx-auto">A hero-based battle royale board game. Draft your team, master their abilities, and be the last one standing.
 
@@ -22,7 +22,7 @@ export default function Home() {
           <div className="grid sm:grid-cols-3 gap-4">
             <Link
               to="/play"
-              className="group rounded-2xl border-2 border-[#8B4513] bg-[#8B4513] text-white p-8 flex flex-col items-center gap-3 shadow-lg hover:bg-[#6B4226] transition-colors">
+              className="group rounded-2xl border-2 border-[hsl(var(--theme-primary-border-1))] bg-[hsl(var(--theme-primary-background-1))] text-white p-8 flex flex-col items-center gap-3 shadow-lg hover:bg-[hsl(var(--theme-secondary-foreground-background-1))] transition-colors">
               
               <Play className="w-10 h-10" />
               <span className="font-serif font-black text-2xl">Play a game</span>
@@ -31,19 +31,19 @@ export default function Home() {
 
             <Link
               to="/characters"
-              className="group rounded-2xl border-2 border-[#8B4513] bg-card p-8 flex flex-col items-center gap-3 shadow-sm hover:bg-[#8B4513]/5 transition-colors">
+              className="group rounded-2xl border-2 border-[hsl(var(--theme-primary-border-1))] bg-card p-8 flex flex-col items-center gap-3 shadow-sm hover:bg-[#8B4513]/5 transition-colors">
               
-              <Users className="w-10 h-10 text-[#8B4513]" />
-              <span className="font-serif font-black text-2xl text-[#8B4513]">Characters</span>
+              <Users className="w-10 h-10 text-[hsl(var(--theme-primary-text-1))]" />
+              <span className="font-serif font-black text-2xl text-[hsl(var(--theme-primary-text-1))]">Characters</span>
               <span className="text-sm text-muted-foreground">Sprites, stats and every ability</span>
             </Link>
 
             <Link
               to="/editor"
-              className="group rounded-2xl border-2 border-[#8B4513] bg-card p-8 flex flex-col items-center gap-3 shadow-sm hover:bg-[#8B4513]/5 transition-colors">
+              className="group rounded-2xl border-2 border-[hsl(var(--theme-primary-border-1))] bg-card p-8 flex flex-col items-center gap-3 shadow-sm hover:bg-[#8B4513]/5 transition-colors">
               
-              <Hammer className="w-10 h-10 text-[#8B4513]" />
-              <span className="font-serif font-black text-2xl text-[#8B4513]">Editor</span>
+              <Hammer className="w-10 h-10 text-[hsl(var(--theme-primary-text-1))]" />
+              <span className="font-serif font-black text-2xl text-[hsl(var(--theme-primary-text-1))]">Editor</span>
               <span className="text-sm text-muted-foreground">Characters, stats and the card deck</span>
             </Link>
           </div>
