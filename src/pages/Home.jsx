@@ -14,16 +14,16 @@ export default function Home() {
               <Swords className="w-10 h-10 text-[#8B4513]" />
               <h1 className="font-serif font-black text-4xl lg:text-5xl text-[#8B4513]">Skleggle Battlegrounds</h1>
             </div>
-            <p className="text-muted-foreground max-w-xl mx-auto">
-              A hero-based tactical battle royale. Draft your team, master their abilities, and be the last one standing.
+            <p className="text-muted-foreground max-w-xl mx-auto">A hero-based battle royale board game. Draft your team, master their abilities, and be the last one standing.
+
             </p>
           </header>
 
           <div className="grid sm:grid-cols-3 gap-4">
             <Link
               to="/play"
-              className="group rounded-2xl border-2 border-[#8B4513] bg-[#8B4513] text-white p-8 flex flex-col items-center gap-3 shadow-lg hover:bg-[#6B4226] transition-colors"
-            >
+              className="group rounded-2xl border-2 border-[#8B4513] bg-[#8B4513] text-white p-8 flex flex-col items-center gap-3 shadow-lg hover:bg-[#6B4226] transition-colors">
+              
               <Play className="w-10 h-10" />
               <span className="font-serif font-black text-2xl">Play a game</span>
               <span className="text-sm text-white/80">Host a lobby or join with a code</span>
@@ -31,8 +31,8 @@ export default function Home() {
 
             <Link
               to="/characters"
-              className="group rounded-2xl border-2 border-[#8B4513] bg-card p-8 flex flex-col items-center gap-3 shadow-sm hover:bg-[#8B4513]/5 transition-colors"
-            >
+              className="group rounded-2xl border-2 border-[#8B4513] bg-card p-8 flex flex-col items-center gap-3 shadow-sm hover:bg-[#8B4513]/5 transition-colors">
+              
               <Users className="w-10 h-10 text-[#8B4513]" />
               <span className="font-serif font-black text-2xl text-[#8B4513]">Characters</span>
               <span className="text-sm text-muted-foreground">Sprites, stats and every ability</span>
@@ -40,8 +40,8 @@ export default function Home() {
 
             <Link
               to="/editor"
-              className="group rounded-2xl border-2 border-[#8B4513] bg-card p-8 flex flex-col items-center gap-3 shadow-sm hover:bg-[#8B4513]/5 transition-colors"
-            >
+              className="group rounded-2xl border-2 border-[#8B4513] bg-card p-8 flex flex-col items-center gap-3 shadow-sm hover:bg-[#8B4513]/5 transition-colors">
+              
               <Hammer className="w-10 h-10 text-[#8B4513]" />
               <span className="font-serif font-black text-2xl text-[#8B4513]">Editor</span>
               <span className="text-sm text-muted-foreground">Characters, stats and the card deck</span>
@@ -49,6 +49,6 @@ export default function Home() {
           </div>
         </div>
       </div>
-    </div>
-  );
+    </div>);
+
 }
