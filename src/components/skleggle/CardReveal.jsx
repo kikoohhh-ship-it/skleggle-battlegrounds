@@ -12,10 +12,10 @@ export default function CardReveal({ card, remaining, onClose, assign }) {
   return (
     <div className="fixed inset-0 z-[70] flex flex-col items-center justify-center gap-3 bg-black/75 p-4 backdrop-blur-sm">
       <div className="text-center">
-        <div className="text-[10px] font-black uppercase tracking-[.35em] text-[#DAA520]">
+        <div className="text-[10px] font-black uppercase tracking-[.35em] text-[hsl(var(--theme-border-text-1))]">
           {card.playerName ? `${card.playerName} draws` : "Card drawn"}
         </div>
-        <div className="font-serif text-lg font-black text-[#FDF6E3]">
+        <div className="font-serif text-lg font-black text-[hsl(var(--theme-foreground-text-1))]">
           {assign ? "Select who takes it" : "Card drawn"}
         </div>
       </div>
@@ -34,13 +34,13 @@ export default function CardReveal({ card, remaining, onClose, assign }) {
             variant="outline"
             disabled={assign.busy}
             onClick={() => assign.onChoose(discard.key)}
-            className="border-[#FDF6E3]/60 bg-transparent text-[#FDF6E3] hover:bg-white/10 hover:text-[#FDF6E3]"
+            className="border-[#FDF6E3]/60 bg-transparent text-[hsl(var(--theme-foreground-text-1))] hover:bg-white/10 hover:text-[hsl(var(--theme-foreground-text-1))]"
           >
             {discard.label}
           </Button>
         )}
         {!assign && (
-          <Button onClick={onClose} className="bg-[#8B4513] hover:bg-[#7a3c10]">
+          <Button onClick={onClose} className="bg-[hsl(var(--theme-primary-background-1))] hover:bg-[hsl(var(--theme-accent-foreground-background-1))]">
             {remaining > 0 ? `Next card (${remaining})` : "Continue"}
           </Button>
         )}
