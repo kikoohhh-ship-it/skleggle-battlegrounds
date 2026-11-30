@@ -13,7 +13,7 @@ export default function CharacterPanel({ state, piece, canAct, busy, mode, onSet
     <div className="space-y-1.5">
       <button
         onClick={() => setOpen((o) => !o)}
-        className="flex w-full items-center gap-2 rounded-lg border-2 border-[#7D684A] bg-[#B89C6F] px-2 py-1.5 text-left shadow"
+        className="flex w-full items-center gap-2 rounded-lg border-2 border-[hsl(var(--theme-muted-border-1))] bg-[hsl(var(--theme-border-background-2))] px-2 py-1.5 text-left shadow"
       >
         <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: team ? team.color : "#666" }} />
         <span className="truncate font-serif text-sm font-black text-black">{piece.name}</span>
@@ -29,8 +29,8 @@ export default function CharacterPanel({ state, piece, canAct, busy, mode, onSet
         <>
           <HeroCard state={state} piece={piece} />
           {canAct ? (
-            <div className="space-y-1 rounded-lg border border-[#7D684A]/60 bg-[#F5EFDF] p-1.5">
-              <div className="flex items-center gap-1 text-[10px] font-black uppercase tracking-wide text-[#7D684A]">
+            <div className="space-y-1 rounded-lg border border-[#7D684A]/60 bg-[hsl(var(--theme-card-background-3))] p-1.5">
+              <div className="flex items-center gap-1 text-[10px] font-black uppercase tracking-wide text-[hsl(var(--theme-muted-text-1))]">
                 <Swords className="h-3 w-3" /> Actions — {apLabel(piece)}
               </div>
               <ActionBar state={state} piece={piece} busy={busy} mode={mode} onSetMode={onSetMode} onAct={onAct} />
