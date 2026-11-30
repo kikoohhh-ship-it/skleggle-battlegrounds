@@ -46,7 +46,7 @@ export default function HotseatPage() {
         <Link to="/play" className="text-muted-foreground hover:text-foreground">
           <ArrowLeft className="w-5 h-5" />
         </Link>
-        <h1 className="font-serif font-black text-2xl text-[#8B4513]">Play on this device</h1>
+        <h1 className="font-serif font-black text-2xl text-[hsl(var(--theme-primary-text-1))]">Play on this device</h1>
       </div>
 
       <section className="grid lg:grid-cols-2 gap-6">
@@ -90,7 +90,7 @@ export default function HotseatPage() {
           <div className="rounded-xl border border-border bg-card p-4 space-y-3">
             <h2 className="font-serif font-bold text-lg flex items-center gap-2"><HomeIcon className="w-5 h-5" /> 2 · Start the game</h2>
             <p className="text-xs text-muted-foreground">Every turn begins with 2 cards drawn automatically.</p>
-            <Button onClick={create} disabled={busy} className="w-full font-bold text-base h-11 bg-[#8B4513] hover:bg-[#6B4226]">
+            <Button onClick={create} disabled={busy} className="w-full font-bold text-base h-11 bg-[hsl(var(--theme-primary-background-1))] hover:bg-[hsl(var(--theme-secondary-foreground-background-1))]">
               {busy ? "Setting up…" : "Create the game →"}
             </Button>
           </div>
