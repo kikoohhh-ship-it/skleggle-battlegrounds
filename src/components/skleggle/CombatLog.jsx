@@ -32,15 +32,15 @@ export default function CombatLog({ state }) {
           </button>
         ))}
       </div>
-      <div ref={ref} className="h-48 lg:h-64 overflow-y-auto rounded-lg border border-border bg-[#F5EFDF] dark:bg-card p-2 text-xs space-y-1">
-        {entries.length === 0 && <div className="text-[#7D684A] italic">Nothing here yet.</div>}
+      <div ref={ref} className="h-48 lg:h-64 overflow-y-auto rounded-lg border border-border bg-[hsl(var(--theme-card-background-3))] dark:bg-card p-2 text-xs space-y-1">
+        {entries.length === 0 && <div className="text-[hsl(var(--theme-muted-text-1))] italic">Nothing here yet.</div>}
         {entries.map((entry) => {
           const pl = entry.playerId ? state.players.find((p) => p.id === entry.playerId) : null;
           return (
             <div key={entry.i} className="flex gap-1.5">
-              <span className="text-[10px] text-[#7D684A] font-bold shrink-0 w-8">R{entry.round}</span>
+              <span className="text-[10px] text-[hsl(var(--theme-muted-text-1))] font-bold shrink-0 w-8">R{entry.round}</span>
               {pl && <span className="w-2 h-2 mt-1 rounded-full shrink-0" style={{ background: pl.color }} />}
-              <span className="text-[#2A2A2A] dark:text-foreground">{entry.text}</span>
+              <span className="text-[hsl(var(--theme-foreground-text-4))] dark:text-foreground">{entry.text}</span>
             </div>
           );
         })}
