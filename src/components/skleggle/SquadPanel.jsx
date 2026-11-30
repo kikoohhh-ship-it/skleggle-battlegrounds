@@ -1,14 +1,23 @@
 import React from "react";
-import { Users, Layers } from "lucide-react";
+import { Users } from "lucide-react";
 import PlayerList from "@/components/skleggle/PlayerList";
 import CharacterPanel from "@/components/skleggle/CharacterPanel";
+import HeroCard from "@/components/skleggle/HeroCard";
 
-// The game's side panel: the selected character plus the team standings and
-// the designer's open questions. Used docked beside the board, or as a
-// floating overlay in full screen.
-export default function SquadPanel({ state, selPiece, canActWithSel, busy, mode, onSetMode, onAct }) {
+// The game's side panel: the selected character plus the team standings. While
+// heroes are being placed it shows the card of the character about to be placed.
+// Used docked beside the board, or as a floating overlay in full screen.
+export default function SquadPanel({ state, selPiece, canActWithSel, busy, mode, onSetMode, onAct, placingHero }) {
   return (
     <div className="space-y-3">
+      {state.phase === "placement" && placingHero && (
+        <div className="space-y-1">
+          <div className="text-[10px] font-black uppercase tracking-wide text-[#3C5885]">
+            Placing — {placingHero.name}
+          </div>
+          <HeroCard key={placingHero.id} state={state} piece={placingHero} />
+        </div>
+      )}
       {selPiece && (
         <CharacterPanel
           key={selPiece.kind + selPiece.id}
@@ -32,20 +41,6 @@ export default function SquadPanel({ state, selPiece, canActWithSel, busy, mode,
         </div>
         <PlayerList state={state} />
       </div>
-      <details className="text-xs">
-        <summary className="cursor-pointer font-semibold text-[#7B4E8C]">
-          <Layers className="w-3.5 h-3.5 inline mr-1" />
-          Open questions for the designer ({state.ambiguities.length})
-        </summary>
-        <ul className="list-disc pl-4 mt-1 space-y-1 text-muted-foreground">
-          {state.ambiguities.map((a, i) => (
-            <li key={i}>{a}</li>
-          ))}
-          {(state.notes || []).map((n, i) => (
-            <li key={"n" + i}>{n}</li>
-          ))}
-        </ul>
-      </details>
     </div>
   );
 }

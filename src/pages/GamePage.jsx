@@ -848,6 +848,8 @@ export default function GamePage() {
       ? Object.values(state.heroes).filter((h) => h.playerId === placingHero.playerId && !h.pos)
       : [];
   const chosenPlaceId = (placingCandidates.find((h) => h.id === placeSel) || placingCandidates[0] || {}).id || null;
+  // the card of the character that will be placed on the next board click
+  const chosenPlaceHero = placingCandidates.find((h) => h.id === chosenPlaceId) || null;
   const winner = state.winner ? state.players.find((p) => p.id === state.winner) : null;
   // the off-board throw only appears when they can actually reach an edge
   const throwTarget = mode && mode.type === "throwDest" ? getPiece(state, { kind: mode.targetKind, id: mode.targetId }) : null;
@@ -1164,6 +1166,7 @@ export default function GamePage() {
                 mode={mode}
                 onSetMode={setAbilityMode}
                 onAct={act}
+                placingHero={chosenPlaceHero}
               />
             </div>
           )}
@@ -1181,6 +1184,7 @@ export default function GamePage() {
             mode={mode}
             onSetMode={setAbilityMode}
             onAct={act}
+            placingHero={chosenPlaceHero}
           />
         </SideOverlay>
       )}

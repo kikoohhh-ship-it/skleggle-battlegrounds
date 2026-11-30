@@ -278,6 +278,11 @@ export const NEW_TACTICALS = {
     return null;
   },
   machine_whisperer: (tk, s, action, piece) => {
+    const pos = action.pos;
+    if (!pos) return "Pick a square within 1 space of the Machine Whisperer to deploy the sentry.";
+    if (!tk.inBounds(pos.x, pos.y)) return "That square is off the board.";
+    if (tk.cheb(pos, piece.pos) > 1) return "The sentry must be deployed within 1 space of the Machine Whisperer.";
+    if (tk.buildingAt(s, pos.x, pos.y) || tk.wallRecordAt(s, pos.x, pos.y)) return "You cannot deploy the sentry on a building or wall.";
     tk.consumeAbility(s, action, "tactical");
     const old = Object.values(s.summons).find((m) => m.alive && m.ownerId === piece.id && m.summonKey === "sentry_1");
     if (old) {
@@ -285,12 +290,8 @@ export const NEW_TACTICALS = {
       old.pos = null;
       tk.log(s, "The old sentry is packed up.");
     }
-    const m = summonAdj(tk, s, piece, "sentry_1");
-    if (!m) {
-      tk.log(s, "No free square next to the Machine Whisperer — no sentry appears.");
-      return null;
-    }
-    tk.log(s, `${piece.name} deploys a Sentry 1.0 at (${m.pos.x}, ${m.pos.y}) — 15 HP, one attack a turn for 7 at range 10.`);
+    tk.summonUnit(s, piece, "sentry_1", pos);
+    tk.log(s, `${piece.name} deploys a Sentry 1.0 at (${pos.x}, ${pos.y}) — 15 HP, one attack a turn for 7 at range 10.`);
     return null;
   },
   oakley: (tk, s, action, piece) => {

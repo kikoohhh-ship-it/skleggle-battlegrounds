@@ -597,7 +597,10 @@ export const ABILITY_UI = {
     t: { mode: "pos", range: 4, previewSplash: 2, label: "Grenade: pick where it lands (4R) — 13 damage to everyone within 2 spaces" },
     u: { mode: "enemy", range: 10, label: "Dice Cannon: pick a target (10R)" }
   },
-  machine_whisperer: { t: null, u: null },
+  machine_whisperer: {
+    t: { mode: "pos", range: 1, label: "Deploy Sentry: click a square within 1 space of the Machine Whisperer" },
+    u: null
+  },
   oakley: {
     t: { mode: "pos", range: 1, label: "Plant Flower: click a square within 1 space of Oakley" },
     u: null
