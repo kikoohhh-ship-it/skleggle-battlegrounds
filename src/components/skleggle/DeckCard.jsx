@@ -14,13 +14,13 @@ export default function DeckCard({ card, dirty, busy, onToggle, onValue, onStar,
   const values = Object.entries(card.values || {});
   return (
     <div className={"rounded-xl border-2 overflow-hidden bg-[#E8E3D3] " + (card.included ? "border-[#7D684A]" : "border-dashed border-[#7D684A]/50 opacity-70")}>
-      <div className="flex items-center gap-2 px-2 py-1.5 bg-[#B89C6F]">
+      <div className="flex items-center gap-2 px-2 py-1.5 bg-[hsl(var(--theme-border-background-2))]">
         <span className={"text-[9px] font-black uppercase tracking-wide px-1.5 py-0.5 rounded " + (TYPE_STYLE[card.type] || "bg-black text-white")}>
           {card.type}
         </span>
         <span className="font-serif font-black text-black text-sm truncate flex-1">{card.name}</span>
-        {card.starred && <Star className="w-3 h-3 text-[#8B4513] fill-current" />}
-        {dirty && <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-[#B45309] text-white">unsaved</span>}
+        {card.starred && <Star className="w-3 h-3 text-[hsl(var(--theme-primary-text-1))] fill-current" />}
+        {dirty && <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-[hsl(var(--theme-destructive-background-1))] text-white">unsaved</span>}
       </div>
 
       <div className="p-2 space-y-2">
