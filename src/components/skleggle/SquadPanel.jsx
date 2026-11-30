@@ -12,7 +12,7 @@ export default function SquadPanel({ state, selPiece, canActWithSel, busy, mode,
     <div className="space-y-3">
       {state.phase === "placement" && placingHero && (
         <div className="space-y-1">
-          <div className="text-[10px] font-black uppercase tracking-wide text-[#3C5885]">
+          <div className="text-[10px] font-black uppercase tracking-wide text-[hsl(var(--theme-secondary-text-1))]">
             Placing — {placingHero.name}
           </div>
           <HeroCard key={placingHero.id} state={state} piece={placingHero} />
