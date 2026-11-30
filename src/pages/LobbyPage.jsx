@@ -102,12 +102,12 @@ export default function LobbyPage() {
         <Link to="/play" className="text-muted-foreground hover:text-foreground">
           <ArrowLeft className="w-5 h-5" />
         </Link>
-        <h1 className="font-serif font-black text-2xl text-[#8B4513]">Lobby</h1>
+        <h1 className="font-serif font-black text-2xl text-[hsl(var(--theme-primary-text-1))]">Lobby</h1>
       </div>
 
-      <div className="rounded-2xl border-2 border-[#8B4513] bg-card p-6 text-center space-y-2">
+      <div className="rounded-2xl border-2 border-[hsl(var(--theme-primary-border-1))] bg-card p-6 text-center space-y-2">
         <div className="text-sm font-semibold text-muted-foreground">Share this code</div>
-        <div className="font-mono font-black text-5xl tracking-[0.3em] text-[#8B4513]">{lobby.code}</div>
+        <div className="font-mono font-black text-5xl tracking-[0.3em] text-[hsl(var(--theme-primary-text-1))]">{lobby.code}</div>
         <Button variant="outline" size="sm" onClick={copyCode} className="mt-1">
           <Copy className="w-4 h-4 mr-1" /> Copy code
         </Button>
@@ -119,7 +119,7 @@ export default function LobbyPage() {
           <div key={p.id} className="flex items-center gap-2 rounded-lg border border-border p-2">
             <span className="w-4 h-4 rounded-full border border-black/20" style={{ background: p.color }} />
             <span className="text-sm font-semibold flex-1 truncate">{p.claimed ? p.name : "Open seat"}</span>
-            {i === 0 && <Crown className="w-4 h-4 text-[#8B4513]" />}
+            {i === 0 && <Crown className="w-4 h-4 text-[hsl(var(--theme-primary-text-1))]" />}
             {p.claimed ? (
               <span className="text-xs font-bold text-green-700 flex items-center gap-1"><Check className="w-3.5 h-3.5" /> Ready</span>
             ) : (
@@ -140,13 +140,13 @@ export default function LobbyPage() {
             placeholder="Your team name"
             maxLength={24}
           />
-          <Button onClick={joinHere} disabled={busy} className="w-full font-bold bg-[#3C5885] hover:bg-[#2E4468]">
+          <Button onClick={joinHere} disabled={busy} className="w-full font-bold bg-[hsl(var(--theme-secondary-background-2))] hover:bg-[#2E4468]">
             Join this lobby
           </Button>
         </section>
       ) : isHost ? (
         <div className="space-y-2">
-          <Button onClick={start} disabled={busy || claimed < 2} className="w-full h-11 font-bold bg-[#8B4513] hover:bg-[#6B4226]">
+          <Button onClick={start} disabled={busy || claimed < 2} className="w-full h-11 font-bold bg-[hsl(var(--theme-primary-background-1))] hover:bg-[hsl(var(--theme-secondary-foreground-background-1))]">
             {claimed < 2 ? "Waiting for another player…" : "Start the game →"}
           </Button>
           <p className="text-xs text-center text-muted-foreground">
