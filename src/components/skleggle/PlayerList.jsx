@@ -20,12 +20,12 @@ export default function PlayerList({ state }) {
             <div className="flex items-center gap-1.5 text-sm font-bold">
               <span className="w-3.5 h-3.5 rounded-full border border-black/20 inline-block" style={{ background: p.color }} />
               {p.name}
-              {isTurn && <Crown className="w-3.5 h-3.5 text-[#3C5885]" />}
+              {isTurn && <Crown className="w-3.5 h-3.5 text-[hsl(var(--theme-secondary-text-1))]" />}
               {p.eliminated && <span className="text-xs font-normal text-destructive">eliminated</span>}
             </div>
             {shared && (
               <div className="mt-1.5 flex items-center gap-1.5 text-xs">
-                <span className="w-20 truncate font-bold text-[#7C3AED]">Shared pool</span>
+                <span className="w-20 truncate font-bold text-[hsl(var(--theme-accent-text-4))]">Shared pool</span>
                 <div className="h-2 flex-1 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
                   <div
                     className="h-full rounded-full"
