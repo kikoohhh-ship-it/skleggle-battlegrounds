@@ -39,7 +39,7 @@ export default function CharactersPage() {
       <TopNav />
 
       <header className="space-y-2">
-        <h1 className="font-serif text-3xl font-black text-[#8B4513]">Characters</h1>
+        <h1 className="font-serif text-3xl font-black text-[hsl(var(--theme-primary-text-1))]">Characters</h1>
         <p className="max-w-2xl text-sm text-muted-foreground">
           Every character in the game with their stats, passive, tactical and ultimate. Characters who
           summon have their summons listed with what those summons do.
