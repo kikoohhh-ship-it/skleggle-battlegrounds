@@ -68,7 +68,7 @@ export default function PlayPage() {
         <Link to="/" className="text-muted-foreground hover:text-foreground">
           <ArrowLeft className="w-5 h-5" />
         </Link>
-        <h1 className="font-serif font-black text-2xl text-[#8B4513]">Play a game</h1>
+        <h1 className="font-serif font-black text-2xl text-[hsl(var(--theme-primary-text-1))]">Play a game</h1>
       </div>
 
       <div className="grid sm:grid-cols-2 gap-3">
@@ -79,7 +79,7 @@ export default function PlayPage() {
             (tab === "host" ? "border-[#8B4513] bg-[#8B4513]/5" : "border-border bg-card hover:border-[#8B4513]/60")
           }
         >
-          <Crown className="w-7 h-7 text-[#8B4513] mb-2" />
+          <Crown className="w-7 h-7 text-[hsl(var(--theme-primary-text-1))] mb-2" />
           <div className="font-serif font-bold text-lg">Host a game</div>
           <div className="text-sm text-muted-foreground">Create a lobby and share its code</div>
         </button>
@@ -90,7 +90,7 @@ export default function PlayPage() {
             (tab === "join" ? "border-[#3C5885] bg-[#3C5885]/5" : "border-border bg-card hover:border-[#3C5885]/60")
           }
         >
-          <LogIn className="w-7 h-7 text-[#3C5885] mb-2" />
+          <LogIn className="w-7 h-7 text-[hsl(var(--theme-secondary-text-1))] mb-2" />
           <div className="font-serif font-bold text-lg">Join a game</div>
           <div className="text-sm text-muted-foreground">Enter the code from the host</div>
         </button>
@@ -121,7 +121,7 @@ export default function PlayPage() {
             </label>
             <p className="text-xs text-muted-foreground">Every turn begins with 2 cards drawn automatically.</p>
           </div>
-          <Button onClick={host} disabled={busy} className="w-full h-11 font-bold bg-[#8B4513] hover:bg-[#6B4226]">
+          <Button onClick={host} disabled={busy} className="w-full h-11 font-bold bg-[hsl(var(--theme-primary-background-1))] hover:bg-[hsl(var(--theme-secondary-foreground-background-1))]">
             {busy ? "Creating lobby…" : "Create lobby →"}
           </Button>
         </div>
@@ -145,7 +145,7 @@ export default function PlayPage() {
             placeholder="Your team name"
             maxLength={24}
           />
-          <Button onClick={join} disabled={busy} className="w-full h-11 font-bold bg-[#3C5885] hover:bg-[#2E4468]">
+          <Button onClick={join} disabled={busy} className="w-full h-11 font-bold bg-[hsl(var(--theme-secondary-background-2))] hover:bg-[#2E4468]">
             {busy ? "Joining…" : "Join lobby →"}
           </Button>
         </div>
@@ -158,9 +158,9 @@ export default function PlayPage() {
             <Link
               key={g.gameId}
               to={"/lobby/" + g.gameId}
-              className="flex items-center gap-2 rounded-lg border border-border p-2 hover:border-[#3C5885] hover:bg-[#3C5885]/5"
+              className="flex items-center gap-2 rounded-lg border border-border p-2 hover:border-[hsl(var(--theme-secondary-border-1))] hover:bg-[#3C5885]/5"
             >
-              <span className="font-mono font-bold text-sm text-[#8B4513]">{g.code || "—"}</span>
+              <span className="font-mono font-bold text-sm text-[hsl(var(--theme-primary-text-1))]">{g.code || "—"}</span>
               <span className="text-sm flex-1 truncate">{g.name || "Your seat"}</span>
               <span className="text-xs text-muted-foreground">Open →</span>
             </Link>
@@ -170,9 +170,9 @@ export default function PlayPage() {
 
       <Link
         to="/hotseat"
-        className="flex items-center gap-2 rounded-xl border border-dashed border-border p-4 text-sm hover:border-[#8B4513] hover:bg-[#8B4513]/5"
+        className="flex items-center gap-2 rounded-xl border border-dashed border-border p-4 text-sm hover:border-[hsl(var(--theme-primary-border-1))] hover:bg-[#8B4513]/5"
       >
-        <Smartphone className="w-5 h-5 text-[#8B4513]" />
+        <Smartphone className="w-5 h-5 text-[hsl(var(--theme-primary-text-1))]" />
         <span className="font-semibold">Play on this device</span>
         <span className="text-muted-foreground">— hotseat, pass the device between players</span>
       </Link>
