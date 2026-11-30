@@ -140,7 +140,7 @@ export default function LobbyPage() {
             placeholder="Your team name"
             maxLength={24}
           />
-          <Button onClick={joinHere} disabled={busy} className="w-full font-bold bg-[hsl(var(--theme-secondary-background-2))] hover:bg-[#2E4468]">
+          <Button onClick={joinHere} disabled={busy} className="w-full font-bold bg-[hsl(var(--theme-secondary-background-2))] hover:bg-[hsl(var(--theme-primary-background-2))]">
             Join this lobby
           </Button>
         </section>
