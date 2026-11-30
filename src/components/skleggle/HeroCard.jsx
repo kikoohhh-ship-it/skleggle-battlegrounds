@@ -12,8 +12,8 @@ export default function HeroCard({ state, piece, compact }) {
   const team = state.players.find((p) => p.id === piece.playerId);
   if (!def && piece.kind === "summon") {
     return (
-      <div className="rounded-lg border-2 border-[#7D684A] bg-[#E8E3D3] p-3">
-        <div className="font-serif font-bold text-black">{piece.name} <span className="text-xs text-[#7D684A]">(summon{piece.ownerId ? " — dies with its owner" : ""})</span></div>
+      <div className="rounded-lg border-2 border-[hsl(var(--theme-muted-border-1))] bg-[hsl(var(--theme-card-background-2))] p-3">
+        <div className="font-serif font-bold text-black">{piece.name} <span className="text-xs text-[hsl(var(--theme-muted-text-1))]">(summon{piece.ownerId ? " — dies with its owner" : ""})</span></div>
         <div className="text-xs text-black/70 mt-1">
           HP {piece.hp}/{piece.maxHp} · Move {piece.movement} · BA {baLabel(piece)} · Range {piece.range} · {apLabel(piece)}
         </div>
@@ -50,16 +50,16 @@ export default function HeroCard({ state, piece, compact }) {
         })()
       : null;
   const stat = (Icon, label, value, color) => (
-    <div className="flex items-center gap-1 bg-[#C8B58F] rounded px-1.5 py-0.5 border border-[#7D684A]">
-      <Icon className="w-3 h-3 text-[#5D4037]" />
+    <div className="flex items-center gap-1 bg-[hsl(var(--theme-muted-background-4))] rounded px-1.5 py-0.5 border border-[hsl(var(--theme-muted-border-1))]">
+      <Icon className="w-3 h-3 text-[hsl(var(--theme-foreground-text-3))]" />
       <span className="text-[10px] font-bold text-black">{value}</span>
-      <span className="text-[9px] text-[#5D4037]">{label}</span>
+      <span className="text-[9px] text-[hsl(var(--theme-foreground-text-3))]">{label}</span>
     </div>
   );
   return (
-    <div className="rounded-lg overflow-hidden border-2 border-[#7D684A] bg-[#B89C6F] shadow-lg">
-      <div className="bg-[#E8E3D3] m-1 rounded border border-[#7D684A]/60">
-        <div className="flex items-center justify-between px-2 py-1 bg-[#B89C6F]">
+    <div className="rounded-lg overflow-hidden border-2 border-[hsl(var(--theme-muted-border-1))] bg-[hsl(var(--theme-border-background-2))] shadow-lg">
+      <div className="bg-[hsl(var(--theme-card-background-2))] m-1 rounded border border-[#7D684A]/60">
+        <div className="flex items-center justify-between px-2 py-1 bg-[hsl(var(--theme-border-background-2))]">
           <span className="font-serif font-black text-black text-sm">{def.name}</span>
           <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full text-white" style={{ background: team ? team.color : "#666" }}>
             {team ? team.name : "—"}
@@ -98,27 +98,27 @@ export default function HeroCard({ state, piece, compact }) {
         </div>
         <div className="px-2 pb-2 space-y-1.5 text-[11px] text-black">
           <div>
-            <span className="font-serif font-bold text-[#3C5885]">(P) {def.passive.name}:</span>{" "}
+            <span className="font-serif font-bold text-[hsl(var(--theme-secondary-text-1))]">(P) {def.passive.name}:</span>{" "}
             <span className="text-black/85">{def.passive.text}</span>
           </div>
           <div>
-            <span className="font-serif font-bold text-[#7B4E8C]">(T) {def.tactical.name}:</span>{" "}
+            <span className="font-serif font-bold text-[hsl(var(--theme-accent-text-3))]">(T) {def.tactical.name}:</span>{" "}
             <span className="text-black/85">{def.tactical.text}</span>{" "}
-            <span className="font-bold text-[#3C5885]">CD {def.tactical.cooldown}</span>
+            <span className="font-bold text-[hsl(var(--theme-secondary-text-1))]">CD {def.tactical.cooldown}</span>
           </div>
           <div>
-            <span className="font-serif font-bold text-[#3C5885]">(U) {def.ultimate.name}:</span>{" "}
+            <span className="font-serif font-bold text-[hsl(var(--theme-secondary-text-1))]">(U) {def.ultimate.name}:</span>{" "}
             <span className="text-black/85">{def.ultimate.text}</span>{" "}
-            <span className="font-bold text-[#3C5885]">{def.ultimate.cooldown === 1 && def.ultimate.cap === null ? "always available" : "CD " + def.ultimate.cooldown}</span>
+            <span className="font-bold text-[hsl(var(--theme-secondary-text-1))]">{def.ultimate.cooldown === 1 && def.ultimate.cap === null ? "always available" : "CD " + def.ultimate.cooldown}</span>
           </div>
           {(piece.effects || []).filter((e) => e.kind === "ba").length > 0 && (
-            <div className="flex items-center gap-1 text-[#B45309] font-semibold">
+            <div className="flex items-center gap-1 text-[hsl(var(--theme-destructive-text-1))] font-semibold">
               <Sparkles className="w-3 h-3" />
               {`+${piece.effects.filter((e) => e.kind === "ba").reduce((a, e) => a + e.value, 0)} BA bonus (permanent bonuses included)`}
             </div>
           )}
           {henryInfo && (
-            <div className="text-[#B45309] font-semibold border-t border-[#7D684A]/30 pt-1">{henryInfo}</div>
+            <div className="text-[hsl(var(--theme-destructive-text-1))] font-semibold border-t border-[#7D684A]/30 pt-1">{henryInfo}</div>
           )}
           {(piece.upgrades || []).includes("rival") && (
             <div className="text-fuchsia-800 font-semibold border-t border-[#7D684A]/30 pt-1">
@@ -126,21 +126,21 @@ export default function HeroCard({ state, piece, compact }) {
             </div>
           )}
           {piece.defId === "upgrade_master" && (piece.flags || {}).teamUpgrade && (
-            <div className="text-[#B45309] font-semibold border-t border-[#7D684A]/30 pt-1">
+            <div className="text-[hsl(var(--theme-destructive-text-1))] font-semibold border-t border-[#7D684A]/30 pt-1">
               {`Gauntlet of Advancement — "${upgradeName(piece.flags.teamUpgrade)}" applies to the whole team.`}
             </div>
           )}
           {(piece.upgrades || []).length > 0 && (
             <div className="flex flex-wrap gap-1">
               {piece.upgrades.map((u) => (
-                <span key={u} className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-[#7D684A] text-white" title={[(state.catalog.cards[u] || {}).name, (state.catalog.cards[u] || {}).text].filter(Boolean).join(" — ")}>
+                <span key={u} className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-[hsl(var(--theme-muted-background-3))] text-white" title={[(state.catalog.cards[u] || {}).name, (state.catalog.cards[u] || {}).text].filter(Boolean).join(" — ")}>
                   {upgradeName(u)}
                 </span>
               ))}
             </div>
           )}
           {(piece.upgrades || []).length > 0 && (
-            <details className="text-[10px] text-[#5D4037]">
+            <details className="text-[10px] text-[hsl(var(--theme-foreground-text-3))]">
               <summary className="cursor-pointer font-semibold">Upgrade details</summary>
               <ul className="list-disc pl-4 mt-0.5 space-y-0.5 text-black/75">
                 {piece.upgrades.map((u) => {
@@ -158,7 +158,7 @@ export default function HeroCard({ state, piece, compact }) {
           {(piece.items || []).length > 0 && (
             <div className="flex flex-wrap gap-1">
               {piece.items.map((it, i) => (
-                <span key={it + i} className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-[#3C5885] text-white" title={[(state.catalog.cards[it] || {}).name, (state.catalog.cards[it] || {}).text].filter(Boolean).join(" — ")}>
+                <span key={it + i} className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-[hsl(var(--theme-secondary-background-2))] text-white" title={[(state.catalog.cards[it] || {}).name, (state.catalog.cards[it] || {}).text].filter(Boolean).join(" — ")}>
                   Item: {(state.catalog.cards[it] || { name: it }).name}
                 </span>
               ))}
@@ -173,7 +173,7 @@ export default function HeroCard({ state, piece, compact }) {
               ))}
             </div>
           )}
-          {piece.underground && <div className="text-[#3C5885] font-semibold">Underground — cannot be damaged.</div>}
+          {piece.underground && <div className="text-[hsl(var(--theme-secondary-text-1))] font-semibold">Underground — cannot be damaged.</div>}
         </div>
       </div>
     </div>
