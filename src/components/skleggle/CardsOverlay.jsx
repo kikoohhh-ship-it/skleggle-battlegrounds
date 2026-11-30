@@ -12,11 +12,11 @@ export default function CardsOverlay({ state, onClose }) {
     <SideOverlay title="Cards" side="left" icon={Layers} onClose={onClose}>
       <div className="space-y-2">
         <div className="flex gap-2 text-[11px] font-bold">
-          <span className="rounded bg-[#7D684A] px-2 py-1 text-white">Deck: {deck.length}</span>
-          <span className="rounded bg-[#3C5885] px-2 py-1 text-white">Discard: {discard.length}</span>
+          <span className="rounded bg-[hsl(var(--theme-muted-background-3))] px-2 py-1 text-white">Deck: {deck.length}</span>
+          <span className="rounded bg-[hsl(var(--theme-secondary-background-2))] px-2 py-1 text-white">Discard: {discard.length}</span>
         </div>
 
-        <div className="text-[10px] font-black uppercase tracking-wide text-[#7D684A]">Cards in play</div>
+        <div className="text-[10px] font-black uppercase tracking-wide text-[hsl(var(--theme-muted-text-1))]">Cards in play</div>
         <div className="space-y-1">
           {heroes.map((h) => {
             const held = [...(h.upgrades || []), ...(h.items || [])];
@@ -40,13 +40,13 @@ export default function CardsOverlay({ state, onClose }) {
             );
           })}
           {heroes.every((h) => !(h.upgrades || []).length && !(h.items || []).length) && (
-            <div className="text-[11px] italic text-[#7D684A]">Nobody is carrying a card yet.</div>
+            <div className="text-[11px] italic text-[hsl(var(--theme-muted-text-1))]">Nobody is carrying a card yet.</div>
           )}
         </div>
 
-        <div className="text-[10px] font-black uppercase tracking-wide text-[#7D684A]">Discard pile</div>
+        <div className="text-[10px] font-black uppercase tracking-wide text-[hsl(var(--theme-muted-text-1))]">Discard pile</div>
         {discard.length === 0 ? (
-          <div className="text-[11px] italic text-[#7D684A]">Nothing discarded yet.</div>
+          <div className="text-[11px] italic text-[hsl(var(--theme-muted-text-1))]">Nothing discarded yet.</div>
         ) : (
           <ul className="space-y-1">
             {discard
