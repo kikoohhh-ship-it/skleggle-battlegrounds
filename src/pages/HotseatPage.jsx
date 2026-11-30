@@ -51,7 +51,7 @@ export default function HotseatPage() {
 
       <section className="grid lg:grid-cols-2 gap-6">
         <div className="space-y-4">
-          <div className="rounded-xl border border-border bg-card p-4 space-y-3">
+          <div className="border border-border bg-card space-y-3 rounded-xl px-1 py-4">
             <h2 className="font-serif font-bold text-lg flex items-center gap-2"><Dices className="w-5 h-5" /> 1 · Teams</h2>
             {players.map((pl, i) =>
             <div key={i} className="flex items-center gap-2">
