@@ -908,15 +908,15 @@ export default function GamePage() {
       <DiceTray rolls={state.rolls} />
       {/* top bar */}
       <div className="flex items-center gap-3 flex-wrap">
-        <h1 className="font-serif font-black text-xl text-[#8B4513]">Skleggle Battlegrounds</h1>
+        <h1 className="font-serif font-black text-xl text-[hsl(var(--theme-primary-text-1))]">Skleggle Battlegrounds</h1>
         {state.phase === "playing" && currentPlayer && (
           <span className="font-bold px-3 py-1 rounded-full text-white shadow" style={{ background: currentPlayer.color }}>
             {currentPlayer.name}'s turn · Round {state.round}
           </span>
         )}
-        {mode && mode.label && <span className="text-sm font-semibold text-[#3C5885]">{mode.label}</span>}
+        {mode && mode.label && <span className="text-sm font-semibold text-[hsl(var(--theme-secondary-text-1))]">{mode.label}</span>}
         {online && meta.code && (
-          <span className="text-xs font-bold text-[#8B4513] bg-[#8B4513]/10 border border-[#8B4513]/30 rounded-full px-2 py-0.5">
+          <span className="text-xs font-bold text-[hsl(var(--theme-primary-text-1))] bg-[#8B4513]/10 border border-[#8B4513]/30 rounded-full px-2 py-0.5">
             Lobby {meta.code}
           </span>
         )}
@@ -1104,7 +1104,7 @@ export default function GamePage() {
         <div className={sideColumn ? "grid lg:grid-cols-[1fr_340px] gap-3" : "grid gap-3"}>
           <div className="space-y-2">
             {state.phase === "placement" && placingHero && (
-              <div className="rounded-lg border border-[#3C5885] bg-[#3C5885]/10 px-3 py-2 text-sm font-semibold text-[#3C5885] space-y-1.5">
+              <div className="rounded-lg border border-[hsl(var(--theme-secondary-border-1))] bg-[#3C5885]/10 px-3 py-2 text-sm font-semibold text-[hsl(var(--theme-secondary-text-1))] space-y-1.5">
                 <div>
                   <b>{state.players.find((p) => p.id === placingHero.playerId).name}</b>: pick a hero, then click a free square ({state.placement.index + 1}/{state.placement.sequence.length})
                 </div>
@@ -1124,9 +1124,9 @@ export default function GamePage() {
               </div>
             )}
             {mode && mode.type === "move" && (mode.path || []).length > 0 && (
-              <div className="mb-2 flex flex-wrap items-center gap-2 rounded-lg border border-[#7D684A] bg-[#F5EFDF] px-3 py-2">
+              <div className="mb-2 flex flex-wrap items-center gap-2 rounded-lg border border-[hsl(var(--theme-muted-border-1))] bg-[hsl(var(--theme-card-background-3))] px-3 py-2">
                 <span className="text-xs font-semibold text-black/80">{mode.label}</span>
-                <Button size="sm" className="ml-auto bg-[#8B4513] hover:bg-[#7a3c10]" onClick={finishChainedMove} disabled={busy}>
+                <Button size="sm" className="ml-auto bg-[hsl(var(--theme-primary-background-1))] hover:bg-[hsl(var(--theme-accent-foreground-background-1))]" onClick={finishChainedMove} disabled={busy}>
                   Finish Move
                 </Button>
                 <Button size="sm" variant="outline" onClick={() => setMode(null)} disabled={busy}>
@@ -1181,13 +1181,13 @@ export default function GamePage() {
       {/* pending Upgrade Master choice */}
       {state.pendingChoice && state.pendingChoice.type === "umDraw" && myChoice && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-[#E8E3D3] rounded-xl border-4 border-[#B89C6F] p-4 max-w-md w-full space-y-3 shadow-2xl">
+          <div className="bg-[hsl(var(--theme-card-background-2))] rounded-xl border-4 border-[hsl(var(--theme-border-border-2))] p-4 max-w-md w-full space-y-3 shadow-2xl">
             <h3 className="font-serif font-black text-lg text-black">Gambler's Fortune</h3>
             <p className="text-xs text-black/70">Decide what happens to each drawn card. Events activate immediately; everything else is discarded for now.</p>
             {state.pendingChoice.cards.map((cardId, i) => {
               const card = state.catalog.cards[cardId];
               return (
-                <div key={i} className="border-2 border-[#7D684A] rounded-lg p-2 bg-[#F5EFDF]">
+                <div key={i} className="border-2 border-[hsl(var(--theme-muted-border-1))] rounded-lg p-2 bg-[hsl(var(--theme-card-background-3))]">
                   <div className="font-serif font-bold text-black text-sm">{card ? card.name : cardId}</div>
                   <div className="text-[11px] text-black/70 mt-0.5">{card ? card.text : ""}</div>
                   <div className="flex gap-2 mt-2">
@@ -1208,7 +1208,7 @@ export default function GamePage() {
       {/* generic pending choice (buff picks, zone picks, event cancels) */}
       {state.pendingChoice && state.pendingChoice.type === "options" && myChoice && !revealAssign && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-[#E8E3D3] rounded-xl border-4 border-[#B89C6F] p-4 max-w-md w-full space-y-3 shadow-2xl">
+          <div className="bg-[hsl(var(--theme-card-background-2))] rounded-xl border-4 border-[hsl(var(--theme-border-border-2))] p-4 max-w-md w-full space-y-3 shadow-2xl">
             <h3 className="font-serif font-black text-lg text-black">Choose</h3>
             <p className="text-sm font-semibold text-black/80">{state.pendingChoice.prompt}</p>
             <div className={"grid max-h-[60vh] gap-2 overflow-y-auto " + (state.pendingChoice.options.some((o) => o.description) ? "grid-cols-1" : "grid-cols-2")}>
@@ -1231,15 +1231,15 @@ export default function GamePage() {
       {/* event announcement — a change to the whole board nobody should miss */}
       {state.announcement && dismissedAnn !== state.announcement.id && (
         <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
-          <div className="bg-[#E8E3D3] rounded-xl border-4 border-[#B89C6F] p-5 max-w-md w-full space-y-3 shadow-2xl text-center">
+          <div className="bg-[hsl(var(--theme-card-background-2))] rounded-xl border-4 border-[hsl(var(--theme-border-border-2))] p-5 max-w-md w-full space-y-3 shadow-2xl text-center">
             <h3 className="font-serif font-black text-xl text-black">{state.announcement.title}</h3>
             <p className="text-xs text-black/70">{state.announcement.text}</p>
             <div className="space-y-2">
               {(state.announcement.rows || []).map((r, i) => (
-                <div key={i} className="flex items-center justify-between gap-2 bg-[#F5EFDF] border-2 border-[#7D684A] rounded-lg px-3 py-2">
+                <div key={i} className="flex items-center justify-between gap-2 bg-[hsl(var(--theme-card-background-3))] border-2 border-[hsl(var(--theme-muted-border-1))] rounded-lg px-3 py-2">
                   <span className="font-serif font-bold text-sm text-black text-left">{r.name}</span>
                   <span className="text-xs font-bold text-black/80">
-                    {r.from} <span className="text-[#7D684A]">→</span> <span className="text-[#B45309]">{r.to}</span>
+                    {r.from} <span className="text-[hsl(var(--theme-muted-text-1))]">→</span> <span className="text-[hsl(var(--theme-destructive-text-1))]">{r.to}</span>
                   </span>
                 </div>
               ))}
@@ -1254,7 +1254,7 @@ export default function GamePage() {
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm" onClick={() => setMarkerInfo(null)}>
           <div className="flex flex-col items-center gap-3" onClick={(e) => e.stopPropagation()}>
             <CardFace title={markerInfo.title} type={markerInfo.type} subtitle={markerInfo.subtitle} text={markerInfo.text} />
-            <Button onClick={() => setMarkerInfo(null)} className="bg-[#8B4513] hover:bg-[#7a3c10]">
+            <Button onClick={() => setMarkerInfo(null)} className="bg-[hsl(var(--theme-primary-background-1))] hover:bg-[hsl(var(--theme-accent-foreground-background-1))]">
               Close
             </Button>
           </div>
@@ -1304,7 +1304,7 @@ export default function GamePage() {
       {/* victory */}
       {state.phase === "finished" && (
         <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-2xl border-4 border-[#B89C6F] p-8 text-center space-y-4 max-w-sm shadow-2xl">
+          <div className="bg-white rounded-2xl border-4 border-[hsl(var(--theme-border-border-2))] p-8 text-center space-y-4 max-w-sm shadow-2xl">
             <Trophy className="w-12 h-12 mx-auto text-yellow-500" />
             <h2 className="font-serif font-black text-2xl">{winner ? `${winner.name} wins!` : "No survivors — the game ends."}</h2>
             <p className="text-sm text-muted-foreground">Last team standing on the battlefield.</p>
