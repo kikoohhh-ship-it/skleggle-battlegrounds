@@ -1123,17 +1123,6 @@ export default function GamePage() {
                 </div>
               </div>
             )}
-            {state.phase === "playing" && state.turn.step === "draw" && currentPlayer && (!online || currentPlayer.id === mySeat) && (
-              <div className="rounded-lg border border-[#B45309] bg-orange-50 px-3 py-2 flex items-center gap-2 flex-wrap">
-                <span className="text-sm font-semibold text-[#B45309]">{currentPlayer.name}: draw your cards, or skip the draw step.</span>
-                <Button size="sm" onClick={() => act({ type: "drawCards", playerId: currentPlayer.id })} disabled={busy}>
-                  Draw {state.cardsPerTurn} card{state.cardsPerTurn > 1 ? "s" : ""}
-                </Button>
-                <Button size="sm" variant="outline" onClick={() => act({ type: "skipDraw", playerId: currentPlayer.id })} disabled={busy}>
-                  Skip
-                </Button>
-              </div>
-            )}
             {mode && mode.type === "move" && (mode.path || []).length > 0 && (
               <div className="mb-2 flex flex-wrap items-center gap-2 rounded-lg border border-[#7D684A] bg-[#F5EFDF] px-3 py-2">
                 <span className="text-xs font-semibold text-black/80">{mode.label}</span>

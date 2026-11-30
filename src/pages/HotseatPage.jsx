@@ -12,7 +12,6 @@ export default function HotseatPage() {
   { name: "Player 1", color: "#DC2626" },
   { name: "Player 2", color: "#2563EB" }]
   );
-  const [cardsPerTurn, setCardsPerTurn] = useState(1);
   const [busy, setBusy] = useState(false);
 
   const create = async () => {
@@ -24,7 +23,7 @@ export default function HotseatPage() {
     }
     setBusy(true);
     try {
-      const res = await skCreateGame({ players: valid, cardsPerTurn });
+      const res = await skCreateGame({ players: valid });
       if (res.error) {
         toast({ title: "Could not create the game", description: res.error, variant: "destructive" });
       } else {
@@ -89,19 +88,8 @@ export default function HotseatPage() {
           </div>
 
           <div className="rounded-xl border border-border bg-card p-4 space-y-3">
-            <h2 className="font-serif font-bold text-lg flex items-center gap-2"><HomeIcon className="w-5 h-5" /> 2 · Options</h2>
-            <label className="text-sm flex items-center gap-2">
-              Cards drawn each turn:
-              <select
-                value={cardsPerTurn}
-                onChange={(e) => setCardsPerTurn(Number(e.target.value))}
-                className="border border-input rounded-md bg-background px-2 py-1 text-sm">
-                
-                <option value={1}>1</option>
-                <option value={2}>2</option>
-                <option value={3}>3</option>
-              </select>
-            </label>
+            <h2 className="font-serif font-bold text-lg flex items-center gap-2"><HomeIcon className="w-5 h-5" /> 2 · Start the game</h2>
+            <p className="text-xs text-muted-foreground">Every turn begins with 2 cards drawn automatically.</p>
             <Button onClick={create} disabled={busy} className="w-full font-bold text-base h-11 bg-[#8B4513] hover:bg-[#6B4226]">
               {busy ? "Setting up…" : "Create the game →"}
             </Button>

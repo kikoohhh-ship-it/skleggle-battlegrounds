@@ -12,7 +12,7 @@ export default function PlayPage() {
   const [tab, setTab] = useState(null);
   const [hostName, setHostName] = useState("");
   const [teams, setTeams] = useState(2);
-  const [cardsPerTurn, setCardsPerTurn] = useState(1);
+
   const [joinCode, setJoinCode] = useState("");
   const [joinName, setJoinName] = useState("");
   const [busy, setBusy] = useState(false);
@@ -26,7 +26,7 @@ export default function PlayPage() {
     }
     setBusy(true);
     try {
-      const r = await skCreateLobby({ hostName, teams, cardsPerTurn });
+      const r = await skCreateLobby({ hostName, teams });
       if (r.error) {
         toast({ title: "Could not create the lobby", description: r.error, variant: "destructive" });
       } else {
@@ -119,18 +119,7 @@ export default function PlayPage() {
                 ))}
               </select>
             </label>
-            <label className="text-sm font-semibold block">
-              Cards drawn each turn
-              <select
-                value={cardsPerTurn}
-                onChange={(e) => setCardsPerTurn(Number(e.target.value))}
-                className="mt-1 w-full h-10 border border-input rounded-md bg-background px-2 text-sm"
-              >
-                <option value={1}>1</option>
-                <option value={2}>2</option>
-                <option value={3}>3</option>
-              </select>
-            </label>
+            <p className="text-xs text-muted-foreground">Every turn begins with 2 cards drawn automatically.</p>
           </div>
           <Button onClick={host} disabled={busy} className="w-full h-11 font-bold bg-[#8B4513] hover:bg-[#6B4226]">
             {busy ? "Creating lobby…" : "Create lobby →"}

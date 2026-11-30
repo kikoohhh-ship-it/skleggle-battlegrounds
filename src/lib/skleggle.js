@@ -39,8 +39,8 @@ export async function skDoAction(gameId, action, token) {
   const r = await base44.functions.invoke("skleggleAction", { type: "action", gameId, action, token });
   return r.data;
 }
-export async function skCreateLobby({ hostName, teams, cardsPerTurn }) {
-  const r = await base44.functions.invoke("skleggleAction", { type: "createLobby", hostName, teams, cardsPerTurn });
+export async function skCreateLobby({ hostName, teams }) {
+  const r = await base44.functions.invoke("skleggleAction", { type: "createLobby", hostName, teams });
   return r.data;
 }
 export async function skJoinLobby(code, name) {

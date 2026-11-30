@@ -88,7 +88,6 @@ export default async function (req) {
       }));
       const state = createGame({
         players: seats,
-        cardsPerTurn: payload.cardsPerTurn,
         heroOverrides: overrides,
         deckOverrides
       });

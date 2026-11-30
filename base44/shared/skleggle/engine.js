@@ -1017,7 +1017,8 @@ export function createGame(config) {
     deckExcluded: deckCfg.excluded,
     cardValues: deckCfg.values,
     discard: [],
-    cardsPerTurn: Math.max(1, Math.min(3, config.cardsPerTurn || 1)),
+    // every turn draws two cards — no setup option
+    cardsPerTurn: 2,
     catalog: { heroes, cards },
     draft: { order: null, pickNo: 0, pool: heroes.map((h) => h.id), picks: [] },
     rolls: [],
@@ -1204,7 +1205,8 @@ function beginPlay(s) {
 
 function startTurn(s, playerIndex) {
   const player = s.players[playerIndex];
-  s.turn = { playerIndex, step: "draw" }; s.inspoQueue = [];
+  // the turn opens straight into actions: its cards are drawn automatically
+  s.turn = { playerIndex, step: "actions" }; s.inspoQueue = [];
   s.turnCount++;
   boardEventsTurnStart(TK, s, player);
   if (playerIndex === 0) s.round = Math.floor((s.turnCount - 1) / s.players.length) + 1;
@@ -1319,6 +1321,8 @@ function startTurn(s, playerIndex) {
       applyDamage(s, { kind: p.kind, id: p.id }, 4, "coal", null, "starting the turn in hot coals");
     }
   });
+  // the turn's cards arrive on their own — there is no draw step to click through
+  drawTurnCards(s);
   // Traitor Joe's Quartermaster offers its rearrangement before the turn begins
   if (!s.pendingChoice) UP.quartermasterPrompt(TK, s, player);
 }
@@ -1437,10 +1441,8 @@ function resolveCard(s, cardId, contextText) {
   s.discard.push(cardId);
 }
 
-function doDrawCards(s, action) {
-  if (s.phase !== "playing") return "The game is not in the playing phase.";
-  if (s.turn.step !== "draw") return "You already handled the draw step.";
-  if (s.players[s.turn.playerIndex].id !== action.playerId) return "It is not your turn.";
+// draws the turn's cards for whoever is currently taking their turn
+function drawTurnCards(s) {
   const name = s.players[s.turn.playerIndex].name;
   for (let i = 0; i < s.cardsPerTurn; i++) {
     const cardId = drawCardFromDeck(s);
@@ -1450,6 +1452,13 @@ function doDrawCards(s, action) {
     }
     resolveCard(s, cardId, name);
   }
+}
+
+function doDrawCards(s, action) {
+  if (s.phase !== "playing") return "The game is not in the playing phase.";
+  if (s.turn.step !== "draw") return "You already handled the draw step.";
+  if (s.players[s.turn.playerIndex].id !== action.playerId) return "It is not your turn.";
+  drawTurnCards(s);
   s.turn.step = "actions";
   return null;
 }
@@ -2400,6 +2409,12 @@ export function applyAction(state, action) {
     if (!s.pendingChoice && (s.cardQueue || []).length) {
       const nextCard = s.cardQueue.shift();
       resolveCard(s, nextCard, s.turn ? s.players[s.turn.playerIndex].name : "The deck");
+      if (s.pendingChoice) return { ok: true, state: s };
+    }
+    // games saved while the draw step still existed draw their cards and carry on
+    if (!s.pendingChoice && s.phase === "playing" && s.turn && s.turn.step === "draw") {
+      drawTurnCards(s);
+      s.turn.step = "actions";
       if (s.pendingChoice) return { ok: true, state: s };
     }
     if (s.pendingChoice && !PENDING_ALLOWED[action.type]) {
