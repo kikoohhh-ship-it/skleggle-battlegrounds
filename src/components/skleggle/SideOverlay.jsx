@@ -66,12 +66,12 @@ export default function SideOverlay({ title, side = "right", icon: Icon, onClose
 
   return (
     <div
-      className="fixed z-50 flex flex-col overflow-hidden rounded-xl border-2 border-[#7D684A] bg-[#F5EFDF] shadow-2xl"
+      className="fixed z-50 flex flex-col overflow-hidden rounded-xl border-2 border-[hsl(var(--theme-muted-border-1))] bg-[hsl(var(--theme-card-background-3))] shadow-2xl"
       style={{ left: pos.x, top: pos.y, width: size.w, height: size.h }}
     >
       <div
         onPointerDown={startDrag}
-        className="flex shrink-0 cursor-move touch-none select-none items-center gap-1.5 bg-[#7D684A] px-2 py-1.5 text-white"
+        className="flex shrink-0 cursor-move touch-none select-none items-center gap-1.5 bg-[hsl(var(--theme-muted-background-3))] px-2 py-1.5 text-white"
       >
         <GripVertical className="w-3 h-3 opacity-70" />
         {Icon && <Icon className="w-3.5 h-3.5" />}
@@ -92,7 +92,7 @@ export default function SideOverlay({ title, side = "right", icon: Icon, onClose
         title="Drag to resize"
         className="absolute bottom-0 right-0 flex h-5 w-5 cursor-nwse-resize touch-none items-end justify-end pb-0.5 pr-0.5"
       >
-        <svg viewBox="0 0 16 16" className="h-3.5 w-3.5 text-[#7D684A]">
+        <svg viewBox="0 0 16 16" className="h-3.5 w-3.5 text-[hsl(var(--theme-muted-text-1))]">
           <path d="M14 3 L3 14 M14 9 L9 14" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" />
         </svg>
       </div>
