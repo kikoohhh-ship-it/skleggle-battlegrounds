@@ -78,7 +78,7 @@ export default function PlayerList({ state }) {
                 <div key={m.id} className="flex items-center gap-1.5 text-xs text-muted-foreground">
                   <span className="w-20 truncate">{m.name}</span>
                   <div className="h-1.5 flex-1 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
-                    <div className="h-full rounded-full bg-[#78716C]" style={{ width: Math.max(0, (m.hp / m.maxHp) * 100) + "%" }} />
+                    <div className="h-full rounded-full bg-[hsl(var(--theme-muted-background-8))]" style={{ width: Math.max(0, (m.hp / m.maxHp) * 100) + "%" }} />
                   </div>
                   <span className="text-[10px] w-14 text-right">{m.hp}hp</span>
                 </div>
