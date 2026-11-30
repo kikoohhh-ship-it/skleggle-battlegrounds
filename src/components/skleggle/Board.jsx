@@ -140,7 +140,7 @@ export default function Board({ state, highlights, onCell, onHover, selectedId, 
   return (
     <div
       ref={wrapRef}
-      className="relative w-full h-full overflow-hidden rounded-xl border-2 border-[#8B4513] bg-[#C4A577] cursor-grab active:cursor-grabbing select-none touch-none"
+      className="relative w-full h-full overflow-hidden rounded-xl border-2 border-[hsl(var(--theme-primary-border-1))] bg-[hsl(var(--theme-muted-background-1))] cursor-grab active:cursor-grabbing select-none touch-none"
     >
       <div
         style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})` }}
@@ -151,7 +151,7 @@ export default function Board({ state, highlights, onCell, onHover, selectedId, 
         onPointerCancel={() => (dragRef.current = null)}
         onClick={onClick}
       >
-        <div className="relative" style={{ width: BOARD_W * CELL, height: BOARD_H * CELL, background: "#D2B48C" }}>
+        <div className="relative" style={{ width: BOARD_W * CELL, height: BOARD_H * CELL, background: "hsl(var(--theme-muted-background-2))" }}>
           {/* grid */}
           {Array.from({ length: BOARD_H }).map((_, y) =>
             Array.from({ length: BOARD_W }).map((_, x) => (
@@ -281,7 +281,7 @@ export default function Board({ state, highlights, onCell, onHover, selectedId, 
           {state.numberedSpaces.map((n) => (
             <div
               key={k(n.x, n.y)}
-              className="absolute flex items-center justify-center rounded-full bg-[#8B4513] text-white font-bold pointer-events-none"
+              className="absolute flex items-center justify-center rounded-full bg-[hsl(var(--theme-primary-background-1))] text-white font-bold pointer-events-none"
               style={{ left: n.x * CELL + CELL / 2 - 10, top: n.y * CELL + CELL / 2 - 10, width: 20, height: 20, fontSize: 11, border: "2px solid #F5E6C8" }}
             >
               {n.zone}
@@ -485,7 +485,7 @@ export default function Board({ state, highlights, onCell, onHover, selectedId, 
                 boxShadow: o.type === "campfire" || o.type === "lantern" ? "0 0 10px rgba(251,146,60,.9)" : "2px 2px 4px rgba(0,0,0,.3)",
                 borderRadius: o.type === "flower" ? 99 : 4,
                 fontSize: 10,
-                color: "#fff",
+                color: "hsl(var(--theme-primary-foreground-text-1))",
                 fontWeight: 800,
                 textShadow: "0 1px 2px #000"
               }}
@@ -627,7 +627,7 @@ export default function Board({ state, highlights, onCell, onHover, selectedId, 
           <button
             key={i}
             onClick={b.fn}
-            className="bg-white/95 hover:bg-white rounded-md shadow px-1.5 py-1 text-slate-800 border border-[#8B4513]"
+            className="bg-white/95 hover:bg-white rounded-md shadow px-1.5 py-1 text-slate-800 border border-[hsl(var(--theme-primary-border-1))]"
           >
             <b.icon className="w-4 h-4" />
           </button>
