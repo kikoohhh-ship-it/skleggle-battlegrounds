@@ -14,10 +14,10 @@ export default function TopNav({ className }) {
   return (
     <nav className={cn("flex items-center justify-between gap-3 flex-wrap", className)}>
       <Link to="/" className="flex items-center gap-2 group">
-        <Swords className="w-5 h-5 text-[#8B4513]" />
-        <span className="font-serif font-black text-[#8B4513] tracking-tight">Skleggle</span>
+        <Swords className="w-5 h-5 text-[hsl(var(--theme-primary-text-1))]" />
+        <span className="font-serif font-black text-[hsl(var(--theme-primary-text-1))] tracking-tight">Skleggle</span>
       </Link>
-      <div className="flex items-center gap-1 rounded-full border border-[#7D684A]/50 bg-[#E8E3D3] p-1 shadow-sm">
+      <div className="flex items-center gap-1 rounded-full border border-[#7D684A]/50 bg-[hsl(var(--theme-card-background-2))] p-1 shadow-sm">
         {TABS.map((t) => (
           <NavLink
             key={t.to}
