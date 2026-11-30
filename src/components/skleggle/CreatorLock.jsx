@@ -32,11 +32,11 @@ export default function CreatorLock({ onUnlock }) {
 
   return (
     <div className="max-w-md mx-auto p-6 space-y-4">
-      <Link to="/" className="inline-flex items-center gap-1 text-sm font-semibold text-[#3C5885] hover:underline">
+      <Link to="/" className="inline-flex items-center gap-1 text-sm font-semibold text-[hsl(var(--theme-secondary-text-1))] hover:underline">
         <ArrowLeft className="w-4 h-4" /> Back to the game
       </Link>
-      <form onSubmit={unlock} className="rounded-xl border-2 border-[#8B4513] bg-card p-5 space-y-3">
-        <h1 className="font-serif font-black text-2xl text-[#8B4513] flex items-center gap-2">
+      <form onSubmit={unlock} className="rounded-xl border-2 border-[hsl(var(--theme-primary-border-1))] bg-card p-5 space-y-3">
+        <h1 className="font-serif font-black text-2xl text-[hsl(var(--theme-primary-text-1))] flex items-center gap-2">
           <Lock className="w-6 h-6" /> Creator access
         </h1>
         <p className="text-sm text-muted-foreground">
@@ -49,7 +49,7 @@ export default function CreatorLock({ onUnlock }) {
           placeholder="Creator password"
           autoFocus
         />
-        <Button type="submit" disabled={busy || !password} className="w-full bg-[#8B4513] hover:bg-[#6B4226] font-bold">
+        <Button type="submit" disabled={busy || !password} className="w-full bg-[hsl(var(--theme-primary-background-1))] hover:bg-[hsl(var(--theme-secondary-foreground-background-1))] font-bold">
           {busy ? "Checking…" : "Unlock the editor"}
         </Button>
       </form>
