@@ -332,6 +332,10 @@ function publicState(state) {
   (s.players || []).forEach((p) => {
     delete p.seatToken;
   });
+  // Major Dan's passive was reworked — games already in progress show the new text
+  const liveDan = PLAYABLE_HEROES.find((h) => h.id === "major_dan");
+  const savedDan = s.catalog && s.catalog.heroes ? s.catalog.heroes.find((h) => h.id === "major_dan") : null;
+  if (liveDan && savedDan) savedDan.passive = { ...liveDan.passive };
   return s;
 }
 

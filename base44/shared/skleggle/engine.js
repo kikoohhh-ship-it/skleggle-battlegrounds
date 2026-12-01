@@ -421,11 +421,10 @@ function applyDamage(s, targetRef, amount, sourceType, attackerRef, note) {
       return 0;
     }
   }
-  // target-specific damage modifiers (Major Dan / Maggie / Lord of Extinction) must
-  // apply BEFORE Hex's shared-pool redirect, or the pool silently bypasses them
+  // target-specific damage modifiers (Maggie / Lord of Extinction) must apply
+  // BEFORE Hex's shared-pool redirect, or the pool silently bypasses them
   let modAmount = amount;
   const tDef = defOf(s, p);
-  if (tDef && tDef.id === "major_dan" && sourceType === "basic") modAmount = half(modAmount);
   if (tDef && tDef.id === "maggie" && p.kind === "hero") {
     if (sourceType === "tactical") modAmount -= 3;
     if (sourceType === "ultimate") modAmount -= 5;

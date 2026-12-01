@@ -305,7 +305,7 @@ export const HEROES = [
     range: 14,
     baDamage: { type: "fixed", value: 6 },
     armor: 0,
-    passive: { name: "Field Medic & Triage", text: "Heal 2 HP at the start of his turn. Takes only half damage from basic attacks (punches are unaffected)." },
+    passive: { name: "Field Medic", text: "Heal 2 HP at the start of his turn." },
     tactical: { name: "Split Shield", cooldown: 3, text: "Shield self or ally; while shielded, takes half basic attack damage and attacker receives the other half." },
     ultimate: { name: "Rally Cry", cooldown: 5, text: "Heal entire team for 7 HP and remove all negative afflictions." }
   },
