@@ -138,13 +138,14 @@ export const EVENT_EFFECTS = {
   },
 
   weight_of_world(K, s) {
-    s.players.forEach((p) => {
-      const team = teamHeroes(s, p.id);
-      if (!team.length) return;
+    // only the team that drew it carries the weight
+    const owner = drawerId(s);
+    const team = teamHeroes(s, owner);
+    if (team.length) {
       const top = team.reduce((a, b) => (baStatic(b) > baStatic(a) ? b : a));
-      K.log(s, `${p.name}'s hardest hitter is ${top.name} (BA ${baStatic(top)}) — Weight of the World hits them for 5.`);
+      K.log(s, `${top.name} is the hardest hitter on the drawing team (BA ${baStatic(top)}) — Weight of the World hits them for 5.`);
       K.applyDamage(s, { kind: "hero", id: top.id }, 5, "card", null, "Weight of the World");
-    });
+    }
     s.discard.push("weight_of_world");
   },
 

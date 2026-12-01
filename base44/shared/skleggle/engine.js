@@ -718,6 +718,12 @@ function killPiece(s, ref, attackerRef, sourceType) {
     s.objects = (s.objects || []).filter((o) => !(o.type === "coals" && o.ownerId === p.id));
     if ((s.objects || []).length !== before) log(s, `${p.name}'s hot coals burn out and vanish from the board.`);
   }
+  // the Lantern Keeper's lantern goes dark with him
+  if (def && def.id === "lantern_keeper") {
+    const before = (s.objects || []).length;
+    s.objects = (s.objects || []).filter((o) => !(o.type === "lantern" && o.ownerId === p.id));
+    if ((s.objects || []).length !== before) log(s, `${p.name}'s lantern goes out and is taken off the board.`);
+  }
   // Frost's Cold Comfort: heal 4 when an enemy hero dies
   Object.values(s.heroes).forEach((f) => {
     if (f.alive && f.defId === "frost" && f.playerId !== p.playerId) heal(s, { kind: "hero", id: f.id }, 4);

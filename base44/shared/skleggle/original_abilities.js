@@ -212,7 +212,8 @@ export const ULTIMATES_9 = {
   shank: (tk, s, action, piece) => {
     const ally = tk.getPiece(s, "hero", action.allyId);
     if (!ally || !ally.alive || ally.playerId !== piece.playerId) return "Choose one of your own heroes to swap.";
-    const t = tk.validateTargetEnemy(s, piece, action, 999, "ultimate");
+    // Life Exchange needs no line of sight
+    const t = tk.validateTargetEnemy(s, piece, action, 999, "ultimate", true);
     if (t.error) return t.error;
     if (!t.target || t.target.kind !== "hero") return "You must target an enemy hero.";
     tk.consumeAbility(s, action, "ultimate");

@@ -52,6 +52,12 @@ export default function GamePage() {
   const [mode, setMode] = useState(null);
   const [hover, setHover] = useState(null);
   const [placeSel, setPlaceSel] = useState(null);
+  // the square picked for placement — it is only committed on Confirm
+  const [placePos, setPlacePos] = useState(null);
+  // a new hero to place starts with no square chosen
+  useEffect(() => {
+    setPlacePos(null);
+  }, [state && state.placement ? state.placement.index : null]);
   const [dismissedAnn, setDismissedAnn] = useState(null);
   const [fullscreen, setFullscreen] = useState(false);
   const [showLog, setShowLog] = useState(false);
@@ -202,6 +208,7 @@ export default function GamePage() {
       for (let x = 0; x < 24; x++)
         for (let y = 0; y < 16; y++)
           if (!buildingAt(state, x, y)) h[k(x, y)] = "place";
+      if (placePos) h[k(placePos.x, placePos.y)] = "preview";
       return h;
     }
     if (state.pendingPos) {
@@ -393,7 +400,7 @@ export default function GamePage() {
       }
     }
     return h;
-  }, [state, selPiece, mode, hover, possession, currentPlayer]);
+  }, [state, selPiece, mode, hover, possession, currentPlayer, placePos]);
 
   // ---------------------------------------------------------------- cell clicks
   // Heroes whose clicks chain into one move action: the player keeps clicking
@@ -425,8 +432,8 @@ export default function GamePage() {
       const candidates = Object.values(state.heroes).filter((h) => h.playerId === slot.playerId && !h.pos);
       const hero = candidates.find((h) => h.id === placeSel) || candidates[0];
       if (!hero) return;
-      await act({ type: "placeHero", playerId: slot.playerId, heroId: hero.id, x, y });
-      setPlaceSel(null);
+      // pick the square first — it is placed once the player confirms
+      setPlacePos({ x, y });
       return;
     }
     if (state.phase !== "playing" || state.pendingChoice) return;
@@ -1115,11 +1122,40 @@ export default function GamePage() {
                       size="sm"
                       variant={chosenPlaceId === h.id ? "default" : "secondary"}
                       className={chosenPlaceId === h.id ? "bg-[#3C5885]" : ""}
-                      onClick={() => setPlaceSel(h.id)}
+                      onClick={() => {
+                        setPlaceSel(h.id);
+                        setPlacePos(null);
+                      }}
                     >
                       {h.name}
                     </Button>
                   ))}
+                </div>
+                <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                  <span className="text-xs font-bold text-black/70">
+                    {placePos ? `${chosenPlaceHero ? chosenPlaceHero.name : "Character"} → (${placePos.x}, ${placePos.y})` : "Click a square to choose where they stand."}
+                  </span>
+                  <Button
+                    size="sm"
+                    className="bg-[#16A34A] hover:bg-[#128a3e]"
+                    disabled={!placePos || busy}
+                    onClick={async () => {
+                      if (!placePos || !chosenPlaceHero) return;
+                      const ok = await act({
+                        type: "placeHero",
+                        playerId: placingHero.playerId,
+                        heroId: chosenPlaceHero.id,
+                        x: placePos.x,
+                        y: placePos.y
+                      });
+                      if (ok) {
+                        setPlacePos(null);
+                        setPlaceSel(null);
+                      }
+                    }}
+                  >
+                    Confirm Placement
+                  </Button>
                 </div>
               </div>
             )}
