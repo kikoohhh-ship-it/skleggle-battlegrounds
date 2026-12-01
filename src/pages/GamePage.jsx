@@ -178,9 +178,13 @@ export default function GamePage() {
   const pendingOwner = state ? (state.pendingChoice ? state.pendingChoice.playerId : state.pendingPos ? state.pendingPos.playerId : null) : null;
   const myChoice = !pendingOwner || !online || pendingOwner === mySeat;
   const turnSeatId = state && state.turn ? state.players[state.turn.playerIndex].id : null;
+  // a pending square choice (Max Fenrir's Territorial, Telly's warps) belongs to
+  // its owner even when it is another player's turn — they must still click it
+  const myPendingPos = !!(state && state.pendingPos && state.pendingPos.playerId === mySeat);
   const canControl =
     !online ||
     !state ||
+    myPendingPos ||
     (state.phase === "draft"
       ? !state.draft.order || draftSeatId === mySeat
       : state.phase === "placement"
