@@ -13,6 +13,7 @@ import SideOverlay from "@/components/skleggle/SideOverlay";
 import DiceTray from "@/components/skleggle/DiceTray";
 import CardReveal from "@/components/skleggle/CardReveal";
 import CardFace from "@/components/skleggle/CardFace";
+import TargetPicker from "@/components/skleggle/TargetPicker";
 import {
   skGetState,
   skDoAction,
@@ -36,7 +37,8 @@ import {
   ABILITY_UI,
   EXTRAS,
   heroArt,
-  isSprite
+  isSprite,
+  pieceArt
 } from "@/lib/skleggle";
 import { seatTokenFor } from "@/lib/online";
 import { markerAt, bloodBountyInfo } from "@/lib/markers";
@@ -67,6 +69,8 @@ export default function GamePage() {
   // drawn cards waiting to be shown, and the marker whose card is open
   const [cardQueue, setCardQueue] = useState([]);
   const [markerInfo, setMarkerInfo] = useState(null);
+  // a square holding several enemy characters: which one the attack hits
+  const [attackPick, setAttackPick] = useState(null);
   const revealCursor = useRef(null);
 
   const token = seatTokenFor(id);
@@ -555,7 +559,17 @@ export default function GamePage() {
       return;
     }
     if (mode.type === "attack") {
-      const t = piecesAt(state, x, y).find((q) => q.playerId !== p.playerId) || null;
+      // several characters can share a square — the attacker chooses which one takes it
+      const cands = attackTargets(state, p).targets.filter((q) => q.pos.x === x && q.pos.y === y);
+      if (cands.length > 1) {
+        setAttackPick({
+          x,
+          y,
+          list: cands.map((q) => ({ kind: q.kind, id: q.id, name: q.name, art: pieceArt(state, q), hp: q.hp }))
+        });
+        return;
+      }
+      const t = cands[0] || null;
       if (t) {
         await act({ type: "basicAttack", playerId: p.playerId, pieceKind: p.kind, pieceId: p.id, targetKind: t.kind, targetId: t.id });
         setMode(null);
@@ -744,6 +758,16 @@ export default function GamePage() {
       }
       return;
     }
+  };
+
+  // the character picked on a shared square takes the attack
+  const pickAttackTarget = async (target) => {
+    const pick = attackPick;
+    setAttackPick(null);
+    setMode(null);
+    if (!pick || !selPiece) return;
+    const p = possession && possession.heroId === selPiece.id ? { ...selPiece, playerId: currentPlayer.id } : selPiece;
+    await act({ type: "basicAttack", playerId: p.playerId, pieceKind: p.kind, pieceId: p.id, targetKind: target.kind, targetId: target.id });
   };
 
   // ---------------------------------------------------------------- ability modes
@@ -1304,6 +1328,17 @@ export default function GamePage() {
             </Button>
           </div>
         </div>
+      )}
+
+      {/* several enemies on one square: which of them the attack hits */}
+      {attackPick && mode && mode.type === "attack" && (
+        <TargetPicker
+          square={attackPick}
+          targets={attackPick.list}
+          busy={busy}
+          onPick={pickAttackTarget}
+          onCancel={() => setAttackPick(null)}
+        />
       )}
 
       {/* Blood Bounty: the screen stays red-edged until the first kill claims it */}
