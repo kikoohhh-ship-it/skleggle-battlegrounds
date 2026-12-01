@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
 import { useToast } from "@/components/ui/use-toast";
 import { Button } from "@/components/ui/button";
-import { ScrollText, Users, Trophy, Dices, Layers, Ghost, Maximize2, Minimize2, PanelRight } from "lucide-react";
+import { ScrollText, Users, Trophy, Dices, Layers, Ghost, Maximize2, Minimize2, PanelRight, X } from "lucide-react";
 import Board from "@/components/skleggle/Board";
 import PlayerList from "@/components/skleggle/PlayerList";
 import CombatLog from "@/components/skleggle/CombatLog";
@@ -922,6 +922,11 @@ export default function GamePage() {
           </span>
         )}
         {mode && mode.label && <span className="text-sm font-semibold text-[hsl(var(--theme-secondary-text-1))]">{mode.label}</span>}
+        {mode && (
+          <Button size="sm" variant="outline" disabled={busy} onClick={() => setMode(null)}>
+            <X className="w-3.5 h-3.5 mr-1" /> Cancel
+          </Button>
+        )}
         {online && meta.code && (
           <span className="text-xs font-bold text-[hsl(var(--theme-primary-text-1))] bg-[#8B4513]/10 border border-[#8B4513]/30 rounded-full px-2 py-0.5">
             Lobby {meta.code}
