@@ -229,7 +229,8 @@ export function effArmor(state, piece) {
   if (has("eagle_scout")) a += count;
   if (has("stubborn_ox") && piece.hp < piece.maxHp / 2) a += 3;
   Object.values(state.heroes).forEach((h) => {
-    if (h.alive && h.pos && h.defId === "turtinator" && h.playerId === piece.playerId && h.id !== piece.id && cheb(h.pos, piece.pos) <= 2) a += 2;
+    // a character still waiting to be placed has no square yet — no aura applies
+    if (piece.pos && h.alive && h.pos && h.defId === "turtinator" && h.playerId === piece.playerId && h.id !== piece.id && cheb(h.pos, piece.pos) <= 2) a += 2;
   });
   (piece.effects || []).forEach((e) => {
     if (e.kind === "armorAdd") a += e.value;
@@ -281,7 +282,7 @@ export function effRange(state, piece) {
   if (swift) r += 1;
   r += upgradeRangeBonus(piece);
   (state.objects || []).forEach((o) => {
-    if (o.type === "lantern" && o.playerId === piece.playerId && cheb({ x: o.x, y: o.y }, piece.pos) <= 2) r += 3;
+    if (o.type === "lantern" && o.playerId === piece.playerId && piece.pos && cheb({ x: o.x, y: o.y }, piece.pos) <= 2) r += 3;
   });
   (piece.effects || []).forEach((e) => {
     if (e.kind === "rangeInf") r = 999;
