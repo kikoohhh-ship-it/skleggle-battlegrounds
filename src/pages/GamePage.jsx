@@ -475,16 +475,9 @@ export default function GamePage() {
         return;
       }
       if (mode.squares.length >= 3) return;
-      if (mode.squares.length === 0) {
-        const ownWalls = (state.objects || []).filter((o) => o.type === "wall" && o.playerId === p.playerId);
-        if (ownWalls.length) {
-          const touches = ownWalls.some((o) => o.squares.some((q) => Math.max(Math.abs(q.x - x), Math.abs(q.y - y)) === 1));
-          if (!touches) {
-            toast({ title: "Stonewall", description: "The first new piece must connect to an existing wall." });
-            return;
-          }
-        }
-      } else if (!mode.squares.some((q) => Math.max(Math.abs(q.x - x), Math.abs(q.y - y)) === 1)) {
+      // the first piece of a new set can go anywhere in range — only the pieces
+      // of the set being placed have to connect to each other
+      if (mode.squares.length > 0 && !mode.squares.some((q) => Math.max(Math.abs(q.x - x), Math.abs(q.y - y)) === 1)) {
         toast({ title: "Stonewall", description: "Wall pieces must connect to each other." });
         return;
       }

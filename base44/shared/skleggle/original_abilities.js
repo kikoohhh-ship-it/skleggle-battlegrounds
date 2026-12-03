@@ -166,11 +166,20 @@ export const TACTICALS_9 = {
     if (squares.some((q) => tk.cheb(q, piece.pos) > 10)) return "The wall must be placed within 10 spaces.";
     // the new pieces only have to connect to each other — a wall raised later
     // does not need to touch an older one
-    for (let i = 1; i < squares.length; i++) {
-      if (Math.max(Math.abs(squares[i - 1].x - squares[i].x), Math.abs(squares[i - 1].y - squares[i].y)) !== 1) {
-        return "The wall pieces must connect to each other.";
-      }
+    const touching = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) === 1;
+    const linked = [squares[0]];
+    let grew = true;
+    while (grew) {
+      grew = false;
+      squares.forEach((q) => {
+        if (linked.includes(q)) return;
+        if (linked.some((r) => touching(q, r))) {
+          linked.push(q);
+          grew = true;
+        }
+      });
     }
+    if (linked.length !== squares.length) return "The wall pieces must connect to each other.";
     const walls = s.objects.filter((o) => o.type === "wall" && o.playerId === piece.playerId);
     if (walls.length >= 3) s.objects = s.objects.filter((o) => o.id !== walls[0].id);
     tk.consumeAbility(s, action, "tactical");
