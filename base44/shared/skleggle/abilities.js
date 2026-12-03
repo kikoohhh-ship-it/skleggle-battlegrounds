@@ -1292,6 +1292,12 @@ export function applyChoice(tk, s, action) {
       t.tacticalTokens = Math.max(0, t.tacticalTokens - d.tactical.cooldown);
       t.tacticalUsed = true;
       if (r >= 4) {
+        // the dodged attack stays spent: a Double Strike attacker does not get
+        // the attack back because it never landed
+        const atkPiece = atk ? tk.getPiece(s, atk.kind, atk.id) : null;
+        if (atkPiece && atkPiece.kind === "hero" && (atkPiece.upgrades || []).includes("double_strike")) {
+          atkPiece.flags.baCount = (atkPiece.flags.baCount || 0) + 1;
+        }
         tk.log(s, `${t.name} uses Slip — rolls a ${r} and dodges the attack!`);
       } else {
         tk.log(s, `${t.name}'s Slip fails (rolled ${r}) — the attack connects!`);
