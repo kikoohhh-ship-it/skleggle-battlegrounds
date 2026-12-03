@@ -113,7 +113,7 @@ const LIST = [
   I("stun_gun", "Stun Gun", "When used, the enemy you basic attack misses their next turn."),
   I("chrono_stone", "Chrono Stone", "Gain 2 ultimate tokens."),
   I("shield_of_dishonor", "Shield of Dishonor", "You cannot take basic attack damage until the start of your next turn."),
-  I("sigil_of_death", "Sigil of Death", "10R: the character hit takes +2 damage from all sources until the start of their next turn."),
+  I("sigil_of_death", "Sigil of Death", "10R, line of sight: the character hit takes +2 damage from all sources until the start of their next turn."),
   I("chaos_potion", "Chaos Potion", "Double basic attack damage for 1 turn (all buffs are applied before doubling)."),
   I("not_done_yet", "You're Not Done Yet", "Summon a zombie of any dead hero within 1 space of you.")
 ];
@@ -1131,12 +1131,20 @@ export function useItem(K, s, action) {
   if (!item) return "Unknown item.";
   if (itemNeedsTarget(itemId) && !action.targetId && !action.pos) {
     if (itemId === "sigil_of_death") {
-      const targets = K.allPieces(s).filter((q) => q.playerId !== hero.playerId && q.alive && q.pos && (q.kind === "hero" || q.kind === "summon") && K.cheb(hero.pos, q.pos) <= 10);
-      if (!targets.length) return "No enemy is within 10 spaces for the Sigil of Death.";
+      const targets = K.allPieces(s).filter(
+        (q) =>
+          q.playerId !== hero.playerId &&
+          q.alive &&
+          q.pos &&
+          (q.kind === "hero" || q.kind === "summon") &&
+          K.cheb(hero.pos, q.pos) <= 10 &&
+          !K.losBlocked(s, hero.pos, q.pos, false)
+      );
+      if (!targets.length) return "No enemy in line of sight is within 10 spaces for the Sigil of Death.";
       s.pendingChoice = {
         type: "options",
         playerId: hero.playerId,
-        prompt: "Sigil of Death — choose the character within 10 spaces to mark (+2 damage from all sources until the start of their next turn).",
+        prompt: "Sigil of Death — choose a character in line of sight within 10 spaces to mark (+2 damage from all sources until the start of their next turn).",
         options: targets.map((t) => ({ key: t.kind + ":" + t.id, label: `${t.name} (${t.hp} hp)` })),
         meta: { about: "itemTarget", heroId: hero.id, itemId }
       };
@@ -1207,6 +1215,7 @@ export function useItem(K, s, action) {
       const target = K.getPiece(s, kind, id);
       if (!target || !target.alive) return "That target is gone.";
       if (K.cheb(hero.pos, target.pos) > 10) return "That target is out of range (10R).";
+      if (K.losBlocked(s, hero.pos, target.pos, false)) return "No line of sight to that target.";
       // the mark lasts until the start of the marked character's own turn
       K.addEffect(s, target, { kind: "vuln", value: 2, untilOwnTurnStartOf: target.playerId });
       K.log(s, `${target.name} is marked by the Sigil of Death — +2 damage from all sources until the start of their turn.`);
