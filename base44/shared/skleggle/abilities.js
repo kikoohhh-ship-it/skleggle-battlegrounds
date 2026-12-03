@@ -925,7 +925,8 @@ export const NEW_ULTIMATES = {
     return null;
   },
   blood_moon: (tk, s, action, piece) => {
-    const t = tk.validateTargetEnemy(s, piece, action, 999, "ultimate");
+    // Cursed Ground reaches any enemy anywhere on the board, buildings and all
+    const t = tk.validateTargetEnemy(s, piece, action, 999, "ultimate", true);
     if (t.error) return t.error;
     if (t.target.kind !== "hero") return "Cursed Ground needs an enemy hero.";
     tk.consumeAbility(s, action, "ultimate");

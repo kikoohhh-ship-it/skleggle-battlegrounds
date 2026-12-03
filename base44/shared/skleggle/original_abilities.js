@@ -139,7 +139,7 @@ export const TACTICALS_9 = {
     tk.log(s, `${piece.name} draws out a ${w}x${h} bed of hot coals over (${x0},${y0}) to (${x0 + w - 1},${y0 + h - 1})!`);
     tk.allPieces(s).forEach((p) => {
       if (p.playerId !== piece.playerId && p.pos.x >= x0 && p.pos.x < x0 + w && p.pos.y >= y0 && p.pos.y < y0 + h) {
-        tk.applyDamage(s, { kind: p.kind, id: p.id }, 4, "tactical", { kind: "hero", id: piece.id }, "caught in the new coals");
+        tk.coalBurn(s, p, "caught in the new coals");
       }
     });
     return null;

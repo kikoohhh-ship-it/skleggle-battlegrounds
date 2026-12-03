@@ -14,6 +14,7 @@ import { NEW_TACTICALS, NEW_ULTIMATES, EXTRA_ACTIONS, applyChoice } from "./abil
 import { TACTICALS_9, ULTIMATES_9 } from "./original_abilities.js";
 
 import { BOARD_W, BOARD_H, cheb, inBounds, buildingAt, wallRecordAt, coalsAt, getPiece, allPieces, pieceAt, hasEffect, half, losBlocked } from "./board.js";
+import { enemyRef, validateTargetEnemy, validateTargetAlly, validateTargetAny } from "./targeting.js";
 
 export { BOARD_W, BOARD_H };
 export const ZONE_COLORS = { 1: "#D32F2F", 6: "#2E7D32", 3: "#0288D1", 4: "#1565C0", 5: "#7B1FA2", 2: "#F9A825" };
@@ -717,6 +718,12 @@ function killPiece(s, ref, attackerRef, sourceType) {
     s.objects = (s.objects || []).filter((o) => !(o.type === "coals" && o.ownerId === p.id));
     if ((s.objects || []).length !== before) log(s, `${p.name}'s hot coals burn out and vanish from the board.`);
   }
+  // Swift Arrow's campfire goes out when he dies
+  if (def && def.id === "swift_arrow") {
+    const before = (s.objects || []).length;
+    s.objects = (s.objects || []).filter((o) => !(o.type === "campfire" && o.ownerId === p.id));
+    if ((s.objects || []).length !== before) log(s, `${p.name}'s campfire goes out and is taken off the board.`);
+  }
   // the Lantern Keeper's lantern goes dark with him
   if (def && def.id === "lantern_keeper") {
     const before = (s.objects || []).length;
@@ -780,9 +787,18 @@ function checkVictory(s) {
 function onEnterSquare(s, piece) {
   const c = coalsAt(s, piece.pos.x, piece.pos.y);
   if (c && c.playerId !== piece.playerId && !(piece.kind === "hero" && piece.underground)) {
-    applyDamage(s, { kind: piece.kind, id: piece.id }, 4, "coal", null, "stepping into hot coals");
+    coalBurn(s, piece, "stepping into hot coals");
   }
   onEnterBoardObject(TK, s, piece);
+}
+
+// hot coals bite at most ONCE per character per turn: the first time they step
+// onto the bed, when it is laid down under them, or when their turn starts in it
+function coalBurn(s, piece, why) {
+  piece.flags = piece.flags || {};
+  if (piece.flags.coalTurn === s.turnCount) return;
+  piece.flags.coalTurn = s.turnCount;
+  applyDamage(s, { kind: piece.kind, id: piece.id }, 4, "coal", null, why);
 }
 
 function respawn(s, piece) {
@@ -1323,7 +1339,7 @@ function startTurn(s, playerIndex) {
     if (p.underground) return;
     const c = coalsAt(s, p.pos.x, p.pos.y);
     if (c && c.playerId !== p.playerId) {
-      applyDamage(s, { kind: p.kind, id: p.id }, 4, "coal", null, "starting the turn in hot coals");
+      coalBurn(s, p, "starting the turn in hot coals");
     }
   });
   // the turn's cards arrive on their own — there is no draw step to click through
@@ -1681,21 +1697,6 @@ function doMovePath(s, action) {
 
 // ---------------------------------------------------------------- attacks
 
-function enemyRef(s, action) {
-  if (action.targetKind === "wall") {
-    const wall = wallRecordAt(s, action.targetPos.x, action.targetPos.y);
-    if (!wall) return { error: "No wall there." };
-    return { ref: { kind: "wall", id: wall.id } };
-  }
-  if (action.targetKind === "object") {
-    const o = (s.objects || []).find((q) => q.id === action.targetId && ["totem", "lantern", "flower"].includes(q.type));
-    if (!o) return { error: "That object is gone." };
-    return { ref: { kind: "object", id: o.id }, object: o, objPos: { x: o.x, y: o.y } };
-  }
-  const target = getPiece(s, action.targetKind, action.targetId);
-  if (!target || !target.alive) return { error: "That target is not on the board." };
-  return { ref: { kind: action.targetKind, id: action.targetId }, target };
-}
 
 // target-specific basic attack bonus (marks, Big Game Hunter, Revealing Light)
 function baBonusVs(s, attacker, target) {
@@ -2056,43 +2057,6 @@ function consumeAbility(s, action, kind) {
   if (!UP.freeAbility(piece, kind)) piece.actionsLeft--;
 }
 
-function validateTargetEnemy(s, piece, action, maxRange, kind, ignoreLos) {
-  const t = enemyRef(s, action);
-  if (t.error) return t;
-  if (!t.target) return { error: "You must target a character, not a wall." };
-  const poss = s.turn && s.turn.possession && s.turn.possession.heroId === piece.id;
-  if (!poss && t.target.playerId === piece.playerId) return { error: "You cannot target your own team." };
-  if (poss && t.target.playerId === s.players[s.turn.playerIndex].id) return { error: "A possessed hero cannot attack the possessing team." };
-  if (t.target.kind === "hero" && t.target.underground) return { error: "That target is underground." };
-  if (t.target.kind === "hero" && hasEffect(t.target, "invisible")) return { error: "That target is invisible and cannot be hit." };
-  if (cheb(piece.pos, t.target.pos) > maxRange) return { error: `Target is out of range (${maxRange}R).` };
-  const moji = piece.kind === "hero" && piece.defId === "moji";
-  if (!moji && !ignoreLos && losBlocked(s, piece.pos, t.target.pos, false)) return { error: "No line of sight to the target." };
-  return t;
-}
-
-function validateTargetAlly(s, piece, action, maxRange, includeSelf) {
-  const target = getPiece(s, action.targetKind, action.targetId);
-  if (!target || !target.alive) return { error: "That ally is not on the board." };
-  if (target.kind !== "hero") return { error: "You must target a hero." };
-  if (target.playerId !== piece.playerId) return { error: "That hero is not on your team." };
-  if (!includeSelf && target.id === piece.id) return { error: "You cannot target yourself." };
-  if (cheb(piece.pos, target.pos) > maxRange) return { error: "That ally is out of range." };
-  return { ref: { kind: "hero", id: target.id }, target };
-}
-
-function validateTargetAny(s, piece, action, maxRange) {
-  const target = getPiece(s, action.targetKind, action.targetId);
-  if (!target || !target.alive) return { error: "That target is not on the board." };
-  const poss = s.turn && s.turn.possession && s.turn.possession.heroId === piece.id;
-  if (poss && target.playerId === s.players[s.turn.playerIndex].id) {
-    return { error: "A possessed hero cannot use abilities on the possessing team." };
-  }
-  if (target.kind === "hero" && target.underground && target.id !== piece.id) return { error: "That target is underground." };
-  if (cheb(piece.pos, target.pos) > maxRange) return { error: "Target is out of range." };
-  return { ref: { kind: target.kind, id: target.id }, target };
-}
-
 // summons raised by an ability remember where they came from — the Celestial
 // Shrine shields its holder from their damage
 function tagAbilitySummons(s, before, kind) {
@@ -2339,6 +2303,7 @@ const TK = {
   defOf,
   isAliveRef,
   applyDamage,
+  coalBurn,
   heal,
   pushPiece,
   pullToward,
