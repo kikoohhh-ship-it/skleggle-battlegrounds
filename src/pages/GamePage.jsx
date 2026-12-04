@@ -15,6 +15,8 @@ import CardReveal from "@/components/skleggle/CardReveal";
 import CardFace from "@/components/skleggle/CardFace";
 import TargetPicker from "@/components/skleggle/TargetPicker";
 import AudioToggle from "@/components/AudioToggle";
+import { useAudio } from "@/components/BackgroundAudio";
+import { playTurnAlert } from "@/lib/gameAudio";
 import {
   skGetState,
   skDoAction,
@@ -49,6 +51,7 @@ export default function GamePage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { toast } = useToast();
+  const { enabled: audioEnabled } = useAudio();
   const [state, setState] = useState(null);
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -74,6 +77,8 @@ export default function GamePage() {
   // a square holding several enemy characters: which one the attack hits
   const [attackPick, setAttackPick] = useState(null);
   const revealCursor = useRef(null);
+  // the last turn this page has seen — the chime only rings on a change of turn
+  const lastTurnKey = useRef(null);
 
   const token = seatTokenFor(id);
   const [meta, setMeta] = useState({ mode: "hotseat", you: null, code: "" });
@@ -107,6 +112,16 @@ export default function GamePage() {
     }, 3500);
     return () => clearInterval(timer);
   }, [id, meta.mode]);
+
+  // online game: chime when the turn passes to this player's seat
+  useEffect(() => {
+    if (meta.mode !== "online" || !meta.you || !state || !state.turn || state.phase !== "playing") return;
+    const key = `${state.round}:${state.turn.playerIndex}`;
+    const prev = lastTurnKey.current;
+    lastTurnKey.current = key;
+    if (prev === null || prev === key) return;
+    if (audioEnabled && state.players[state.turn.playerIndex].id === meta.you) playTurnAlert();
+  }, [state, meta, audioEnabled]);
 
   // leaving real full screen with Escape drops the expanded layout with it
   useEffect(() => {
