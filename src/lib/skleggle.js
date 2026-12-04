@@ -1,8 +1,9 @@
-// Skleggle — client helpers. The server engine is authoritative; these
-// lightweight copies of the geometry rules only drive highlights and
-// suggestions. Every action is re-validated server-side.
+// Skleggle — client helpers. The rules engine validates every action before it
+// is saved; these lightweight copies of the geometry rules only drive
+// highlights and suggestions. The backend behind these calls is chosen in
+// @/lib/skBackend (Supabase when configured, otherwise Base44).
 
-import { base44 } from "@/api/base44Client";
+import { backend } from "@/lib/skBackend";
 
 export const BOARD_W = 24;
 export const BOARD_H = 16;
@@ -27,68 +28,20 @@ export const zoneAt = (x, y) => ZONE_LAYOUT[Math.floor(y / 8)][Math.floor(x / 8)
 export const inB = (x, y) => x >= 0 && x < BOARD_W && y >= 0 && y < BOARD_H;
 export const cheb = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
 
-export async function skCreateGame(config) {
-  const r = await base44.functions.invoke("skleggleAction", { type: "createGame", config });
-  return r.data;
-}
-export async function skGetState(gameId, token) {
-  const r = await base44.functions.invoke("skleggleAction", { type: "getState", gameId, token });
-  return r.data;
-}
-export async function skDoAction(gameId, action, token) {
-  const r = await base44.functions.invoke("skleggleAction", { type: "action", gameId, action, token });
-  return r.data;
-}
-export async function skCreateLobby({ hostName, teams }) {
-  const r = await base44.functions.invoke("skleggleAction", { type: "createLobby", hostName, teams });
-  return r.data;
-}
-export async function skJoinLobby(code, name) {
-  const r = await base44.functions.invoke("skleggleAction", { type: "joinLobby", code, name });
-  return r.data;
-}
-export async function skGetLobby(gameId, token) {
-  const r = await base44.functions.invoke("skleggleAction", { type: "getLobby", gameId, token });
-  return r.data;
-}
-export async function skStartGame(gameId, token) {
-  const r = await base44.functions.invoke("skleggleAction", { type: "startGame", gameId, token });
-  return r.data;
-}
-export async function skListGames() {
-  const r = await base44.functions.invoke("skleggleAction", { type: "listGames" });
-  return r.data;
-}
-export async function skGetRoster() {
-  const r = await base44.functions.invoke("skleggleAction", { type: "getRoster" });
-  return r.data;
-}
-export async function skUnlockRoster(password) {
-  const r = await base44.functions.invoke("skleggleAction", { type: "rosterUnlock", password });
-  return r.data;
-}
-export async function skSaveRoster(overrides, creatorToken) {
-  const r = await base44.functions.invoke("skleggleAction", { type: "saveRoster", overrides, creatorToken });
-  return r.data;
-}
-export async function skResetHero(heroId, creatorToken) {
-  const r = await base44.functions.invoke("skleggleAction", { type: "resetHero", heroId, creatorToken });
-  return r.data;
-}
-export async function skGetDeck() {
-  const r = await base44.functions.invoke("skleggleAction", { type: "getDeck" });
-  return r.data;
-}
-export async function skSaveDeck(cardId, changes, creatorToken) {
-  const r = await base44.functions.invoke("skleggleAction", {
-    type: "saveDeck",
-    cardId,
-    excluded: changes.excluded,
-    values: changes.values,
-    creatorToken
-  });
-  return r.data;
-}
+export const skCreateGame = (config) => backend.createGame(config);
+export const skGetState = (gameId, token) => backend.getState(gameId, token);
+export const skDoAction = (gameId, action, token) => backend.doAction(gameId, action, token);
+export const skCreateLobby = ({ hostName, teams }) => backend.createLobby({ hostName, teams });
+export const skJoinLobby = (code, name) => backend.joinLobby(code, name);
+export const skGetLobby = (gameId, token) => backend.getLobby(gameId, token);
+export const skStartGame = (gameId, token) => backend.startGame(gameId, token);
+export const skListGames = () => backend.listGames();
+export const skGetRoster = () => backend.getRoster();
+export const skUnlockRoster = (password) => backend.unlockRoster(password);
+export const skSaveRoster = (overrides, creatorToken) => backend.saveRoster(overrides, creatorToken);
+export const skResetHero = (heroId, creatorToken) => backend.resetHero(heroId, creatorToken);
+export const skGetDeck = () => backend.getDeck();
+export const skSaveDeck = (cardId, changes, creatorToken) => backend.saveDeck(cardId, changes, creatorToken);
 
 export function allPieces(state) {
   const arr = [];

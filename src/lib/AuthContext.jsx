@@ -1,6 +1,7 @@
 import React, { createContext, useState, useContext, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
 import { appParams } from '@/lib/app-params';
+import { supabaseReady } from '@/lib/skBackend';
 
 const AuthContext = createContext();
 
@@ -14,6 +15,13 @@ export const AuthProvider = ({ children }) => {
   const [appPublicSettings, setAppPublicSettings] = useState(null); // Contains only { id, public_settings }
 
   useEffect(() => {
+    // running on its own backend (Supabase): there are no Base44 accounts to check
+    if (supabaseReady) {
+      setIsLoadingPublicSettings(false);
+      setIsLoadingAuth(false);
+      setAuthChecked(true);
+      return;
+    }
     checkAppState();
   }, []);
 

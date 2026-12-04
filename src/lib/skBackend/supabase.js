@@ -1,0 +1,323 @@
+// The independent path: Supabase stores the games and runs the rules engine in
+// the browser, so the app needs no Base44 backend. Set VITE_SUPABASE_URL and
+// VITE_SUPABASE_ANON_KEY (see SUPABASE_SETUP.md) and this backend takes over.
+//
+// Every write is a compare-and-swap on the game's `version` column: the database
+// serialises the table, so two players acting at the same moment cannot both
+// overwrite each other — the loser re-reads the board and its action is applied
+// to the new state instead. The rules engine validates each action before it is
+// written; an invalid action never reaches the database.
+
+import { createClient } from "@supabase/supabase-js";
+import { createGame as buildGame, applyAction, PLAYABLE_HEROES, summonsFor, applyOverrides, CARD_CATALOG, deckEditorView } from "@/lib/skEngine";
+import { TEAM_COLORS, cleanName, newToken, newCode, seatFor, publicState, isGameId } from "./state";
+import { CREATOR_TOKEN, unlock } from "./creator";
+
+const URL_ = import.meta.env.VITE_SUPABASE_URL;
+const KEY = import.meta.env.VITE_SUPABASE_ANON_KEY;
+
+export const supabase = URL_ && KEY ? createClient(URL_, KEY) : null;
+export const ready = !!supabase;
+
+const GAMES = "sk_games";
+const HEROES = "sk_hero_overrides";
+const DECKS = "sk_deck_overrides";
+
+const fail = (error) => ({ error: error && error.message ? error.message : "The game server is unavailable." });
+
+async function loadOverrides() {
+  const [heroes, decks] = await Promise.all([
+    supabase.from(HEROES).select("data"),
+    supabase.from(DECKS).select("data")
+  ]);
+  return {
+    heroOverrides: (heroes.data || []).map((r) => r.data),
+    deckOverrides: (decks.data || []).map((r) => r.data)
+  };
+}
+
+async function loadGame(gameId) {
+  if (!isGameId(gameId)) return null;
+  const { data, error } = await supabase.from(GAMES).select("id,status,mode,code,state,version").eq("id", gameId).maybeSingle();
+  if (error || !data) return null;
+  return data;
+}
+
+// writes the new state only if nobody else wrote in the meantime
+async function saveState(rec, state, status) {
+  const { data, error } = await supabase
+    .from(GAMES)
+    .update({ state, status, version: rec.version + 1 })
+    .eq("id", rec.id)
+    .eq("version", rec.version)
+    .select("id");
+  if (error) return { error: error.message };
+  return { ok: !!(data && data.length) };
+}
+
+// ---------------------------------------------------------------- hotseat
+
+export async function createGame(config = {}) {
+  if (!supabase) return fail(null);
+  const overrides = await loadOverrides();
+  const state = buildGame({ ...config, ...overrides });
+  const { data, error } = await supabase
+    .from(GAMES)
+    .insert({ status: "active", mode: "hotseat", state })
+    .select("id")
+    .single();
+  if (error) return fail(error);
+  return { ok: true, gameId: data.id, state };
+}
+
+export async function getState(gameId, token) {
+  if (!supabase) return fail(null);
+  if (!isGameId(gameId)) return { error: "Missing game id" };
+  const rec = await loadGame(gameId);
+  if (!rec) return { error: "Game not found" };
+  const seat = seatFor(rec.state, token);
+  return {
+    ok: true,
+    state: publicState(rec.state),
+    mode: rec.mode || "hotseat",
+    code: rec.code || "",
+    status: rec.status,
+    you: seat ? seat.id : null
+  };
+}
+
+export async function doAction(gameId, action, token) {
+  if (!supabase) return fail(null);
+  if (!isGameId(gameId)) return { error: "Missing game id" };
+  if (!action || typeof action !== "object" || !action.type) return { error: "Missing action" };
+  // three tries: a clash means another seat moved first, so the action is
+  // replayed against the board as it now stands
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const rec = await loadGame(gameId);
+    if (!rec) return { error: "Game not found" };
+    if (rec.status === "lobby") return { error: "The game has not started yet." };
+    if ((rec.mode || "hotseat") === "online") {
+      const seat = seatFor(rec.state, token);
+      if (!seat) return { error: "You are not seated in this game." };
+      if (action.playerId !== seat.id) return { error: "It is not your turn." };
+    }
+    const result = applyAction(rec.state, action);
+    if (!result.ok) return { ok: false, error: result.error };
+    const status = result.state.phase === "finished" ? "finished" : "active";
+    const saved = await saveState(rec, result.state, status);
+    if (saved.error) return { error: saved.error };
+    if (saved.ok) return { ok: true, state: publicState(result.state) };
+  }
+  return { error: "The board is busy right now — try again." };
+}
+
+// ---------------------------------------------------------------- online lobby
+
+async function uniqueCode() {
+  for (let i = 0; i < 6; i++) {
+    const code = newCode();
+    const { data } = await supabase.from(GAMES).select("id").eq("code", code).limit(1);
+    if (!data || !data.length) return code;
+  }
+  return newCode();
+}
+
+export async function createLobby({ hostName, teams }) {
+  if (!supabase) return fail(null);
+  const count = Math.max(2, Math.min(8, Number(teams) || 2));
+  const name = cleanName(hostName);
+  if (!name) return { error: "Enter your name." };
+  const overrides = await loadOverrides();
+  const seats = Array.from({ length: count }, (_, i) => ({
+    name: i === 0 ? name : "Open seat " + (i + 1),
+    color: TEAM_COLORS[i]
+  }));
+  const state = buildGame({ players: seats, ...overrides });
+  state.players.forEach((p, i) => {
+    p.claimed = i === 0;
+    p.seatToken = i === 0 ? newToken() : null;
+  });
+  const code = await uniqueCode();
+  const { data, error } = await supabase
+    .from(GAMES)
+    .insert({ status: "lobby", mode: "online", code, state })
+    .select("id")
+    .single();
+  if (error) return fail(error);
+  return { ok: true, gameId: data.id, code, token: state.players[0].seatToken, playerId: state.players[0].id };
+}
+
+export async function joinLobby(code, name) {
+  if (!supabase) return fail(null);
+  const c = String(code || "").trim().toUpperCase();
+  const nm = cleanName(name);
+  if (!c) return { error: "Enter the lobby code." };
+  if (!nm) return { error: "Enter your name." };
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const { data: rows, error } = await supabase
+      .from(GAMES)
+      .select("id,status,state,version")
+      .eq("code", c)
+      .limit(1);
+    if (error) return fail(error);
+    const rec = (rows || [])[0];
+    if (!rec) return { error: "No game with that code." };
+    if (rec.status !== "lobby") return { error: "That game has already started." };
+    const state = JSON.parse(JSON.stringify(rec.state));
+    const seat = (state.players || []).find((p) => !p.claimed);
+    if (!seat) return { error: "That lobby is full." };
+    seat.claimed = true;
+    seat.name = nm;
+    seat.seatToken = newToken();
+    const saved = await saveState({ id: rec.id, version: rec.version }, state, rec.status);
+    if (saved.error) return { error: saved.error };
+    if (saved.ok) return { ok: true, gameId: rec.id, code: c, token: seat.seatToken, playerId: seat.id };
+  }
+  return { error: "That lobby is busy right now — try again." };
+}
+
+export async function getLobby(gameId, token) {
+  if (!supabase) return fail(null);
+  if (!isGameId(gameId)) return { error: "Missing game id" };
+  const rec = await loadGame(gameId);
+  if (!rec) return { error: "Game not found" };
+  const seat = seatFor(rec.state, token);
+  return {
+    ok: true,
+    status: rec.status,
+    mode: rec.mode || "hotseat",
+    code: rec.code || "",
+    phase: (rec.state && rec.state.phase) || "",
+    you: seat ? seat.id : null,
+    players: ((rec.state && rec.state.players) || []).map((p) => ({
+      id: p.id,
+      name: p.name,
+      color: p.color,
+      claimed: !!p.claimed
+    }))
+  };
+}
+
+export async function startGame(gameId, token) {
+  if (!supabase) return fail(null);
+  if (!isGameId(gameId)) return { error: "Missing game id" };
+  const rec = await loadGame(gameId);
+  if (!rec) return { error: "Game not found" };
+  if (rec.status !== "lobby") return { error: "That game has already started." };
+  const seat = seatFor(rec.state, token);
+  const host = (rec.state.players || [])[0];
+  if (!seat || !host || seat.id !== host.id) return { error: "Only the host can start the game." };
+  const claimed = (rec.state.players || []).filter((p) => p.claimed).length;
+  if (claimed < 2) return { error: "Wait for at least one more player to join." };
+  const saved = await saveState(rec, rec.state, "active");
+  if (saved.error) return { error: saved.error };
+  if (!saved.ok) return { error: "The lobby just changed — try again." };
+  return { ok: true, state: publicState(rec.state) };
+}
+
+export async function listGames() {
+  if (!supabase) return fail(null);
+  const { data, error } = await supabase
+    .from(GAMES)
+    .select("id,status,state")
+    .order("created_at", { ascending: false })
+    .limit(8);
+  if (error) return fail(error);
+  const games = (data || [])
+    .filter((g) => g.status !== "lobby")
+    .map((g) => ({
+      id: g.id,
+      status: g.status,
+      phase: (g.state && g.state.phase) || "",
+      players: ((g.state && g.state.players) || []).map((p) => ({ name: p.name, color: p.color }))
+    }));
+  return { ok: true, games };
+}
+
+// ---------------------------------------------------------------- roster / deck
+
+export async function getRoster() {
+  if (!supabase) return fail(null);
+  const { data, error } = await supabase.from(HEROES).select("data");
+  if (error) return fail(error);
+  const overrides = (data || []).map((r) => r.data);
+  const heroes = applyOverrides(PLAYABLE_HEROES, overrides).map((h) => ({ ...h, summons: summonsFor(h.id) }));
+  return { ok: true, heroes, overrideIds: overrides.map((o) => o.heroId) };
+}
+
+export async function getDeck() {
+  if (!supabase) return fail(null);
+  const { data, error } = await supabase.from(DECKS).select("data");
+  if (error) return fail(error);
+  return { ok: true, cards: deckEditorView(CARD_CATALOG, (data || []).map((r) => r.data)) };
+}
+
+export async function unlockRoster(password) {
+  return unlock(password);
+}
+
+export async function saveRoster(overrides, creatorToken) {
+  if (!supabase) return fail(null);
+  if (creatorToken !== CREATOR_TOKEN) return { ok: false, error: "Creator access is locked." };
+  const rows = (overrides || [])
+    .filter((it) => it && it.heroId)
+    .map((it) => ({
+      hero_id: it.heroId,
+      data: {
+        heroId: it.heroId,
+        hp: it.hp != null ? Number(it.hp) : null,
+        movement: it.movement != null ? Number(it.movement) : null,
+        range: it.range != null ? Number(it.range) : null,
+        baType: it.baType || null,
+        baValue: it.baValue != null ? Number(it.baValue) : null,
+        baCount: it.baCount != null ? Number(it.baCount) : null,
+        baMult: it.baMult != null ? Number(it.baMult) : null,
+        passiveName: it.passiveName || null,
+        tacticalName: it.tacticalName || null,
+        ultimateName: it.ultimateName || null
+      }
+    }));
+  if (rows.length) {
+    const { error } = await supabase.from(HEROES).upsert(rows, { onConflict: "hero_id" });
+    if (error) return fail(error);
+  }
+  const { data } = await supabase.from(HEROES).select("data");
+  const saved = (data || []).map((r) => r.data);
+  return { ok: true, heroes: applyOverrides(PLAYABLE_HEROES, saved), overrideIds: saved.map((o) => o.heroId) };
+}
+
+export async function resetHero(heroId, creatorToken) {
+  if (!supabase) return fail(null);
+  if (creatorToken !== CREATOR_TOKEN) return { ok: false, error: "Creator access is locked." };
+  if (heroId) {
+    const { error } = await supabase.from(HEROES).delete().eq("hero_id", heroId);
+    if (error) return fail(error);
+  }
+  const { data } = await supabase.from(HEROES).select("data");
+  const saved = (data || []).map((r) => r.data);
+  return { ok: true, heroes: applyOverrides(PLAYABLE_HEROES, saved), overrideIds: saved.map((o) => o.heroId) };
+}
+
+export async function saveDeck(cardId, changes, creatorToken) {
+  if (!supabase) return fail(null);
+  if (creatorToken !== CREATOR_TOKEN) return { ok: false, error: "Creator access is locked." };
+  if (typeof cardId !== "string" || !CARD_CATALOG[cardId]) return { ok: false, error: "Unknown card." };
+  const values = {};
+  if (changes && changes.values && typeof changes.values === "object") {
+    Object.entries(changes.values).forEach(([k, v]) => {
+      const n = Number(v);
+      if (Number.isFinite(n)) values[k] = n;
+    });
+  }
+  const excluded = changes && changes.excluded === true;
+  if (!excluded && !Object.keys(values).length) {
+    await supabase.from(DECKS).delete().eq("card_id", cardId);
+  } else {
+    const { error } = await supabase
+      .from(DECKS)
+      .upsert({ card_id: cardId, data: { cardId, excluded, values } }, { onConflict: "card_id" });
+    if (error) return fail(error);
+  }
+  const { data } = await supabase.from(DECKS).select("data");
+  return { ok: true, cards: deckEditorView(CARD_CATALOG, (data || []).map((r) => r.data)) };
+}

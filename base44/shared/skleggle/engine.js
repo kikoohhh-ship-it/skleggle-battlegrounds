@@ -2448,7 +2448,7 @@ export function applyAction(state, action) {
         err = doResolvePos(s, action);
         break;
       case "useItem":
-        err = UP.useItem(TK, s, action);
+        err = UP.consumeItem(TK, s, action);
         break;
       default:
         err = "Unknown action type: " + action.type;

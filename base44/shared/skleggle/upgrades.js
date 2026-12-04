@@ -1103,7 +1103,7 @@ export function itemNeedsTarget(itemId) {
 }
 
 // Old Man Jenkins' Frugal Gear: his team's gear survives its first use and can
-// be used once more, with the weaker effects listed in useItem.
+// be used once more, with the weaker effects listed in consumeItem.
 const FRUGAL_ITEMS = ["dig_deep", "energy_bar", "stun_gun", "chrono_stone", "shield_of_dishonor", "chaos_potion"];
 
 export function jenkinsOnTeam(s, hero) {
@@ -1121,7 +1121,7 @@ export function markItemUsed(hero, itemId) {
   if (!hero.flags.itemsUsedThisTurn.includes(itemId)) hero.flags.itemsUsedThisTurn.push(itemId);
 }
 
-export function useItem(K, s, action) {
+export function consumeItem(K, s, action) {
   const hero = s.heroes[action.pieceId];
   if (!hero || !hero.alive) return "That hero is not on the board.";
   if (hero.playerId !== action.playerId) return "That character is not on your team.";
@@ -1299,7 +1299,7 @@ export function applyGreedChoice(K, s, action) {
 export function applyItemTargetChoice(K, s, action) {
   const pc = s.pendingChoice;
   s.pendingChoice = null;
-  return useItem(K, s, { ...action, pieceId: pc.meta.heroId, itemId: pc.meta.itemId, targetId: action.choiceKey });
+  return consumeItem(K, s, { ...action, pieceId: pc.meta.heroId, itemId: pc.meta.itemId, targetId: action.choiceKey });
 }
 
 // ---------------------------------------------------------------- Traitor Joe's Quartermaster
