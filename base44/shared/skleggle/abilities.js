@@ -557,7 +557,8 @@ export const NEW_ULTIMATES = {
     return null;
   },
   ian: (tk, s, action, piece) => {
-    const t = tk.validateTargetEnemy(s, piece, action, 10, "ultimate");
+    // Stunning Blow needs no line of sight
+    const t = tk.validateTargetEnemy(s, piece, action, 10, "ultimate", true);
     if (t.error) return t.error;
     tk.consumeAbility(s, action, "ultimate");
     tk.log(s, `${piece.name} lands a Stunning Blow on ${t.target.name}!`);
