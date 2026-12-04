@@ -16,7 +16,7 @@ import CardFace from "@/components/skleggle/CardFace";
 import TargetPicker from "@/components/skleggle/TargetPicker";
 import AudioToggle from "@/components/AudioToggle";
 import { useAudio } from "@/components/BackgroundAudio";
-import { playTurnAlert } from "@/lib/gameAudio";
+import { playTurnAlert, playHeroSound } from "@/lib/gameAudio";
 import {
   skGetState,
   skDoAction,
@@ -195,6 +195,13 @@ export default function GamePage() {
         return false;
       }
       setState(r.state);
+      // hero ability sounds — Ambrosia's attack, Blade Bind and Wither
+      const actor = action.pieceKind === "hero" && action.pieceId ? r.state.heroes[action.pieceId] : null;
+      if (audioEnabled && actor && actor.defId === "ambrosia") {
+        if (action.type === "basicAttack") playHeroSound("ambrosia", "basicAttack");
+        else if (action.type === "tactical") playHeroSound("ambrosia", "tactical");
+        else if (action.type === "ultimate") playHeroSound("ambrosia", "ultimate");
+      }
       return true;
     } catch (e) {
       toast({ title: "Connection problem", description: e.message, variant: "destructive" });

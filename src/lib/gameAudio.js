@@ -2,18 +2,42 @@
 const TURN_ALERT_URL =
   "https://base44.app/api/apps/6ad6abed5cb1965e4dbd5758/files/mp/public/6ad6abed5cb1965e4dbd5758/3d0127bb7c4a135882c098902c47c4f4_skleggle-your-turn.mp3";
 
-let alertEl = null;
+// Per-hero sounds for their basic attack, tactical and ultimate.
+const HERO_SOUNDS = {
+  ambrosia: {
+    basicAttack:
+      "https://base44.app/api/apps/6ad6abed5cb1965e4dbd5758/files/mp/public/6ad6abed5cb1965e4dbd5758/defd2feaaa19bc2a5725c8bc2c2c1b5e_ambrosia-basic-attack.mp3",
+    tactical:
+      "https://base44.app/api/apps/6ad6abed5cb1965e4dbd5758/files/mp/public/6ad6abed5cb1965e4dbd5758/d26cf50ab1549926e373a69f7cbd5f4f_ambrosia-tactical.mp3",
+    ultimate:
+      "https://base44.app/api/apps/6ad6abed5cb1965e4dbd5758/files/mp/public/6ad6abed5cb1965e4dbd5758/daea885d2db5b58c8f8c7c000a9c4057_ambrosia-ultimate.mp3"
+  }
+};
+
+const players = {};
+
+function play(url, volume) {
+  if (!url) return;
+  try {
+    if (!players[url]) {
+      const audio = new Audio(url);
+      audio.preload = "auto";
+      audio.volume = volume;
+      players[url] = audio;
+    }
+    const audio = players[url];
+    audio.currentTime = 0;
+    audio.play().catch(() => {});
+  } catch (e) {
+    // a blocked playback must never break the game
+  }
+}
 
 export function playTurnAlert() {
-  try {
-    if (!alertEl) {
-      alertEl = new Audio(TURN_ALERT_URL);
-      alertEl.preload = "auto";
-      alertEl.volume = 0.7;
-    }
-    alertEl.currentTime = 0;
-    alertEl.play().catch(() => {});
-  } catch (e) {
-    // a blocked playback must never break the turn
-  }
+  play(TURN_ALERT_URL, 0.7);
+}
+
+export function playHeroSound(defId, kind) {
+  const src = (HERO_SOUNDS[defId] || {})[kind];
+  if (src) play(src, 0.8);
 }
