@@ -11,6 +11,14 @@ const HERO_SOUNDS = {
       "https://base44.app/api/apps/6ad6abed5cb1965e4dbd5758/files/mp/public/6ad6abed5cb1965e4dbd5758/d26cf50ab1549926e373a69f7cbd5f4f_ambrosia-tactical.mp3",
     ultimate:
       "https://base44.app/api/apps/6ad6abed5cb1965e4dbd5758/files/mp/public/6ad6abed5cb1965e4dbd5758/daea885d2db5b58c8f8c7c000a9c4057_ambrosia-ultimate.mp3"
+  },
+  upgrade_master: {
+    basicAttack:
+      "https://base44.app/api/apps/6ad6abed5cb1965e4dbd5758/files/mp/public/6ad6abed5cb1965e4dbd5758/de546e8cf43bdd7edb11e640f87550c7_upgrademaster-basicAttack.mp3",
+    tactical:
+      "https://base44.app/api/apps/6ad6abed5cb1965e4dbd5758/files/mp/public/6ad6abed5cb1965e4dbd5758/8390c9397e694869e91123aa15853a6b_upgrademaster-tactical.mp3",
+    ultimate:
+      "https://base44.app/api/apps/6ad6abed5cb1965e4dbd5758/files/mp/public/6ad6abed5cb1965e4dbd5758/d6d62f2aed75745a0406316d5980ab4f_upgrademaster-ultimate.mp3"
   }
 };
 

@@ -195,13 +195,9 @@ export default function GamePage() {
         return false;
       }
       setState(r.state);
-      // hero ability sounds — Ambrosia's attack, Blade Bind and Wither
+      // hero ability sounds — any hero with its own sound set plays it
       const actor = action.pieceKind === "hero" && action.pieceId ? r.state.heroes[action.pieceId] : null;
-      if (audioEnabled && actor && actor.defId === "ambrosia") {
-        if (action.type === "basicAttack") playHeroSound("ambrosia", "basicAttack");
-        else if (action.type === "tactical") playHeroSound("ambrosia", "tactical");
-        else if (action.type === "ultimate") playHeroSound("ambrosia", "ultimate");
-      }
+      if (audioEnabled && actor) playHeroSound(actor.defId, action.type);
       return true;
     } catch (e) {
       toast({ title: "Connection problem", description: e.message, variant: "destructive" });
