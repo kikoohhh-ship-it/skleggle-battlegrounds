@@ -14,6 +14,7 @@ import DiceTray from "@/components/skleggle/DiceTray";
 import CardReveal from "@/components/skleggle/CardReveal";
 import CardFace from "@/components/skleggle/CardFace";
 import TargetPicker from "@/components/skleggle/TargetPicker";
+import AudioToggle from "@/components/AudioToggle";
 import {
   skGetState,
   skDoAction,
@@ -1180,6 +1181,7 @@ export default function GamePage() {
               <PanelRight className="w-3.5 h-3.5 mr-1" /> {dockedSide ? "Sidebar" : "Sidebar Overlay"}
             </Button>
           )}
+          <AudioToggle compact />
           <Button size="sm" variant={fullscreen ? "default" : "outline"} className={fullscreen ? "bg-[#3C5885] hover:bg-[#33496e]" : ""} onClick={toggleFullscreen}>
             {fullscreen ? <Minimize2 className="w-3.5 h-3.5 mr-1" /> : <Maximize2 className="w-3.5 h-3.5 mr-1" />}
             {fullscreen ? "Exit Full Screen" : "Full Screen"}

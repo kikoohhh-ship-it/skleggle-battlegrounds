@@ -6,6 +6,7 @@ import PageNotFound from './lib/PageNotFound';
 import { AuthProvider, useAuth } from '@/lib/AuthContext';
 import UserNotRegisteredError from '@/components/UserNotRegisteredError';
 import ScrollToTop from './components/ScrollToTop';
+import { AudioProvider } from './components/BackgroundAudio';
 import Home from './pages/Home';
 import PlayPage from './pages/PlayPage';
 import LobbyPage from './pages/LobbyPage';
@@ -69,7 +70,9 @@ function App() {
       <QueryClientProvider client={queryClientInstance}>
         <Router>
           <ScrollToTop />
-          <AuthenticatedApp />
+          <AudioProvider>
+            <AuthenticatedApp />
+          </AudioProvider>
         </Router>
         <Toaster />
       </QueryClientProvider>
