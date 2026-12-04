@@ -328,6 +328,14 @@ export function objAt(state, x, y) {
   );
 }
 
+// two buildings meeting at a corner close the diagonal gap between them
+export function cornerGap(state, px, py, nx, ny) {
+  const dx = nx - px;
+  const dy = ny - py;
+  if (!dx || !dy || Math.abs(dx) !== 1 || Math.abs(dy) !== 1) return false;
+  return buildingAt(state, px + dx, py) && buildingAt(state, px, py + dy);
+}
+
 export function losBlocked(state, from, to, ignoreTerrain) {
   let x0 = from.x;
   let y0 = from.y;
@@ -352,7 +360,7 @@ export function losBlocked(state, from, to, ignoreTerrain) {
     }
     // a diagonal step squeezes through the corner shared by the two squares
     // either side of it: two buildings meeting at that corner close the gap
-    if (!ignoreTerrain && x0 !== px && y0 !== py && buildingAt(state, px + sx, py) && buildingAt(state, px, py + sy)) return true;
+    if (!ignoreTerrain && cornerGap(state, px, py, x0, y0)) return true;
     if (x0 === x1 && y0 === y1) break;
     if (!ignoreTerrain && (buildingAt(state, x0, y0) || wallAt(state, x0, y0))) return true;
   }
@@ -390,6 +398,7 @@ export function reachable(state, piece, underground) {
       if (!inB(nx, ny)) return;
       if (lock && zoneAt(nx, ny) !== lock.zone) return;
       if (!underground && (buildingAt(state, nx, ny) || wallAt(state, nx, ny))) return;
+      if (!underground && cornerGap(state, cur.x, cur.y, nx, ny)) return;
       dist[nk] = d + 1;
       map[nk] = { x: nx, y: ny, parentKey: k(cur.x, cur.y) };
       queue.push({ x: nx, y: ny });

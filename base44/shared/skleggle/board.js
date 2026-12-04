@@ -55,6 +55,15 @@ export function half(n) {
   return Math.round(n / 2);
 }
 
+// a diagonal step squeezes through the corner shared by the two squares beside
+// it: when both of those squares are buildings, the gap is closed
+export function cornerGap(s, px, py, nx, ny) {
+  const dx = nx - px;
+  const dy = ny - py;
+  if (!dx || !dy || Math.abs(dx) !== 1 || Math.abs(dy) !== 1) return false;
+  return buildingAt(s, px + dx, py) && buildingAt(s, px, py + dy);
+}
+
 export function losBlocked(s, from, to, ignoreTerrain) {
   let x0 = from.x;
   let y0 = from.y;
@@ -79,7 +88,7 @@ export function losBlocked(s, from, to, ignoreTerrain) {
     }
     // a diagonal step squeezes through the corner shared by the two squares
     // either side of it: two buildings meeting at that corner close the gap
-    if (!ignoreTerrain && x0 !== px && y0 !== py && buildingAt(s, px + sx, py) && buildingAt(s, px, py + sy)) return true;
+    if (!ignoreTerrain && cornerGap(s, px, py, x0, y0)) return true;
     if (x0 === x1 && y0 === y1) break;
     if (!ignoreTerrain && (buildingAt(s, x0, y0) || wallRecordAt(s, x0, y0))) return true;
   }

@@ -13,7 +13,7 @@ import * as UP from "./upgrades.js";
 import { NEW_TACTICALS, NEW_ULTIMATES, EXTRA_ACTIONS, applyChoice } from "./abilities.js";
 import { TACTICALS_9, ULTIMATES_9 } from "./original_abilities.js";
 
-import { BOARD_W, BOARD_H, cheb, inBounds, buildingAt, wallRecordAt, coalsAt, getPiece, allPieces, pieceAt, hasEffect, half, losBlocked } from "./board.js";
+import { BOARD_W, BOARD_H, cheb, inBounds, buildingAt, wallRecordAt, coalsAt, getPiece, allPieces, pieceAt, hasEffect, half, losBlocked, cornerGap } from "./board.js";
 import { enemyRef, validateTargetEnemy, validateTargetAlly, validateTargetAny } from "./targeting.js";
 
 export { BOARD_W, BOARD_H };
@@ -335,6 +335,7 @@ function pullToward(s, ref, dest, maxSteps) {
     const lock = (p.effects || []).find((e) => e.kind === "zoneLock");
     if (lock && inBounds(step.x, step.y) && zoneAt(step.x, step.y) !== lock.zone) return;
     if (!inBounds(step.x, step.y) || buildingAt(s, step.x, step.y) || wallRecordAt(s, step.x, step.y)) return;
+    if (cornerGap(s, p.pos.x, p.pos.y, step.x, step.y)) return;
     p.pos.x = step.x;
     p.pos.y = step.y;
     onEnterSquare(s, p);
@@ -830,6 +831,10 @@ function pushPiece(s, ref, dx, dy, distance) {
       return;
     }
     if (buildingAt(s, nx, ny) || wallRecordAt(s, nx, ny)) {
+      applyDamage(s, ref, 3, "push", null, "pushed into an obstacle");
+      return;
+    }
+    if (cornerGap(s, p.pos.x, p.pos.y, nx, ny)) {
       applyDamage(s, ref, 3, "push", null, "pushed into an obstacle");
       return;
     }
@@ -1644,6 +1649,8 @@ function doMovePath(s, action) {
     if (!inBounds(step.x, step.y)) return "That square is off the board.";
     if (zoneLock && zoneAt(step.x, step.y) !== zoneLock.zone) return `${piece.name} is locked in Zone ${zoneLock.zone} and cannot leave this turn.`;
     if (stepBlocked(s, step.x, step.y, underground)) return "A building or wall blocks that square.";
+    // two buildings meeting at a corner close the diagonal gap between them
+    if (!underground && cornerGap(s, cx, cy, step.x, step.y)) return "Two buildings meet at that corner — there is no way through.";
     cx = step.x;
     cy = step.y;
   }

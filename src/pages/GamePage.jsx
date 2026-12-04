@@ -34,6 +34,7 @@ import {
   objAt,
   cheb,
   inB,
+  cornerGap,
   ABILITY_UI,
   EXTRAS,
   heroArt,
@@ -291,6 +292,7 @@ export default function GamePage() {
         for (let i = 1; i <= 10; i++) {
           const q = { x: p.pos.x + dx * i, y: p.pos.y + dy * i };
           if (!inB(q.x, q.y) || buildingAt(state, q.x, q.y) || wallAt(state, q.x, q.y)) break;
+          if (cornerGap(state, p.pos.x + dx * (i - 1), p.pos.y + dy * (i - 1), q.x, q.y)) break;
           clear++;
         }
         if (clear) h[k(p.pos.x + dx * clear, p.pos.y + dy * clear)] = "fly";
@@ -427,6 +429,17 @@ export default function GamePage() {
     await act({ type: "movePath", playerId: selPiece.playerId, pieceKind: selPiece.kind, pieceId: selPiece.id, path, underground: !!mode.underground });
   };
 
+  // several eligible characters share one square: the player picks which one the
+  // attack, tactical or ultimate lands on
+  const pickFrom = (cands, x, y, onPick) => {
+    setAttackPick({
+      x,
+      y,
+      list: cands.map((q) => ({ kind: q.kind, id: q.id, name: q.name, art: pieceArt(state, q), hp: q.hp })),
+      onPick
+    });
+  };
+
   const onCell = async (x, y) => {
     if (!state || busy) return;
     if (online && !myChoice) return;
@@ -555,11 +568,9 @@ export default function GamePage() {
       // several characters can share a square — the attacker chooses which one takes it
       const cands = attackTargets(state, p).targets.filter((q) => q.pos.x === x && q.pos.y === y);
       if (cands.length > 1) {
-        setAttackPick({
-          x,
-          y,
-          list: cands.map((q) => ({ kind: q.kind, id: q.id, name: q.name, art: pieceArt(state, q), hp: q.hp }))
-        });
+        pickFrom(cands, x, y, (t) =>
+          act({ type: "basicAttack", playerId: p.playerId, pieceKind: p.kind, pieceId: p.id, targetKind: t.kind, targetId: t.id })
+        );
         return;
       }
       const t = cands[0] || null;
@@ -579,7 +590,14 @@ export default function GamePage() {
       return;
     }
     if (mode.type === "punch") {
-      const t = piecesAt(state, x, y).find((q) => q.playerId !== p.playerId) || null;
+      const cands = punchTargets(state, p).filter((q) => q.pos.x === x && q.pos.y === y);
+      if (cands.length > 1) {
+        pickFrom(cands, x, y, (t) =>
+          act({ type: "punch", playerId: p.playerId, pieceKind: p.kind, pieceId: p.id, targetKind: t.kind, targetId: t.id })
+        );
+        return;
+      }
+      const t = cands[0] || null;
       if (t) {
         await act({ type: "punch", playerId: p.playerId, pieceKind: p.kind, pieceId: p.id, targetKind: t.kind, targetId: t.id });
         setMode(null);
@@ -587,19 +605,44 @@ export default function GamePage() {
       return;
     }
     if (mode.type === "abilityTarget") {
-      const t = piecesAt(state, x, y).find((q) => q.playerId !== p.playerId) || null;
+      const cands = allPieces(state).filter(
+        (q) =>
+          q.playerId !== p.playerId &&
+          q.pos.x === x &&
+          q.pos.y === y &&
+          !(q.kind === "hero" && q.underground) &&
+          cheb(p.pos, q.pos) <= mode.range
+      );
+      const hit = (t) =>
+        act({ type: mode.ability, playerId: p.playerId, pieceKind: "hero", pieceId: p.id, targetKind: t.kind, targetId: t.id });
+      if (cands.length > 1) {
+        pickFrom(cands, x, y, hit);
+        return;
+      }
+      const t = cands[0] || null;
       if (t) {
-        await act({ type: mode.ability, playerId: p.playerId, pieceKind: "hero", pieceId: p.id, targetKind: t.kind, targetId: t.id });
+        await hit(t);
         setMode(null);
       }
       return;
     }
     if (mode.type === "allyTarget" || mode.type === "anyTarget") {
-      const t = piecesAt(state, x, y).find((q) => q.kind === "hero") || null;
-      const okAlly = t && t.playerId === p.playerId && (mode.includeSelf || t.id !== p.id);
-      const okAny = mode.type === "anyTarget" && t && (t.playerId !== p.playerId || t.id === p.id);
-      if (t && (okAlly || okAny)) {
-        await act({ type: mode.ability, playerId: p.playerId, pieceKind: "hero", pieceId: p.id, targetKind: "hero", targetId: t.id });
+      const cands = allPieces(state).filter((q) => {
+        if (q.kind !== "hero" || q.pos.x !== x || q.pos.y !== y) return false;
+        if (q.underground && q.id !== p.id) return false;
+        if (cheb(p.pos, q.pos) > (mode.range || 999)) return false;
+        if (mode.type === "allyTarget") return q.playerId === p.playerId && (mode.includeSelf || q.id !== p.id);
+        return q.playerId !== p.playerId || q.id === p.id;
+      });
+      const castOn = (t) =>
+        act({ type: mode.ability, playerId: p.playerId, pieceKind: "hero", pieceId: p.id, targetKind: "hero", targetId: t.id });
+      if (cands.length > 1) {
+        pickFrom(cands, x, y, castOn);
+        return;
+      }
+      const t = cands[0] || null;
+      if (t) {
+        await castOn(t);
         setMode(null);
       }
       return;
@@ -612,10 +655,17 @@ export default function GamePage() {
       return;
     }
     if (mode.type === "throwTarget") {
-      const t = piecesAt(state, x, y).find((q) => cheb(p.pos, q.pos) <= 1) || null;
-      if (t) {
+      const cands = allPieces(state).filter(
+        (q) => q.pos.x === x && q.pos.y === y && !(q.kind === "hero" && q.underground) && cheb(p.pos, q.pos) <= 1
+      );
+      const lift = (t) =>
         setMode({ type: "throwDest", targetKind: t.kind, targetId: t.id, label: `Throw ${t.name}: pick where they land (up to 10 spaces)` });
+      if (cands.length > 1) {
+        pickFrom(cands, x, y, lift);
+        return;
       }
+      const t = cands[0] || null;
+      if (t) lift(t);
       return;
     }
     if (mode.type === "throwDest") {
@@ -632,10 +682,23 @@ export default function GamePage() {
       return;
     }
     if (mode.type === "extraTarget") {
-      const t = piecesAt(state, x, y).find((q) => (mode.tmode === "ally" ? q.kind === "hero" && q.playerId === p.playerId : q.playerId !== p.playerId)) || null;
-      const ok = t && (mode.tmode === "enemy" || mode.includeSelf || t.id !== p.id);
-      if (t && ok) {
-        await act({ type: "extra", key: mode.key, playerId: p.playerId, pieceKind: "hero", pieceId: p.id, targetKind: t.kind, targetId: t.id });
+      const cands = allPieces(state).filter((q) => {
+        if (q.pos.x !== x || q.pos.y !== y) return false;
+        if (q.kind === "hero" && q.underground) return false;
+        if (mode.tmode === "ally") {
+          return q.kind === "hero" && q.playerId === p.playerId && (mode.includeSelf || q.id !== p.id);
+        }
+        return q.playerId !== p.playerId;
+      });
+      const run = (t) =>
+        act({ type: "extra", key: mode.key, playerId: p.playerId, pieceKind: "hero", pieceId: p.id, targetKind: t.kind, targetId: t.id });
+      if (cands.length > 1) {
+        pickFrom(cands, x, y, run);
+        return;
+      }
+      const t = cands[0] || null;
+      if (t) {
+        await run(t);
         setMode(null);
       }
       return;
@@ -729,24 +792,58 @@ export default function GamePage() {
       return;
     }
     if (mode.type === "shankAlly") {
-      const t = piecesAt(state, x, y).find((q) => q.kind === "hero" && q.playerId === p.playerId) || null;
-      if (t) {
+      const cands = allPieces(state).filter((q) => q.kind === "hero" && q.playerId === p.playerId && q.pos.x === x && q.pos.y === y);
+      const swapWith = (t) =>
         setMode({ type: "shankEnemy", allyId: t.id, label: "Life Exchange: now pick the ENEMY hero to swap with" });
+      if (cands.length > 1) {
+        pickFrom(cands, x, y, swapWith);
+        return;
       }
+      const t = cands[0] || null;
+      if (t) swapWith(t);
       return;
     }
     if (mode.type === "shankEnemy") {
-      const t = piecesAt(state, x, y).find((q) => q.kind === "hero" && q.playerId !== p.playerId) || null;
+      const cands = allPieces(state).filter((q) => q.kind === "hero" && q.playerId !== p.playerId && q.pos.x === x && q.pos.y === y);
+      const swap = (t) =>
+        act({
+          type: "ultimate",
+          playerId: p.playerId,
+          pieceKind: "hero",
+          pieceId: p.id,
+          allyId: mode.allyId,
+          targetKind: "hero",
+          targetId: t.id
+        });
+      if (cands.length > 1) {
+        pickFrom(cands, x, y, swap);
+        return;
+      }
+      const t = cands[0] || null;
       if (t) {
-        await act({ type: "ultimate", playerId: p.playerId, pieceKind: "hero", pieceId: p.id, allyId: mode.allyId, targetKind: "hero", targetId: t.id });
+        await swap(t);
         setMode(null);
       }
       return;
     }
     if (mode.type === "maggieUlt") {
-      const t = piecesAt(state, x, y).find((q) => q.playerId !== p.playerId) || null;
+      const cands = allPieces(state).filter(
+        (q) =>
+          q.playerId !== p.playerId &&
+          q.pos.x === x &&
+          q.pos.y === y &&
+          !(q.kind === "hero" && q.underground) &&
+          cheb(p.pos, q.pos) <= 10
+      );
+      const blast = (t) =>
+        act({ type: "ultimate", playerId: p.playerId, pieceKind: "hero", pieceId: p.id, targetKind: t.kind, targetId: t.id });
+      if (cands.length > 1) {
+        pickFrom(cands, x, y, blast);
+        return;
+      }
+      const t = cands[0] || null;
       if (t) {
-        await act({ type: "ultimate", playerId: p.playerId, pieceKind: "hero", pieceId: p.id, targetKind: t.kind, targetId: t.id });
+        await blast(t);
         setMode(null);
       }
       return;
@@ -758,9 +855,8 @@ export default function GamePage() {
     const pick = attackPick;
     setAttackPick(null);
     setMode(null);
-    if (!pick || !selPiece) return;
-    const p = possession && possession.heroId === selPiece.id ? { ...selPiece, playerId: currentPlayer.id } : selPiece;
-    await act({ type: "basicAttack", playerId: p.playerId, pieceKind: p.kind, pieceId: p.id, targetKind: target.kind, targetId: target.id });
+    if (!pick) return;
+    await pick.onPick(target);
   };
 
   // ---------------------------------------------------------------- ability modes
@@ -1323,8 +1419,8 @@ export default function GamePage() {
         </div>
       )}
 
-      {/* several enemies on one square: which of them the attack hits */}
-      {attackPick && mode && mode.type === "attack" && (
+      {/* several characters on one square: which of them the action hits */}
+      {attackPick && (
         <TargetPicker
           square={attackPick}
           targets={attackPick.list}
@@ -1433,6 +1529,7 @@ function h_OK_for_pos(mode, p, state, x, y) {
     for (let i = 1; i <= dist; i++) {
       if (buildingAt(state, p.pos.x + sx * i, p.pos.y + sy * i) || wallAt(state, p.pos.x + sx * i, p.pos.y + sy * i)) return false;
       if (!inB(p.pos.x + sx * i, p.pos.y + sy * i)) return false;
+      if (cornerGap(state, p.pos.x + sx * (i - 1), p.pos.y + sy * (i - 1), p.pos.x + sx * i, p.pos.y + sy * i)) return false;
     }
   }
   return true;

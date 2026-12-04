@@ -2,8 +2,8 @@ import React from "react";
 import { Button } from "@/components/ui/button";
 import SpriteImage from "@/components/skleggle/SpriteImage";
 
-// Several characters can share one square — this asks which of them the attack
-// lands on, instead of quietly picking the first.
+// Several characters can share one square — this asks which of them the attack,
+// tactical or ultimate lands on, instead of quietly picking the first.
 export default function TargetPicker({ square, targets, busy, onPick, onCancel }) {
   return (
     <div className="fixed inset-0 z-[55] flex items-center justify-center bg-black/60 p-4">
@@ -11,7 +11,7 @@ export default function TargetPicker({ square, targets, busy, onPick, onCancel }
         <div>
           <h3 className="font-serif text-lg font-black text-black">Choose a target</h3>
           <p className="text-xs text-black/70">
-            {targets.length} characters are sharing the square ({square.x}, {square.y}). Who do you attack?
+            {targets.length} characters are sharing the square ({square.x}, {square.y}). Who do you target?
           </p>
         </div>
         <div className="space-y-2">

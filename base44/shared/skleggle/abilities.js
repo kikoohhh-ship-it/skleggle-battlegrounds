@@ -4,6 +4,7 @@
 // or null on success. Handlers validate their own inputs before consuming.
 
 import { SUMMONS } from "./heroes.js";
+import { cornerGap } from "./board.js";
 import { applyEventChoice } from "./events.js";
 import { applyEquipChoice, applyEquipSwapChoice, applyIrinaStealChoice, giveUpgrade, cardName, applyRivalChoice, applyGreedChoice, applyItemTargetChoice, applyOrcsHireChoice, applyQuartermasterChoice, baBonus, nextInspiration, itemReady, markItemUsed } from "./upgrades.js";
 
@@ -122,6 +123,8 @@ export const NEW_TACTICALS = {
       if (!tk.inBounds(q.x, q.y)) break;
       if (lock && tk.zoneAt(q.x, q.y) !== lock.zone) break;
       if (tk.buildingAt(s, q.x, q.y) || tk.wallRecordAt(s, q.x, q.y)) break;
+      const prev = i === 1 ? piece.pos : { x: piece.pos.x + sx * (i - 1), y: piece.pos.y + sy * (i - 1) };
+      if (cornerGap(s, prev.x, prev.y, q.x, q.y)) break;
       clear++;
     }
     if (dist > clear) dist = clear;
