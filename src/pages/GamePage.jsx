@@ -113,14 +113,28 @@ export default function GamePage() {
     return () => clearInterval(timer);
   }, [id, meta.mode]);
 
-  // online game: chime when the turn passes to this player's seat
+  // online game: chime whenever the game hands this player a decision —
+  // their turn, their draft pick, or their character to place on the board
   useEffect(() => {
-    if (meta.mode !== "online" || !meta.you || !state || !state.turn || state.phase !== "playing") return;
-    const key = `${state.round}:${state.turn.playerIndex}`;
+    if (meta.mode !== "online" || !meta.you || !state) return;
+    let key = null;
+    let mine = false;
+    if (state.phase === "playing" && state.turn) {
+      key = `turn:${state.round}:${state.turn.playerIndex}`;
+      mine = state.players[state.turn.playerIndex].id === meta.you;
+    } else if (state.phase === "draft" && state.draft && state.draft.order) {
+      key = `draft:${state.draft.pickNo}`;
+      mine = state.draft.order[state.draft.pickNo] === meta.you;
+    } else if (state.phase === "placement" && state.placement) {
+      const hero = state.heroes[state.placement.sequence[state.placement.index]];
+      key = `place:${state.placement.index}`;
+      mine = !!hero && hero.playerId === meta.you;
+    }
+    if (!key) return;
     const prev = lastTurnKey.current;
     lastTurnKey.current = key;
     if (prev === null || prev === key) return;
-    if (audioEnabled && state.players[state.turn.playerIndex].id === meta.you) playTurnAlert();
+    if (audioEnabled && mine) playTurnAlert();
   }, [state, meta, audioEnabled]);
 
   // leaving real full screen with Escape drops the expanded layout with it
