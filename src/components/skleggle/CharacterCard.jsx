@@ -1,6 +1,7 @@
 import React from "react";
 import { Heart, Footprints, Crosshair, Swords, Shield, Clock, Sparkles, Zap, Star, PawPrint } from "lucide-react";
 import { Image } from "@/components/ui/image";
+import SpriteImage from "@/components/skleggle/SpriteImage";
 import { heroArt, isSprite, initials } from "@/lib/skleggle";
 
 const baText = (b) => {
@@ -36,18 +37,27 @@ const Ability = ({ Icon, tag, name, cooldown, text, tone }) => (
 // the summons that character can put on the board.
 export default function CharacterCard({ def }) {
   const art = heroArt(def);
+  const sprite = isSprite(def);
   const summons = def.summons || [];
   return (
     <article className="flex flex-col overflow-hidden rounded-xl border-2 border-[hsl(var(--theme-muted-border-1))] bg-[hsl(var(--theme-card-background-2))] shadow-md">
       <div className="relative flex h-52 items-center justify-center bg-gradient-to-b from-[color-mix(in_srgb,hsl(var(--theme-muted-background-4))_100%,transparent)] to-[color-mix(in_srgb,hsl(var(--theme-muted-background-5))_100%,transparent)] p-2">
         {art ? (
-          <Image
-            src={art}
-            alt={def.name}
-            fittingType={isSprite(def) ? "fit" : "fill"}
-            className={isSprite(def) ? "h-full w-full" : "h-full w-full object-cover object-top"}
-            style={isSprite(def) ? { imageRendering: "pixelated" } : undefined}
-          />
+          sprite ? (
+            <SpriteImage
+              src={art}
+              alt={def.name}
+              className="h-full w-full object-contain"
+              style={{ imageRendering: "pixelated" }}
+            />
+          ) : (
+            <Image
+              src={art}
+              alt={def.name}
+              fittingType="fill"
+              className="h-full w-full object-cover object-top"
+            />
+          )
         ) : (
           <span className="font-serif text-3xl font-black text-white/90 drop-shadow">{initials(def.name)}</span>
         )}
