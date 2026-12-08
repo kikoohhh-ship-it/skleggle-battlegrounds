@@ -167,7 +167,8 @@ export default function LobbyPage() {
               : "Everyone is ready — starting the new game…"}
           </p>
           <p className="text-xs text-muted-foreground">
-            Same players, fresh board and draft. If anyone declines, the rematch is cancelled.
+            When everyone is ready the game restarts with a whole new draft — roll the dice again for first pick.
+            If anyone declines, the rematch is cancelled.
           </p>
           <Button variant="outline" onClick={decline} disabled={busy}>Leave the rematch</Button>
         </section>

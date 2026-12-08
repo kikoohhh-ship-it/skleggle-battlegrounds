@@ -206,14 +206,17 @@ export default async function (req) {
       }
 
       if (!lobby) {
-        // same players and team colors, brand new board and draft
+        // same players and team colors, brand new board and draft — only the
+        // seats that were actually taken carry over, so nobody waits on a ghost
+        const claimed = (origin.players || []).filter((p) => p.claimed);
+        if (claimed.length < 2) return Response.json({ error: "You need at least two players to rematch." }, { status: 400 });
         const overrides = await db.HeroOverride.list();
         const deckOverrides = await db.DeckOverride.list();
-        const seats = (origin.players || []).map((p) => ({ name: p.name, color: p.color }));
+        const seats = claimed.map((p) => ({ name: p.name, color: p.color }));
         const newState = createGame({ players: seats, heroOverrides: overrides, deckOverrides });
         newState.rematchOf = rec.id;
         newState.players.forEach((p, i) => {
-          const old = origin.players[i];
+          const old = claimed[i];
           p.claimed = true;
           p.seatToken = (old && old.seatToken) || newToken();
           p.rematchReady = false;

@@ -235,13 +235,16 @@ export async function playAgain(gameId, token) {
     }
 
     if (!lobby) {
-      // same players and team colors, brand new board and draft
+      // same players and team colors, brand new board and draft — only the
+      // seats that were actually taken carry over, so nobody waits on a ghost
+      const claimed = (origin.players || []).filter((p) => p.claimed);
+      if (claimed.length < 2) return { error: "You need at least two players to rematch." };
       const overrides = await loadOverrides();
-      const seats = (origin.players || []).map((p) => ({ name: p.name, color: p.color }));
+      const seats = claimed.map((p) => ({ name: p.name, color: p.color }));
       const newState = buildGame({ players: seats, ...overrides });
       newState.rematchOf = gameId;
       newState.players.forEach((p, i) => {
-        const old = origin.players[i];
+        const old = claimed[i];
         p.claimed = true;
         p.seatToken = (old && old.seatToken) || newToken();
         p.rematchReady = false;
