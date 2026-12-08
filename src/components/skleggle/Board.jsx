@@ -14,6 +14,10 @@ const ZONE_LIST = [
   { z: 2, x0: 16, y0: 8 }
 ];
 
+// Grigri's tactical walls are drawn as stone segment art, one image per wall square.
+const GRIGRI_WALL_ART =
+  "https://base44.app/api/apps/6ad6abed5cb1965e4dbd5758/files/mp/public/6ad6abed5cb1965e4dbd5758/177800b2429aa5fe334f9bc7d079e52e_grigri-wall.webp";
+
 const HL_STYLE = {
   move: { dot: true, color: "rgba(37,99,235,.9)" },
   target: { ring: true, color: "rgba(220,38,38,.95)" },
@@ -314,18 +318,23 @@ export default function Board({ state, highlights, onCell, onHover, selectedId, 
             o.squares.map((q) => (
               <div
                 key={o.id + k(q.x, q.y)}
-                className="absolute pointer-events-none flex items-center justify-center rounded-sm"
+                className="absolute pointer-events-none flex items-center justify-center overflow-hidden rounded-sm"
                 style={{
                   left: q.x * CELL + 2,
                   top: q.y * CELL + 2,
                   width: CELL - 4,
                   height: CELL - 4,
-                  background: "linear-gradient(145deg, #A8A29E, #78716C)",
                   border: "2px solid #57534E",
                   boxShadow: "2px 2px 4px rgba(0,0,0,.3)"
                 }}
               >
-                <span className="text-white text-[10px] font-bold" style={{ textShadow: "0 1px 2px #000" }}>{o.hp}</span>
+                <img
+                  src={GRIGRI_WALL_ART}
+                  alt="Wall"
+                  className="absolute inset-0 w-full h-full"
+                  style={{ objectFit: "cover", imageRendering: "pixelated" }}
+                />
+                <span className="relative text-white text-[10px] font-bold" style={{ textShadow: "0 1px 2px #000" }}>{o.hp}</span>
               </div>
             ))
           )}
