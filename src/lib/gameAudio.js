@@ -23,6 +23,20 @@ const HERO_SOUNDS = {
 };
 
 const players = {};
+const baseVolumes = {};
+// master loudness chosen with the volume slider (0–1)
+let master = 1;
+
+const level = (base) => Math.min(1, Math.max(0, base * master));
+
+// the audio toggle's slider drives every game sound too
+export function setMasterVolume(v) {
+  master = Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 1;
+  Object.entries(baseVolumes).forEach(([url, base]) => {
+    const audio = players[url];
+    if (audio) audio.volume = level(base);
+  });
+}
 
 function play(url, volume) {
   if (!url) return;
@@ -30,10 +44,11 @@ function play(url, volume) {
     if (!players[url]) {
       const audio = new Audio(url);
       audio.preload = "auto";
-      audio.volume = volume;
       players[url] = audio;
     }
     const audio = players[url];
+    baseVolumes[url] = volume;
+    audio.volume = level(volume);
     audio.currentTime = 0;
     audio.play().catch(() => {});
   } catch (e) {
