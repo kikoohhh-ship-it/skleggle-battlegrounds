@@ -139,6 +139,25 @@ export default function GamePage() {
     if (audioEnabled && mine) playTurnAlert();
   }, [state, meta, audioEnabled]);
 
+  // ability sounds are recorded on the game state, so every player in an online
+  // lobby hears the hero who acted — each client plays each sound once
+  const lastSfx = useRef(0);
+  useEffect(() => {
+    if (!state) return;
+    const list = state.sfx || [];
+    if (!list.length) return;
+    const newest = list[list.length - 1].i;
+    // a board loaded mid-game starts from where it is — no history replays
+    if (lastSfx.current === 0) {
+      lastSfx.current = newest;
+      return;
+    }
+    if (newest <= lastSfx.current) return;
+    const fresh = list.filter((e) => e.i > lastSfx.current);
+    lastSfx.current = newest;
+    if (audioEnabled) fresh.forEach((e) => playHeroSound(e.defId, e.kind));
+  }, [state, audioEnabled]);
+
   // leaving real full screen with Escape drops the expanded layout with it
   useEffect(() => {
     const onFs = () => {
@@ -197,9 +216,6 @@ export default function GamePage() {
         return false;
       }
       setState(r.state);
-      // hero ability sounds — any hero with its own sound set plays it
-      const actor = action.pieceKind === "hero" && action.pieceId ? r.state.heroes[action.pieceId] : null;
-      if (audioEnabled && actor) playHeroSound(actor.defId, action.type);
       return true;
     } catch (e) {
       toast({ title: "Connection problem", description: e.message, variant: "destructive" });

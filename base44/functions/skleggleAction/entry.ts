@@ -383,6 +383,7 @@ export default async function (req) {
       }
       const result = applyAction(rec.state, payload.action);
       if (!result.ok) return Response.json({ ok: false, error: result.error });
+      queueAbilitySound(result.state, payload.action);
       const status = result.state.phase === "finished" ? "finished" : "active";
       await db.SkleggleGame.update(payload.gameId, { state: result.state, status });
       return Response.json({ ok: true, state: publicState(result.state) });
@@ -438,6 +439,21 @@ function publicState(state) {
 
 function isGameId(id) {
   return typeof id === "string" && GAME_ID.test(id);
+}
+
+// Ability sounds belong to the whole table: the acting hero's sound is recorded
+// on the game state, so every player in the lobby plays it — not just the seat
+// that made the move. Only the newest few are kept, as a short queue.
+const SOUND_ACTIONS = ["basicAttack", "tactical", "ultimate"];
+
+function queueAbilitySound(state, action) {
+  if (!action || action.pieceKind !== "hero" || !action.pieceId) return;
+  if (!SOUND_ACTIONS.includes(action.type)) return;
+  const hero = state.heroes && state.heroes[action.pieceId];
+  if (!hero) return;
+  const list = Array.isArray(state.sfx) ? state.sfx : [];
+  const i = (list.length ? list[list.length - 1].i : 0) + 1;
+  state.sfx = [...list.slice(-7), { i, defId: hero.defId, kind: action.type }];
 }
 
 async function loadGame(db, gameId) {

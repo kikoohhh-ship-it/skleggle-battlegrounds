@@ -103,12 +103,28 @@ export async function doAction(gameId, action, token) {
     }
     const result = applyAction(rec.state, action);
     if (!result.ok) return { ok: false, error: result.error };
+    queueAbilitySound(result.state, action);
     const status = result.state.phase === "finished" ? "finished" : "active";
     const saved = await saveState(rec, result.state, status);
     if (saved.error) return { error: saved.error };
     if (saved.ok) return { ok: true, state: publicState(result.state) };
   }
   return { error: "The board is busy right now — try again." };
+}
+
+// Ability sounds belong to the whole table: the acting hero's sound is recorded
+// on the game state, so every player in the lobby plays it — not just the seat
+// that made the move. Only the newest few are kept, as a short queue.
+const SOUND_ACTIONS = ["basicAttack", "tactical", "ultimate"];
+
+function queueAbilitySound(state, action) {
+  if (!action || action.pieceKind !== "hero" || !action.pieceId) return;
+  if (!SOUND_ACTIONS.includes(action.type)) return;
+  const hero = state.heroes && state.heroes[action.pieceId];
+  if (!hero) return;
+  const list = Array.isArray(state.sfx) ? state.sfx : [];
+  const i = (list.length ? list[list.length - 1].i : 0) + 1;
+  state.sfx = [...list.slice(-7), { i, defId: hero.defId, kind: action.type }];
 }
 
 // ---------------------------------------------------------------- online lobby
