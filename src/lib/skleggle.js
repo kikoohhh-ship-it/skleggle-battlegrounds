@@ -4,6 +4,7 @@
 // @/lib/skBackend (Supabase when configured, otherwise Base44).
 
 import { backend } from "@/lib/skBackend";
+import unoSpriteUrl from "../../unosprite.png";
 
 export const BOARD_W = 24;
 export const BOARD_H = 16;
@@ -117,7 +118,7 @@ export const SPRITE_ART = {
   swift_arrow: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/e220ca49b_generated_43c9e166.png",
   traitor_joe: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/e722eda22_generated_ab04725c.png",
   upgrade_master: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/7ef1f8d2b_generated_b978df3a.png",
-  uno: "unosprite.png",
+  uno: unoSpriteUrl,
   architect: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/dc26bbf48_generated_b7028a6a.png"
 };
 
