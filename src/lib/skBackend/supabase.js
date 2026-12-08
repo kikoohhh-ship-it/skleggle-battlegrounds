@@ -182,6 +182,17 @@ export async function getLobby(gameId, token) {
   const rec = await loadGame(gameId);
   if (!rec) return { error: "Game not found" };
   const seat = seatFor(rec.state, token);
+  const players = (rec.state && rec.state.players) || [];
+  const rematch = rec.state && rec.state.rematchOf
+    ? {
+        origin: rec.state.rematchOf,
+        ready: players.filter((p) => p.rematchReady).length,
+        total: players.length,
+        discontinued: !!rec.state.rematchDiscontinued,
+        declinedBy: rec.state.rematchDeclinedBy || null,
+        youReady: !!(seat && seat.rematchReady)
+      }
+    : null;
   return {
     ok: true,
     status: rec.status,
@@ -189,13 +200,102 @@ export async function getLobby(gameId, token) {
     code: rec.code || "",
     phase: (rec.state && rec.state.phase) || "",
     you: seat ? seat.id : null,
-    players: ((rec.state && rec.state.players) || []).map((p) => ({
+    rematch,
+    players: players.map((p) => ({
       id: p.id,
       name: p.name,
       color: p.color,
-      claimed: !!p.claimed
+      claimed: !!p.claimed,
+      rematchReady: !!p.rematchReady
     }))
   };
+}
+
+// A finished online game can be replayed by the exact same players: the first
+// one to ask builds a fresh lobby with every seat already claimed, and each
+// seat turns ready as its player hits Play Again. The last one ready starts it.
+export async function playAgain(gameId, token) {
+  if (!supabase) return fail(null);
+  if (!isGameId(gameId)) return { error: "Missing game id" };
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const rec = await loadGame(gameId);
+    if (!rec) return { error: "Game not found" };
+    if ((rec.mode || "hotseat") !== "online") return { error: "Only online games can be replayed." };
+    if (rec.status !== "finished") return { error: "This game is not finished yet." };
+    if (!seatFor(rec.state, token)) return { error: "You are not seated in this game." };
+
+    const origin = JSON.parse(JSON.stringify(rec.state));
+    const rm = origin.rematch || null;
+    if (rm && rm.discontinued) return { ok: false, discontinued: true, error: "The rematch was cancelled." };
+
+    let lobby = rm && rm.gameId ? await loadGame(rm.gameId) : null;
+    if (lobby && lobby.status !== "lobby") {
+      const mine = seatFor(lobby.state, token);
+      return { ok: true, gameId: lobby.id, code: lobby.code || "", token: mine ? mine.seatToken : null, started: true };
+    }
+
+    if (!lobby) {
+      // same players and team colors, brand new board and draft
+      const overrides = await loadOverrides();
+      const seats = (origin.players || []).map((p) => ({ name: p.name, color: p.color }));
+      const newState = buildGame({ players: seats, ...overrides });
+      newState.rematchOf = gameId;
+      newState.players.forEach((p, i) => {
+        const old = origin.players[i];
+        p.claimed = true;
+        p.seatToken = (old && old.seatToken) || newToken();
+        p.rematchReady = false;
+      });
+      const code = await uniqueCode();
+      const { data, error } = await supabase
+        .from(GAMES)
+        .insert({ status: "lobby", mode: "online", code, state: newState })
+        .select("id,version")
+        .single();
+      if (error) return fail(error);
+      lobby = { id: data.id, version: data.version, status: "lobby", code, state: newState };
+      origin.rematch = { gameId: lobby.id, code, discontinued: false, declinedBy: null };
+      const saved = await saveState(rec, origin, rec.status);
+      if (saved.error) return { error: saved.error };
+      if (!saved.ok) return { error: "The board is busy right now — try again." };
+    }
+
+    const lobbyState = JSON.parse(JSON.stringify(lobby.state));
+    const mine = (lobbyState.players || []).find((p) => p.seatToken && p.seatToken === token);
+    if (!mine) return { error: "You are not seated in this game." };
+    mine.rematchReady = true;
+    const allReady = (lobbyState.players || []).every((p) => p.rematchReady);
+    const saved = await saveState(lobby, lobbyState, allReady ? "active" : "lobby");
+    if (saved.error) return { error: saved.error };
+    if (!saved.ok) continue;
+    return { ok: true, gameId: lobby.id, code: lobby.code || "", token: mine.seatToken, started: allReady };
+  }
+  return { error: "That lobby is busy right now — try again." };
+}
+
+// anyone choosing not to replay discontinues the rematch for everyone
+export async function declineRematch(gameId, token) {
+  if (!supabase) return fail(null);
+  if (!isGameId(gameId)) return { error: "Missing game id" };
+  const rec = await loadGame(gameId);
+  if (!rec) return { error: "Game not found" };
+  const seat = seatFor(rec.state, token);
+  if (!seat) return { error: "You are not seated in this game." };
+  const state = JSON.parse(JSON.stringify(rec.state));
+  state.rematch = { ...(state.rematch || {}), discontinued: true, declinedBy: seat.name };
+  const saved = await saveState(rec, state, rec.status);
+  if (saved.error) return { error: saved.error };
+  if (!saved.ok) return { error: "The board is busy right now — try again." };
+  if (state.rematch.gameId) {
+    const lobby = await loadGame(state.rematch.gameId);
+    if (lobby && lobby.status === "lobby") {
+      const lobbyState = JSON.parse(JSON.stringify(lobby.state));
+      lobbyState.rematchDiscontinued = true;
+      lobbyState.rematchDeclinedBy = seat.name;
+      await saveState(lobby, lobbyState, "lobby");
+    }
+  }
+  return { ok: true };
 }
 
 export async function startGame(gameId, token) {

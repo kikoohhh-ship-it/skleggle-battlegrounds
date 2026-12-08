@@ -3,7 +3,7 @@ import { useParams, useNavigate, Link } from "react-router-dom";
 import { useToast } from "@/components/ui/use-toast";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, Copy, Crown, Check, Hourglass } from "lucide-react";
-import { skGetLobby, skStartGame, skJoinLobby } from "@/lib/skleggle";
+import { skGetLobby, skStartGame, skJoinLobby, skDeclineRematch } from "@/lib/skleggle";
 import { seatTokenFor, rememberSeat } from "@/lib/online";
 
 export default function LobbyPage() {
@@ -60,6 +60,16 @@ export default function LobbyPage() {
     }
   };
 
+  const decline = async () => {
+    setBusy(true);
+    try {
+      const r = await skDeclineRematch(id, seat);
+      if (r.error) toast({ title: "Could not decline", description: r.error, variant: "destructive" });
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const joinHere = async () => {
     if (!joinName.trim()) {
       toast({ title: "Enter your name first.", variant: "destructive" });
@@ -95,6 +105,9 @@ export default function LobbyPage() {
   const host = lobby.players[0];
   const isHost = lobby.you && host && lobby.you === host.id;
   const claimed = lobby.players.filter((p) => p.claimed).length;
+  const rematch = lobby.rematch || null;
+  const readyCount = rematch ? rematch.ready : 0;
+  const waiting = rematch ? lobby.players.filter((p) => !p.rematchReady) : [];
 
   return (
     <div className="max-w-3xl mx-auto p-4 lg:p-8 space-y-6">
@@ -102,9 +115,10 @@ export default function LobbyPage() {
         <Link to="/play" className="text-muted-foreground hover:text-foreground">
           <ArrowLeft className="w-5 h-5" />
         </Link>
-        <h1 className="font-serif font-black text-2xl text-[hsl(var(--theme-primary-text-1))]">Lobby</h1>
+        <h1 className="font-serif font-black text-2xl text-[hsl(var(--theme-primary-text-1))]">{rematch ? "Rematch" : "Lobby"}</h1>
       </div>
 
+      {!rematch && (
       <div className="rounded-2xl border-2 border-[hsl(var(--theme-primary-border-1))] bg-card p-6 text-center space-y-2">
         <div className="text-sm font-semibold text-muted-foreground">Share this code</div>
         <div className="font-mono font-black text-5xl tracking-[0.3em] text-[hsl(var(--theme-primary-text-1))]">{lobby.code}</div>
@@ -112,15 +126,18 @@ export default function LobbyPage() {
           <Copy className="w-4 h-4 mr-1" /> Copy code
         </Button>
       </div>
+      )}
 
       <section className="rounded-xl border border-border bg-card p-4 space-y-2">
-        <h2 className="font-serif font-bold text-lg">Players ({claimed}/{lobby.players.length})</h2>
+        <h2 className="font-serif font-bold text-lg">
+          {rematch ? `Ready (${readyCount}/${lobby.players.length})` : `Players (${claimed}/${lobby.players.length})`}
+        </h2>
         {lobby.players.map((p, i) => (
           <div key={p.id} className="flex items-center gap-2 rounded-lg border border-border p-2">
             <span className="w-4 h-4 rounded-full border border-black/20" style={{ background: p.color }} />
             <span className="text-sm font-semibold flex-1 truncate">{p.claimed ? p.name : "Open seat"}</span>
             {i === 0 && <Crown className="w-4 h-4 text-[hsl(var(--theme-primary-text-1))]" />}
-            {p.claimed ? (
+            {(rematch ? p.rematchReady : p.claimed) ? (
               <span className="text-xs font-bold text-green-700 flex items-center gap-1"><Check className="w-3.5 h-3.5" /> Ready</span>
             ) : (
               <span className="text-xs text-muted-foreground flex items-center gap-1"><Hourglass className="w-3.5 h-3.5" /> Waiting</span>
@@ -129,7 +146,32 @@ export default function LobbyPage() {
         ))}
       </section>
 
-      {!lobby.you ? (
+      {rematch && rematch.discontinued ? (
+        <section className="rounded-xl border-2 border-red-300 bg-red-50 p-4 space-y-2 text-center">
+          <h2 className="font-serif font-bold text-lg text-red-800">Rematch discontinued</h2>
+          <p className="text-sm text-red-700">
+            {rematch.declinedBy ? `${rematch.declinedBy} chose not to play again` : "A player chose not to play again"} — the rematch lobby was closed.
+          </p>
+          <div className="flex gap-2 justify-center">
+            <Button variant="outline" onClick={() => navigate("/game/" + rematch.origin)}>Back to the game</Button>
+            <Button asChild>
+              <Link to="/play">Back to Play</Link>
+            </Button>
+          </div>
+        </section>
+      ) : rematch ? (
+        <section className="rounded-xl border border-border bg-card p-4 space-y-3 text-center">
+          <p className="text-sm font-semibold">
+            {waiting.length
+              ? `Waiting for ${waiting.map((p) => p.name).join(", ")} to hit Play Again…`
+              : "Everyone is ready — starting the new game…"}
+          </p>
+          <p className="text-xs text-muted-foreground">
+            Same players, fresh board and draft. If anyone declines, the rematch is cancelled.
+          </p>
+          <Button variant="outline" onClick={decline} disabled={busy}>Leave the rematch</Button>
+        </section>
+      ) : !lobby.you ? (
         <section className="rounded-xl border border-border bg-card p-4 space-y-3">
           <h2 className="font-serif font-bold text-lg">Take a seat</h2>
           <p className="text-sm text-muted-foreground">You opened this lobby without a seat — join it here.</p>

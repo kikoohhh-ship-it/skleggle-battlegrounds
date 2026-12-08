@@ -26,6 +26,8 @@ const PUBLIC_TYPES = [
   "joinLobby",
   "getLobby",
   "startGame",
+  "playAgain",
+  "declineRematch",
   "getState",
   "action",
   "listGames",
@@ -130,6 +132,17 @@ export default async function (req) {
       const rec = await loadGame(db, payload.gameId);
       if (!rec) return Response.json({ error: "Game not found" }, { status: 404 });
       const seat = seatFor(rec.state, payload.token);
+      const players = (rec.state && rec.state.players) || [];
+      const rematch = rec.state && rec.state.rematchOf
+        ? {
+            origin: rec.state.rematchOf,
+            ready: players.filter((p) => p.rematchReady).length,
+            total: players.length,
+            discontinued: !!rec.state.rematchDiscontinued,
+            declinedBy: rec.state.rematchDeclinedBy || null,
+            youReady: !!(seat && seat.rematchReady)
+          }
+        : null;
       return Response.json({
         ok: true,
         status: rec.status,
@@ -137,11 +150,13 @@ export default async function (req) {
         code: rec.code || "",
         phase: (rec.state && rec.state.phase) || "",
         you: seat ? seat.id : null,
-        players: ((rec.state && rec.state.players) || []).map((p) => ({
+        rematch,
+        players: players.map((p) => ({
           id: p.id,
           name: p.name,
           color: p.color,
-          claimed: !!p.claimed
+          claimed: !!p.claimed,
+          rematchReady: !!p.rematchReady
         }))
       });
     }
@@ -160,6 +175,85 @@ export default async function (req) {
       if (claimed < 2) return Response.json({ error: "Wait for at least one more player to join." }, { status: 400 });
       await db.SkleggleGame.update(payload.gameId, { status: "active" });
       return Response.json({ ok: true, state: publicState(rec.state) });
+    }
+
+    // ------------------------------------------------------------ rematch
+
+    // A finished online game can be replayed by the exact same players: the
+    // first one to ask builds a fresh lobby with their seats already claimed,
+    // and every seat turns ready as its player hits Play Again. When the last
+    // one is ready the lobby starts by itself.
+    if (payload.type === "playAgain") {
+      if (!isGameId(payload.gameId)) return Response.json({ error: "Missing game id" }, { status: 400 });
+      const rec = await loadGame(db, payload.gameId);
+      if (!rec) return Response.json({ error: "Game not found" }, { status: 404 });
+      if ((rec.mode || "hotseat") !== "online") return Response.json({ error: "Only online games can be replayed." }, { status: 400 });
+      if (rec.status !== "finished") return Response.json({ error: "This game is not finished yet." }, { status: 400 });
+      const seat = seatFor(rec.state, payload.token);
+      if (!seat) return Response.json({ error: "You are not seated in this game." }, { status: 403 });
+
+      const origin = rec.state;
+      const rm = origin.rematch || null;
+      if (rm && rm.discontinued) {
+        return Response.json({ ok: false, discontinued: true, error: "The rematch was cancelled." });
+      }
+
+      let lobby = rm && rm.gameId ? await loadGame(db, rm.gameId) : null;
+      if (lobby && lobby.status !== "lobby") {
+        // the rematch already started — go straight back to the table
+        const mine = seatFor(lobby.state, payload.token);
+        return Response.json({ ok: true, gameId: lobby.id, code: lobby.code || "", token: mine ? mine.seatToken : null, started: true });
+      }
+
+      if (!lobby) {
+        // same players and team colors, brand new board and draft
+        const overrides = await db.HeroOverride.list();
+        const deckOverrides = await db.DeckOverride.list();
+        const seats = (origin.players || []).map((p) => ({ name: p.name, color: p.color }));
+        const newState = createGame({ players: seats, heroOverrides: overrides, deckOverrides });
+        newState.rematchOf = rec.id;
+        newState.players.forEach((p, i) => {
+          const old = origin.players[i];
+          p.claimed = true;
+          p.seatToken = (old && old.seatToken) || newToken();
+          p.rematchReady = false;
+        });
+        const code = await uniqueCode(db);
+        const created = await db.SkleggleGame.create({ status: "lobby", mode: "online", code, state: newState });
+        lobby = { id: created.id, status: "lobby", code, state: newState };
+        origin.rematch = { gameId: lobby.id, code, discontinued: false, declinedBy: null };
+        await db.SkleggleGame.update(rec.id, { state: origin });
+      }
+
+      const lobbyState = lobby.state;
+      const mine = (lobbyState.players || []).find((p) => p.seatToken && p.seatToken === payload.token);
+      if (!mine) return Response.json({ error: "You are not seated in this game." }, { status: 403 });
+      mine.rematchReady = true;
+      const allReady = (lobbyState.players || []).every((p) => p.rematchReady);
+      await db.SkleggleGame.update(lobby.id, { state: lobbyState, status: allReady ? "active" : "lobby" });
+      return Response.json({ ok: true, gameId: lobby.id, code: lobby.code || "", token: mine.seatToken, started: allReady });
+    }
+
+    // anyone choosing not to replay discontinues the rematch for everyone
+    if (payload.type === "declineRematch") {
+      if (!isGameId(payload.gameId)) return Response.json({ error: "Missing game id" }, { status: 400 });
+      const rec = await loadGame(db, payload.gameId);
+      if (!rec) return Response.json({ error: "Game not found" }, { status: 404 });
+      const seat = seatFor(rec.state, payload.token);
+      if (!seat) return Response.json({ error: "You are not seated in this game." }, { status: 403 });
+      const state = rec.state;
+      state.rematch = { ...(state.rematch || {}), discontinued: true, declinedBy: seat.name };
+      await db.SkleggleGame.update(rec.id, { state });
+      if (state.rematch.gameId) {
+        const lobby = await loadGame(db, state.rematch.gameId);
+        if (lobby && lobby.status === "lobby") {
+          const lobbyState = lobby.state;
+          lobbyState.rematchDiscontinued = true;
+          lobbyState.rematchDeclinedBy = seat.name;
+          await db.SkleggleGame.update(lobby.id, { state: lobbyState });
+        }
+      }
+      return Response.json({ ok: true });
     }
 
     // ------------------------------------------------------------ roster / deck

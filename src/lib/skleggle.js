@@ -36,6 +36,8 @@ export const skCreateLobby = ({ hostName, teams }) => backend.createLobby({ host
 export const skJoinLobby = (code, name) => backend.joinLobby(code, name);
 export const skGetLobby = (gameId, token) => backend.getLobby(gameId, token);
 export const skStartGame = (gameId, token) => backend.startGame(gameId, token);
+export const skPlayAgain = (gameId, token) => backend.playAgain(gameId, token);
+export const skDeclineRematch = (gameId, token) => backend.declineRematch(gameId, token);
 export const skListGames = () => backend.listGames();
 export const skGetRoster = () => backend.getRoster();
 export const skUnlockRoster = (password) => backend.unlockRoster(password);

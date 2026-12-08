@@ -20,6 +20,8 @@ import { playTurnAlert, playHeroSound } from "@/lib/gameAudio";
 import {
   skGetState,
   skDoAction,
+  skPlayAgain,
+  skDeclineRematch,
   BOARD_W,
   BOARD_H,
   k,
@@ -44,7 +46,7 @@ import {
   isSprite,
   pieceArt
 } from "@/lib/skleggle";
-import { seatTokenFor } from "@/lib/online";
+import { seatTokenFor, rememberSeat } from "@/lib/online";
 import { markerAt, bloodBountyInfo } from "@/lib/markers";
 
 export default function GamePage() {
@@ -204,6 +206,38 @@ export default function GamePage() {
       return false;
     } finally {
       setBusy(false);
+    }
+  };
+
+  // rematch: same players, fresh board — everyone readies up in the new lobby
+  const [rematchBusy, setRematchBusy] = useState(false);
+  const playAgain = async () => {
+    if (rematchBusy) return;
+    setRematchBusy(true);
+    try {
+      const r = await skPlayAgain(id, token);
+      if (r.error) {
+        toast({ title: "Could not start the rematch", description: r.error, variant: "destructive" });
+        return;
+      }
+      const me = state.players.find((p) => p.id === meta.you);
+      rememberSeat({ gameId: r.gameId, token: r.token, name: me ? me.name : "", code: r.code });
+      navigate((r.started ? "/game/" : "/lobby/") + r.gameId);
+    } catch (e) {
+      toast({ title: "Connection problem", description: e.message, variant: "destructive" });
+    } finally {
+      setRematchBusy(false);
+    }
+  };
+
+  const declineRematch = async () => {
+    setRematchBusy(true);
+    try {
+      const r = await skDeclineRematch(id, token);
+      if (r.error) toast({ title: "Could not decline", description: r.error, variant: "destructive" });
+      else toast({ title: "Rematch declined", description: "The rematch lobby was discontinued." });
+    } finally {
+      setRematchBusy(false);
     }
   };
 
@@ -1511,11 +1545,33 @@ export default function GamePage() {
             <Trophy className="w-12 h-12 mx-auto text-yellow-500" />
             <h2 className="font-serif font-black text-2xl">{winner ? `${winner.name} wins!` : "No survivors — the game ends."}</h2>
             <p className="text-sm text-muted-foreground">Last team standing on the battlefield.</p>
-            <div className="flex gap-2 justify-center">
-              <Button onClick={() => navigate("/")}>Start a new game</Button>
-              <Button variant="outline" asChild>
-                <Link to="/">Setup</Link>
-              </Button>
+            {online && state.rematch && state.rematch.discontinued ? (
+              <p className="text-sm font-semibold text-red-700">
+                {state.rematch.declinedBy ? `${state.rematch.declinedBy} declined` : "Someone declined"} — the rematch was discontinued.
+              </p>
+            ) : null}
+            <div className="flex flex-col gap-2">
+              {online && !(state.rematch && state.rematch.discontinued) && (
+                <Button onClick={playAgain} disabled={rematchBusy} className="w-full bg-[hsl(var(--theme-primary-background-1))] hover:bg-[hsl(var(--theme-secondary-foreground-background-1))]">
+                  Play Again — same players
+                </Button>
+              )}
+              <div className="flex gap-2 justify-center">
+                <Button variant="outline" onClick={() => navigate("/")}>Start a new game</Button>
+                <Button variant="outline" asChild>
+                  <Link to="/">Setup</Link>
+                </Button>
+              </div>
+              {online && !(state.rematch && state.rematch.discontinued) && (
+                <button
+                  type="button"
+                  disabled={rematchBusy}
+                  onClick={declineRematch}
+                  className="text-xs font-semibold text-muted-foreground underline-offset-2 hover:text-red-700 hover:underline"
+                >
+                  No thanks, don't rematch
+                </button>
+              )}
             </div>
           </div>
         </div>

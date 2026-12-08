@@ -16,6 +16,8 @@ export const createLobby = ({ hostName, teams }) => invoke({ type: "createLobby"
 export const joinLobby = (code, name) => invoke({ type: "joinLobby", code, name });
 export const getLobby = (gameId, token) => invoke({ type: "getLobby", gameId, token });
 export const startGame = (gameId, token) => invoke({ type: "startGame", gameId, token });
+export const playAgain = (gameId, token) => invoke({ type: "playAgain", gameId, token });
+export const declineRematch = (gameId, token) => invoke({ type: "declineRematch", gameId, token });
 export const listGames = () => invoke({ type: "listGames" });
 export const getRoster = () => invoke({ type: "getRoster" });
 export const unlockRoster = (password) => invoke({ type: "rosterUnlock", password });
