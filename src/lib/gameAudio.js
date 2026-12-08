@@ -24,14 +24,21 @@ const HERO_SOUNDS = {
 
 const players = {};
 const baseVolumes = {};
-// master loudness chosen with the volume slider (0–1)
+// master loudness chosen with the volume slider, already run through the curve
 let master = 1;
+
+// The slider is not a linear volume knob: cubing it makes the low end genuinely
+// quiet, so a setting near zero is barely audible instead of still loud.
+export function masterCurve(v) {
+  const x = Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 1;
+  return x * x * x;
+}
 
 const level = (base) => Math.min(1, Math.max(0, base * master));
 
 // the audio toggle's slider drives every game sound too
 export function setMasterVolume(v) {
-  master = Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 1;
+  master = masterCurve(v);
   Object.entries(baseVolumes).forEach(([url, base]) => {
     const audio = players[url];
     if (audio) audio.volume = level(base);

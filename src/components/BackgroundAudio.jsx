@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
-import { setMasterVolume } from "@/lib/gameAudio";
+import { setMasterVolume, masterCurve } from "@/lib/gameAudio";
 
 // The uploaded track, served from the app's public file storage.
 const TRACK_URL =
@@ -39,7 +39,7 @@ export function AudioProvider({ children }) {
     if (!audioRef.current) {
       const audio = new Audio(TRACK_URL);
       audio.loop = true;
-      audio.volume = MUSIC_BASE * volumeRef.current;
+      audio.volume = MUSIC_BASE * masterCurve(volumeRef.current);
       audio.preload = "auto";
       audioRef.current = audio;
     }
@@ -83,7 +83,7 @@ export function AudioProvider({ children }) {
     setVolumeState(v);
     setMasterVolume(v);
     const audio = getAudio();
-    audio.volume = MUSIC_BASE * v;
+    audio.volume = MUSIC_BASE * masterCurve(v);
     try {
       localStorage.setItem(VOLUME_KEY, String(v));
     } catch (e) {
