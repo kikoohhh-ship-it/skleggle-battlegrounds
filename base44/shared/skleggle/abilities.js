@@ -460,9 +460,16 @@ export const NEW_TACTICALS = {
     tk.log(s, `${piece.name} hurls ${t.target.name} to (${pos.x}, ${pos.y})!`);
     tk.teleportTo(s, t.target, pos);
     if (victims.length) {
-      tk.log(s, `${t.target.name} crashes into ${victims.map((v) => v.name).join(", ")} — 10 damage to everyone involved!`);
+      // a teammate thrown at an enemy walks away unharmed — only the enemy takes the hit
+      const friendly = t.target.playerId === piece.playerId;
+      tk.log(
+        s,
+        friendly
+          ? `${t.target.name} crashes into ${victims.map((v) => v.name).join(", ")} — 10 damage to the enemy, and none to ${t.target.name}!`
+          : `${t.target.name} crashes into ${victims.map((v) => v.name).join(", ")} — 10 damage to everyone involved!`
+      );
       victims.forEach((v) => tk.applyDamage(s, self(v), 10, "tactical", self(piece), "hit by a thrown character"));
-      if (tk.isAliveRef(s, t.ref)) tk.applyDamage(s, t.ref, 10, "tactical", self(piece), "thrown into an enemy");
+      if (!friendly && tk.isAliveRef(s, t.ref)) tk.applyDamage(s, t.ref, 10, "tactical", self(piece), "thrown into an enemy");
     }
     return null;
   },
