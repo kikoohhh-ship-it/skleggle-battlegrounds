@@ -184,7 +184,9 @@ export function effArmor(state, piece) {
   if (has("big_boned")) a += 2;
   if (has("cub_scout")) a += count;
   if (has("eagle_scout")) a += count;
-  if (has("stubborn_ox") && piece.hp < piece.maxHp / 2) a += 3;
+  // As Stubborn as an Ox: with Hex on the team the shared pool decides
+  const hexPool = Object.values(state.heroes).find((h) => h.alive && h.playerId === piece.playerId && h.defId === "hex");
+  if (has("stubborn_ox") && (hexPool ? hexPool.hp < hexPool.maxHp / 2 : piece.hp < piece.maxHp / 2)) a += 3;
   Object.values(state.heroes).forEach((h) => {
     // a character still waiting to be placed has no square yet — no aura applies
     if (piece.pos && h.alive && h.pos && h.defId === "turtinator" && h.playerId === piece.playerId && h.id !== piece.id && cheb(h.pos, piece.pos) <= 2) a += 2;

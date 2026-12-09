@@ -265,14 +265,24 @@ export function rangeBonus(hero) {
   return hasUpgrade(hero, "longshot") ? 2 : 0;
 }
 
-export function armorBonus(hero) {
+export function armorBonus(hero, s) {
   if (!hero || hero.kind !== "hero") return 0;
   let a = 0;
   if (hasUpgrade(hero, "big_boned")) a += 2;
   if (hasUpgrade(hero, "cub_scout")) a += upgradeCount(hero);
   if (hasUpgrade(hero, "eagle_scout")) a += upgradeCount(hero);
-  if (hasUpgrade(hero, "stubborn_ox") && hero.hp < hero.maxHp / 2) a += 3;
+  if (hasUpgrade(hero, "stubborn_ox") && belowHalf(hero, s)) a += 3;
   return a;
+}
+
+// As Stubborn as an Ox reads "below ½ health" — with Hex on the team the hero's
+// own health never moves, so the shared vitality pool is what counts
+function belowHalf(hero, s) {
+  if (s) {
+    const pool = Object.values(s.heroes).find((h) => h.alive && h.playerId === hero.playerId && h.defId === "hex");
+    if (pool) return pool.hp < pool.maxHp / 2;
+  }
+  return hero.hp < hero.maxHp / 2;
 }
 
 export function ultCostReduce(hero) {

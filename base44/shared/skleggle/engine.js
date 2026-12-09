@@ -116,7 +116,7 @@ function effRange(s, piece) {
 function effArmor(s, piece, attackerRef, sourceType) {
   let a = piece.armor || 0;
   if (piece.kind !== "hero") return a;
-  a += UP.armorBonus(piece);
+  a += UP.armorBonus(piece, s);
   Object.values(s.heroes).forEach((h) => {
     if (h.alive && h.defId === "turtinator" && h.playerId === piece.playerId && h.id !== piece.id && cheb(h.pos, piece.pos) <= 2) a += 2;
   });
