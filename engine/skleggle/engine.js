@@ -569,6 +569,19 @@ function afterDamageTaken(s, p, dmg, sourceType, attackerRef) {
     addEffect(s, p, { kind: "invuln", untilOwnTurnStartOf: s.turn ? s.players[s.turn.playerIndex].id : null });
     log(s, `${p.name} spins a Cocoon — invulnerable until the start of the next turn!`);
   }
+  // with Hex on the team, Insectus never loses HP himself — his Cocoon watches
+  // the shared vitality pool instead
+  if (def.id === "hex") {
+    const bug = Object.values(s.heroes).find(
+      (h) => h.alive && h.playerId === p.playerId && h.defId === "insectus" && !((h.flags || {}).cocoonUsed)
+    );
+    if (bug && p.hp < p.maxHp / 2) {
+      bug.flags = bug.flags || {};
+      bug.flags.cocoonUsed = true;
+      addEffect(s, bug, { kind: "invuln", untilOwnTurnStartOf: s.turn ? s.players[s.turn.playerIndex].id : null });
+      log(s, `${bug.name} spins a Cocoon — invulnerable until the start of the next turn!`);
+    }
+  }
   // Olaf wakes up enraged
   if (def.id === "olaf" && p.flags.sleeping) {
     p.flags.sleeping = false;
