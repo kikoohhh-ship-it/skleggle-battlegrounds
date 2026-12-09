@@ -984,19 +984,19 @@ export function equipPrompt(K, s, playerId, cardId) {
   }
   const isUpgrade = card.type === "upgrade";
   const heroes = Object.values(s.heroes).filter((h) => h.alive && h.playerId === playerId && canEquip(h));
-  // an upgrade may go to a hero at their limit too — they swap one out
-  const able = isUpgrade ? heroes : heroes.filter((h) => (h.items || []).length < MAX_ITEMS);
+  // an upgrade or an item may go to a hero at their limit too — they swap one out
+  const able = heroes;
   K.log(s, `${card.type === "upgrade" ? "Upgrade" : "Item"} drawn: "${card.name}" — ${card.text}`);
   if (!able.length) {
     s.discard.push(cardId);
-    K.log(s, `No character has room for "${card.name}", so it goes to the discard pile.`);
+    K.log(s, `No character can take "${card.name}", so it goes to the discard pile.`);
     return;
   }
   const options = able.map((h) => ({
     key: h.id,
     label: isUpgrade
       ? `${h.name} (${upgradeCount(h)}/${slots(h)} upgrades${freeSlot(h) > 0 ? "" : " — swap one out"})`
-      : `${h.name} (${(h.items || []).length}/${MAX_ITEMS} items)`
+      : `${h.name} (${(h.items || []).length}/${MAX_ITEMS} items${(h.items || []).length >= MAX_ITEMS ? " — swap one out" : ""})`
   }));
   // Upgrade Master decides right here whether the upgrade applies to his team
   able.forEach((h) => {
@@ -1040,8 +1040,15 @@ export function applyEquipChoice(K, s, action) {
     giveUpgrade(K, s, hero, cardId);
     if (teamWide) applyTeamUpgrade(K, s, hero, cardId);
   } else {
-    if ((hero.items || []).length >= MAX_ITEMS) return `${hero.name} cannot carry another item.`;
+    // the new item takes the slot: whatever the character already carries is
+    // discarded to make room for it
     hero.items = hero.items || [];
+    while (hero.items.length >= MAX_ITEMS) {
+      const dropped = hero.items.shift();
+      s.discard.push(dropped);
+      if (hero.flags && hero.flags.itemReuse === dropped) hero.flags.itemReuse = null;
+      K.log(s, `${hero.name} discards "${cardName(dropped)}" to make room.`);
+    }
     hero.items.push(cardId);
     K.log(s, `${hero.name} takes the item "${card.name}".`);
   }
