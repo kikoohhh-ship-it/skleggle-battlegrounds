@@ -4,6 +4,11 @@ const TURN_ALERT_URL =
 
 // Per-hero sounds for their basic attack, tactical and ultimate.
 const HERO_SOUNDS = {
+  uno: {
+    // Uno's Lucky Roll passive: a 1 on his team's own turn counts as a 6
+    passive:
+      "https://base44.app/api/apps/6ad6abed5cb1965e4dbd5758/files/mp/public/6ad6abed5cb1965e4dbd5758/c3c99a7eb1f3404e7e266102a01c0ed3_uno-passive.mp3"
+  },
   ambrosia: {
     basicAttack:
       "https://base44.app/api/apps/6ad6abed5cb1965e4dbd5758/files/mp/public/6ad6abed5cb1965e4dbd5758/defd2feaaa19bc2a5725c8bc2c2c1b5e_ambrosia-basic-attack.mp3",

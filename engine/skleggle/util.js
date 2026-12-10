@@ -13,7 +13,14 @@ export function roll(s, sides) {
   if (r === 1 && s && s.turn) {
     const player = s.players[s.turn.playerIndex];
     const lucky = Object.values(s.heroes).some((h) => h.alive && h.playerId === player.id && h.defId === "uno");
-    if (lucky) value = 6;
+    if (lucky) {
+      value = 6;
+      // Lucky Roll is a passive: its sound goes on the shared state so every
+      // player in the lobby hears it, exactly like the ability sounds
+      const list = Array.isArray(s.sfx) ? s.sfx : [];
+      const i = (list.length ? list[list.length - 1].i : 0) + 1;
+      s.sfx = [...list.slice(-7), { i, defId: "uno", kind: "passive" }];
+    }
   }
   if (s) {
     s.rolls = s.rolls || [];
