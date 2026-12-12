@@ -32,11 +32,13 @@ export function zoneAt(x, y) {
   return ZONE_LAYOUT[Math.floor(y / 8)][Math.floor(x / 8)];
 }
 
+// Each zone's numbered square lands on a fresh random square inside that zone
+// every game — the zone itself (and so which dice roll reaches it) never moves.
 function numberedSpaces() {
   return [1, 6, 3, 4, 5, 2].map((z) => {
     const zx = z === 1 || z === 4 ? 0 : z === 6 || z === 5 ? 8 : 16;
     const zy = z === 1 || z === 6 || z === 3 ? 0 : 8;
-    return { x: zx + 2, y: zy + 2, zone: z };
+    return { x: zx + Math.floor(Math.random() * 8), y: zy + Math.floor(Math.random() * 8), zone: z };
   });
 }
 
