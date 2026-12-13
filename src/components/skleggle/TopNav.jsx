@@ -3,6 +3,7 @@ import { Link, NavLink } from "react-router-dom";
 import { Swords } from "lucide-react";
 import { cn } from "@/lib/utils";
 import AudioToggle from "@/components/AudioToggle";
+import AccountMenu from "@/components/skleggle/AccountMenu";
 
 const TABS = [
   { to: "/play", label: "Play" },
@@ -36,6 +37,7 @@ export default function TopNav({ className }) {
           ))}
         </div>
         <AudioToggle />
+        <AccountMenu />
       </div>
     </nav>
   );

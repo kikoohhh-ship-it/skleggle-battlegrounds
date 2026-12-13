@@ -68,6 +68,12 @@ export default async function (req) {
       const overrides = await db.HeroOverride.list();
       const deckOverrides = await db.DeckOverride.list();
       const state = createGame({ ...config, heroOverrides: overrides, deckOverrides });
+      // a signed-in host can mark which hotseat team is theirs for their profile
+      const seatIndex = Number(config.mySeatIndex);
+      if (Number.isInteger(seatIndex) && state.players[seatIndex]) {
+        const uid = await currentUserId(base44);
+        if (uid) state.players[seatIndex].userId = uid;
+      }
       const rec = await db.SkleggleGame.create({
         status: "active",
         mode: "hotseat",
@@ -93,9 +99,11 @@ export default async function (req) {
         heroOverrides: overrides,
         deckOverrides
       });
+      const hostUid = await currentUserId(base44);
       state.players.forEach((p, i) => {
         p.claimed = i === 0;
         p.seatToken = i === 0 ? newToken() : null;
+        p.userId = i === 0 ? hostUid : null;
       });
       const code = await uniqueCode(db);
       const rec = await db.SkleggleGame.create({ status: "lobby", mode: "online", code, state });
@@ -123,6 +131,7 @@ export default async function (req) {
       seat.claimed = true;
       seat.name = name;
       seat.seatToken = newToken();
+      seat.userId = await currentUserId(base44);
       await db.SkleggleGame.update(rec.id, { state });
       return Response.json({ ok: true, gameId: rec.id, code, token: seat.seatToken, playerId: seat.id });
     }
@@ -220,6 +229,8 @@ export default async function (req) {
           p.claimed = true;
           p.seatToken = (old && old.seatToken) || newToken();
           p.rematchReady = false;
+          // the same people keep their accounts across the rematch
+          p.userId = (old && old.userId) || null;
         });
         const code = await uniqueCode(db);
         const created = await db.SkleggleGame.create({ status: "lobby", mode: "online", code, state: newState });
@@ -385,6 +396,16 @@ export default async function (req) {
       if (!result.ok) return Response.json({ ok: false, error: result.error });
       queueAbilitySound(result.state, payload.action);
       const status = result.state.phase === "finished" ? "finished" : "active";
+      // a finished game writes one personal result per linked seat, exactly once
+      if (status === "finished" && !result.state.resultsRecorded) {
+        result.state.resultsRecorded = true;
+        // a stats write must never cost the players their final move
+        try {
+          await recordResults(db, payload.gameId, rec, result.state);
+        } catch (e) {
+          console.error("recording the game result failed", e);
+        }
+      }
       await db.SkleggleGame.update(payload.gameId, { state: result.state, status });
       return Response.json({ ok: true, state: publicState(result.state) });
     }
@@ -429,6 +450,7 @@ function publicState(state) {
   const s = JSON.parse(JSON.stringify(state));
   (s.players || []).forEach((p) => {
     delete p.seatToken;
+    delete p.userId;
   });
   // Major Dan's passive was reworked — games already in progress show the new text
   const liveDan = PLAYABLE_HEROES.find((h) => h.id === "major_dan");
@@ -461,5 +483,48 @@ async function loadGame(db, gameId) {
     return await db.SkleggleGame.get(gameId);
   } catch (e) {
     return null;
+  }
+}
+
+// The signed-in account behind this request — null for guests, who play without
+// one. Their seats are simply never linked, so nothing is recorded for them.
+async function currentUserId(base44) {
+  try {
+    const me = await base44.auth.me();
+    return me && me.id ? me.id : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+// A finished game writes one result per seat that belongs to an account.
+// Placement: the winner is 1st, then the rest by how late they were wiped out.
+async function recordResults(db, gameId, rec, state) {
+  const players = state.players || [];
+  const winnerId = state.winner || null;
+  const ranked = players.slice().sort((a, b) => {
+    if (a.id === winnerId) return -1;
+    if (b.id === winnerId) return 1;
+    return (b.eliminatedAt || 0) - (a.eliminatedAt || 0);
+  });
+  for (let i = 0; i < ranked.length; i++) {
+    const seat = ranked[i];
+    if (!seat.userId) continue;
+    const already = await db.GameResult.filter({ gameId, userId: seat.userId });
+    if (already.length) continue;
+    const heroDefIds = (seat.heroIds || [])
+      .map((hid) => (state.heroes && state.heroes[hid] ? state.heroes[hid].defId : null))
+      .filter(Boolean);
+    await db.GameResult.create({
+      gameId,
+      code: rec.code || "",
+      mode: rec.mode || "hotseat",
+      userId: seat.userId,
+      playerName: seat.name || "",
+      placement: i + 1,
+      totalPlayers: ranked.length,
+      won: i === 0,
+      heroDefIds
+    });
   }
 }

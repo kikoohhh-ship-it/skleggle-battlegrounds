@@ -2,6 +2,7 @@ import React from "react";
 import { Link } from "react-router-dom";
 import { Swords, Hammer, Play, Users } from "lucide-react";
 import TopNav from "@/components/skleggle/TopNav";
+import ProfileBanner from "@/components/skleggle/ProfileBanner";
 
 export default function Home() {
   return (
@@ -47,6 +48,8 @@ export default function Home() {
               <span className="text-sm text-muted-foreground">Characters, stats and the card deck</span>
             </Link>
           </div>
+
+          <ProfileBanner />
         </div>
       </div>
     </div>);

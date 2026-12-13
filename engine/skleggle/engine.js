@@ -780,6 +780,8 @@ function killPiece(s, ref, attackerRef, sourceType) {
     const anyAlive = Object.values(s.heroes).some((h) => h.playerId === player.id && h.alive);
     if (!anyAlive && !player.eliminated) {
       player.eliminated = true;
+      // when they went out decides their final placement (later is better)
+      player.eliminatedAt = s.turnCount;
       log(s, `${player.name}'s team has been wiped out. They are eliminated!`);
     }
   }

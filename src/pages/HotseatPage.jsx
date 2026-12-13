@@ -4,6 +4,7 @@ import { useToast } from "@/components/ui/use-toast";
 import { Button } from "@/components/ui/button";
 import { Dices, Plus, Trash2, Home as HomeIcon, ArrowLeft, Building2 } from "lucide-react";
 import { skCreateGame, TEAM_COLORS } from "@/lib/skleggle";
+import { useAuth } from "@/lib/AuthContext";
 
 export default function HotseatPage() {
   const navigate = useNavigate();
@@ -13,6 +14,9 @@ export default function HotseatPage() {
   { name: "Player 2", color: "#2563EB" }]
   );
   const [busy, setBusy] = useState(false);
+  const { user } = useAuth();
+  // which team belongs to the signed-in player, so their profile records it
+  const [mySeat, setMySeat] = useState(-1);
 
   const create = async () => {
     if (busy) return;
@@ -23,7 +27,8 @@ export default function HotseatPage() {
     }
     setBusy(true);
     try {
-      const res = await skCreateGame({ players: valid });
+      const seatIdx = mySeat >= 0 && players[mySeat] ? valid.indexOf(players[mySeat]) : -1;
+      const res = await skCreateGame({ players: valid, mySeatIndex: seatIdx >= 0 ? seatIdx : undefined });
       if (res.error) {
         toast({ title: "Could not create the game", description: res.error, variant: "destructive" });
       } else {
@@ -84,6 +89,23 @@ export default function HotseatPage() {
                 <Plus className="w-4 h-4 mr-1" /> Add player
               </Button>
             }
+            {user && (
+              <label className="block text-xs font-semibold text-muted-foreground">
+                Which team is yours?
+                <select
+                  value={mySeat}
+                  onChange={(e) => setMySeat(Number(e.target.value))}
+                  className="mt-1 w-full h-9 border border-input rounded-md bg-background px-2 text-sm text-foreground"
+                >
+                  <option value={-1}>Not playing — none of these teams</option>
+                  {players.map((p, i) => (
+                    <option key={i} value={i}>
+                      {p.name.trim() || "Player " + (i + 1)} — counts for my profile
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             <p className="text-xs text-muted-foreground">Everyone passes the device between turns. 2 to 8 teams.</p>
           </div>
 

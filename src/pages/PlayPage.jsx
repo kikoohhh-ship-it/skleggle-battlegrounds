@@ -1,10 +1,11 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useToast } from "@/components/ui/use-toast";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, Crown, LogIn, Users, Smartphone } from "lucide-react";
 import { skCreateLobby, skJoinLobby } from "@/lib/skleggle";
 import { rememberSeat, myGames } from "@/lib/online";
+import { useAuth } from "@/lib/AuthContext";
 
 export default function PlayPage() {
   const navigate = useNavigate();
@@ -16,7 +17,15 @@ export default function PlayPage() {
   const [joinCode, setJoinCode] = useState("");
   const [joinName, setJoinName] = useState("");
   const [busy, setBusy] = useState(false);
+  const { user } = useAuth();
   const games = myGames();
+
+  // a signed-in player's name fills itself in; their seat is linked for stats
+  useEffect(() => {
+    if (!user) return;
+    setHostName((v) => v || user.full_name || "");
+    setJoinName((v) => v || user.full_name || "");
+  }, [user]);
 
   const host = async () => {
     if (busy) return;
@@ -70,6 +79,21 @@ export default function PlayPage() {
         </Link>
         <h1 className="font-serif font-black text-2xl text-[hsl(var(--theme-primary-text-1))]">Play a game</h1>
       </div>
+
+      {user ? (
+        <p className="rounded-lg border border-border bg-card px-3 py-2 text-xs text-muted-foreground">
+          Signed in as <b className="text-foreground">{user.full_name || user.email}</b> — games you host or join are
+          saved to your profile.
+        </p>
+      ) : (
+        <p className="rounded-lg border border-dashed border-border px-3 py-2 text-xs text-muted-foreground">
+          Playing as a guest.{" "}
+          <Link to="/login?returnTo=%2Fplay" className="font-bold text-[hsl(var(--theme-primary-text-1))]">
+            Sign in
+          </Link>{" "}
+          to keep your wins and placements.
+        </p>
+      )}
 
       <div className="grid sm:grid-cols-2 gap-3">
         <button
