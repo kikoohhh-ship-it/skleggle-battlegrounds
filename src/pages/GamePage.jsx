@@ -14,6 +14,7 @@ import DiceTray from "@/components/skleggle/DiceTray";
 import CardReveal from "@/components/skleggle/CardReveal";
 import CardFace from "@/components/skleggle/CardFace";
 import TargetPicker from "@/components/skleggle/TargetPicker";
+import EndGameStats from "@/components/skleggle/EndGameStats";
 import AudioToggle from "@/components/AudioToggle";
 import { useAudio } from "@/components/BackgroundAudio";
 import { playTurnAlert, playHeroSound } from "@/lib/gameAudio";
@@ -71,6 +72,15 @@ export default function GamePage() {
   const [fullscreen, setFullscreen] = useState(false);
   const [showLog, setShowLog] = useState(false);
   const [showCards, setShowCards] = useState(false);
+  // the end-of-game breakdown, opened from the victory screen
+  const [showStats, setShowStats] = useState(false);
+  // ...and it opens on its own the moment the game is over
+  const autoStats = useRef(false);
+  useEffect(() => {
+    if (!state || state.phase !== "finished" || autoStats.current) return;
+    autoStats.current = true;
+    setShowStats(true);
+  }, [state]);
   // full screen only: keep the side panel docked beside the board, or float it
   const [dockedSide, setDockedSide] = useState(true);
   // drawn cards waiting to be shown, and the marker whose card is open
@@ -1554,6 +1564,9 @@ export default function GamePage() {
       )}
       {showCards && state.phase !== "draft" && <CardsOverlay state={state} onClose={() => setShowCards(false)} />}
 
+      {/* end-of-game breakdown */}
+      {showStats && <EndGameStats state={state} onClose={() => setShowStats(false)} />}
+
       {/* victory */}
       {state.phase === "finished" && (
         <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
@@ -1567,6 +1580,9 @@ export default function GamePage() {
               </p>
             ) : null}
             <div className="flex flex-col gap-2">
+              <Button variant="outline" onClick={() => setShowStats(true)} className="w-full">
+                Match Breakdown
+              </Button>
               {online && !(state.rematch && state.rematch.discontinued) && (
                 <Button onClick={playAgain} disabled={rematchBusy} className="w-full bg-[hsl(var(--theme-primary-background-1))] hover:bg-[hsl(var(--theme-secondary-foreground-background-1))]">
                   Play Again — same players

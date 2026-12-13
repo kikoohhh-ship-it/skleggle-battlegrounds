@@ -7,6 +7,8 @@
 // Heroes start with 3 upgrade slots and can carry 1 item. Upgrades are
 // permanent for the game; items are single use.
 
+import { noteItemUse } from "./matchStats.js";
+
 export const SLOTS_DEFAULT = 3;
 export const MAX_ITEMS = 1;
 
@@ -1184,6 +1186,8 @@ export function consumeItem(K, s, action) {
   // an item can only be used once per turn
   if (!itemReady(hero, itemId)) return `${item.name} was already used this turn — it can be used again on your next turn.`;
   markItemUsed(hero, itemId);
+  // the end-of-game breakdown counts a use, never an equip
+  noteItemUse(s, hero, itemId);
   // Frugal Gear: with Jenkins on the team the gear stays in hand for one more,
   // weaker use instead of going straight to the discard pile
   const frugal = FRUGAL_ITEMS.includes(itemId) && jenkinsOnTeam(s, hero);

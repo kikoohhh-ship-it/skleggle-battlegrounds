@@ -25,7 +25,7 @@ import { AMBIGUITIES } from "./notes.js";
 import { AFFLICT_CARDS, abilityIsAffliction, afflictionImmune, afflictionShielded, currentAffliction, isNegativeEffect, withAfflictionIf } from "./afflictions.js";
 import { clone, log, roll } from "./util.js";
 import { applyZoeEvent } from "./zones.js";
-import { statOf, noteDamage, noteHealing, noteElimination, noteAbility } from "./matchStats.js";
+import { noteDamage, noteHealing, noteElimination, noteAbility } from "./matchStats.js";
 
 export function zoneAt(x, y) {
   // a square off the board belongs to no zone (pieces can be flung past an edge)
