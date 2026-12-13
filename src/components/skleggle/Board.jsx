@@ -503,6 +503,28 @@ export default function Board({ state, highlights, onCell, onHover, selectedId, 
               {o.type !== "campfire" && <span style={{ position: "absolute", bottom: -2, right: -4, background: "rgba(0,0,0,.65)", borderRadius: 4, padding: "0 2px", fontSize: 8 }}>{o.hp}</span>}
             </div>
           ))}
+          {/* Oakley's aura — a green circle reaching three spaces around him */}
+          {pieces
+            .filter((p) => p.kind === "hero" && p.defId === "oakley")
+            .map((p) => {
+              const r = 3.5 * CELL;
+              return (
+                <div
+                  key={"oakley-radius-" + p.id}
+                  className="absolute pointer-events-none"
+                  style={{
+                    left: p.pos.x * CELL + CELL / 2 - r,
+                    top: p.pos.y * CELL + CELL / 2 - r,
+                    width: r * 2,
+                    height: r * 2,
+                    borderRadius: "50%",
+                    border: "3px solid rgba(22,163,74,.9)",
+                    background: "rgba(22,163,74,.10)",
+                    boxShadow: "0 0 12px rgba(22,163,74,.35) inset"
+                  }}
+                />
+              );
+            })}
           {/* highlights */}
           {highlights &&
             Object.entries(highlights).map(([key, type]) => {
