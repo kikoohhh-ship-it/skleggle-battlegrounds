@@ -4,6 +4,7 @@ import { ArrowLeft, Loader2, LogIn, LogOut, UserRound } from "lucide-react";
 import TopNav from "@/components/skleggle/TopNav";
 import ProfileSummary from "@/components/skleggle/ProfileSummary";
 import CharacterStats from "@/components/skleggle/CharacterStats";
+import DisplayNameEditor from "@/components/skleggle/DisplayNameEditor";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/AuthContext";
 import { loadPlayerResults, summarize } from "@/lib/playerStats";
@@ -83,19 +84,22 @@ export default function ProfilePage() {
         </section>
       ) : (
         <>
-          <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-4">
-            <div className="flex items-center gap-3">
-              <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[hsl(var(--theme-primary-background-1))] font-serif text-xl font-black text-white">
-                {(user.full_name || user.email || "?").slice(0, 1).toUpperCase()}
-              </span>
-              <div>
-                <div className="font-serif text-lg font-black">{user.full_name || "Player"}</div>
-                <div className="text-xs text-muted-foreground">{user.email}</div>
+          <section className="space-y-3 rounded-xl border border-border bg-card p-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[hsl(var(--theme-primary-background-1))] font-serif text-xl font-black text-white">
+                  {(user.display_name || user.full_name || user.email || "?").slice(0, 1).toUpperCase()}
+                </span>
+                <div>
+                  <div className="font-serif text-lg font-black">{user.display_name || user.full_name || "Player"}</div>
+                  <div className="text-xs text-muted-foreground">{user.email}</div>
+                </div>
               </div>
+              <Button variant="outline" size="sm" onClick={() => logout()}>
+                <LogOut className="mr-1 h-4 w-4" /> Sign out
+              </Button>
             </div>
-            <Button variant="outline" size="sm" onClick={() => logout()}>
-              <LogOut className="mr-1 h-4 w-4" /> Sign out
-            </Button>
+            <DisplayNameEditor user={user} />
           </section>
 
           {loading || !stats ? (

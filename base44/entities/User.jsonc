@@ -1,17 +1,10 @@
 {
-  "properties": {
-    "role": {
-      "type": "string",
-      "description": "The role of the user in the app",
-      "enum": [
-        "admin",
-        "user"
-      ]
-    }
-  },
-  "required": [
-    "role"
-  ],
   "name": "User",
-  "type": "object"
+  "type": "object",
+  "properties": {
+    "display_name": {
+      "type": "string",
+      "description": "The player's preferred display name, shown on their profile instead of their account name."
+    }
+  }
 }
