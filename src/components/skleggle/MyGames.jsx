@@ -46,7 +46,6 @@ export default function MyGames() {
       </h2>
       {games.map((g) => {
         const st = status[g.gameId];
-        const closable = st === "finished" || st === "gone";
         return (
           <div key={g.gameId} className="flex items-center gap-2">
             <Link
@@ -60,11 +59,9 @@ export default function MyGames() {
               )}
               <span className="text-xs text-muted-foreground">Open →</span>
             </Link>
-            {closable && (
-              <Button size="sm" variant="outline" onClick={() => closeGame(g.gameId)} title="Remove from this device's list">
-                <X className="w-3.5 h-3.5 mr-1" /> Close game
-              </Button>
-            )}
+            <Button size="sm" variant="outline" onClick={() => closeGame(g.gameId)} title="Remove from this device's list">
+              <X className="w-3.5 h-3.5 mr-1" /> Close game
+            </Button>
           </div>
         );
       })}
