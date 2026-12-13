@@ -12,7 +12,7 @@ export default function EndGameStats({ state, onClose }) {
           <div>
             <h2 className="font-serif text-xl font-black text-black">Match Breakdown</h2>
             <p className="text-xs text-black/70">
-              {state.round} round{state.round === 1 ? "" : "s"} · every character's performance, by team
+              Match lasted {state.round} round{state.round === 1 ? "" : "s"} · every character's performance, by team
             </p>
           </div>
           <Button size="sm" variant="outline" className="ml-auto" onClick={onClose}>

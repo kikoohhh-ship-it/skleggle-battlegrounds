@@ -25,7 +25,7 @@ import { AMBIGUITIES } from "./notes.js";
 import { AFFLICT_CARDS, abilityIsAffliction, afflictionImmune, afflictionShielded, currentAffliction, isNegativeEffect, withAfflictionIf } from "./afflictions.js";
 import { clone, log, roll } from "./util.js";
 import { applyZoeEvent } from "./zones.js";
-import { noteDamage, noteHealing, noteElimination, noteAbility } from "./matchStats.js";
+import { creditHero, noteDamage, noteHealing, noteElimination, noteAbility } from "./matchStats.js";
 
 export function zoneAt(x, y) {
   // a square off the board belongs to no zone (pieces can be flung past an edge)
@@ -357,7 +357,7 @@ function pullToward(s, ref, dest, maxSteps) {
 
 // ---------------------------------------------------------------- damage
 
-function applyDamage(s, targetRef, amount, sourceType, attackerRef, note) {
+function applyDamage(s, targetRef, amount, sourceType, attackerRef, note, creditRef) {
   if (amount === null || amount === undefined || isNaN(amount)) return 0;
   if (targetRef.kind === "wall") {
     const o = s.objects.find((w) => w.id === targetRef.id);
@@ -414,10 +414,7 @@ function applyDamage(s, targetRef, amount, sourceType, attackerRef, note) {
         type: "options",
         playerId: p.playerId,
         prompt: `${p.name} is about to take ${amount} damage from ${sourceLabel(sourceType)}${note ? " (" + note + ")" : ""}. Slip and try to dodge it?`,
-        options: [
-          { key: "accept", label: "Take the hit" },
-          { key: "dodge", label: "Try to dodge (Slip)" }
-        ],
+        options: [{ key: "accept", label: "Take the hit" }, { key: "dodge", label: "Try to dodge (Slip)" }],
         meta: {
           about: "apolloSlip",
           attackerKind: attackerRef ? attackerRef.kind : null,
@@ -502,9 +499,9 @@ function applyDamage(s, targetRef, amount, sourceType, attackerRef, note) {
       const toTarget = Math.max(0, half(dmg));
       const toAttacker = Math.max(0, dmg - toTarget);
       p.hp -= toTarget;
-      noteDamage(s, p, toTarget, attackerRef);
+      noteDamage(s, p, toTarget, creditRef || attackerRef);
       log(s, `${p.name} takes ${toTarget} damage (${sourceLabel(sourceType)}${note ? ", " + note : ""}) — Split Shield reflects ${toAttacker} back!`);
-      if (p.hp <= 0) killPiece(s, targetRef, attackerRef, sourceType);
+      if (p.hp <= 0) killPiece(s, targetRef, attackerRef, sourceType, creditRef);
       else if (toTarget > 0) afterDamageTaken(s, p, toTarget, sourceType, attackerRef);
       if (toAttacker > 0) applyDamage(s, attackerRef, toAttacker, "card", { kind: p.kind, id: p.id }, "Split Shield");
       return toTarget;
@@ -512,14 +509,14 @@ function applyDamage(s, targetRef, amount, sourceType, attackerRef, note) {
   }
   if (dmg < 0) dmg = 0;
   p.hp -= dmg;
-  noteDamage(s, p, dmg, attackerRef);
+  noteDamage(s, p, dmg, creditRef || attackerRef);
   log(s, `${p.name} takes ${dmg} damage (${sourceLabel(sourceType)}${note ? ", " + note : ""}) — ${Math.max(0, p.hp)}hp left.`);
   if (dmg > 0) afterDamageTaken(s, p, dmg, sourceType, attackerRef);
   if (dmg > 0) {
     UP.onDamageDealt(TK, s, attackerRef, dmg);
     UP.onDamageTaken(TK, s, p, dmg, attackerRef, sourceType);
   }
-  if (p.hp <= 0) killPiece(s, targetRef, attackerRef, sourceType);
+  if (p.hp <= 0) killPiece(s, targetRef, attackerRef, sourceType, creditRef);
   return dmg;
 }
 
@@ -624,7 +621,7 @@ function pieceName(s, ref) {
   return p ? p.name : "unknown";
 }
 
-function killPiece(s, ref, attackerRef, sourceType) {
+function killPiece(s, ref, attackerRef, sourceType, creditRef) {
   if (ref.kind === "wall" || ref.kind === "object") return;
   const p = getPiece(s, ref.kind, ref.id);
   if (!p || !p.alive) return;
@@ -689,11 +686,12 @@ function killPiece(s, ref, attackerRef, sourceType) {
       log(s, `Shank's team is at the 4-controllable-character cap — ${p.name} stays dead.`);
     }
   }
-  if (p.kind === "hero" && attackerRef && attackerRef.kind === "hero") noteElimination(s, s.heroes[attackerRef.id], p);
+  if (p.kind === "hero") noteElimination(s, creditHero(s, creditRef || attackerRef), p);
   const deathPos = p.pos ? { x: p.pos.x, y: p.pos.y } : null;
   p.alive = false;
   p.hp = 0;
   p.pos = null;
+  if (p.kind === "hero") p.flags.diedRound = s.round;
   log(s, `${p.name} has been eliminated!`);
   if (p.kind === "summon") {
     UP.onSummonDeath(TK, s, p, attackerRef, deathPos);
@@ -712,12 +710,14 @@ function killPiece(s, ref, attackerRef, sourceType) {
         h.alive = false;
         h.hp = 0;
         h.pos = null;
+        h.flags.diedRound = s.round;
         log(s, `${h.name} falls as the shared vitality pool drains away.`);
       }
     });
   }
-  // hero death: upgrades discarded
+  // hero death: the loadout stays on the record, the cards go to the discard pile
   if (p.upgrades && p.upgrades.length) {
+    p.flags.finalUpgrades = p.upgrades.slice();
     p.upgrades.forEach((c) => s.discard.push(c));
     p.upgrades = [];
   }
@@ -826,7 +826,8 @@ function coalBurn(s, piece, why) {
   piece.flags = piece.flags || {};
   if (piece.flags.coalTurn === s.turnCount) return;
   piece.flags.coalTurn = s.turnCount;
-  applyDamage(s, { kind: piece.kind, id: piece.id }, 4, "coal", null, why);
+  const coals = coalsAt(s, piece.pos.x, piece.pos.y);
+  applyDamage(s, { kind: piece.kind, id: piece.id }, 4, "coal", null, why, coals && coals.ownerId ? { kind: "hero", id: coals.ownerId } : null);
 }
 
 function respawn(s, piece) {
@@ -1884,10 +1885,7 @@ function doBasicAttack(s, action) {
         type: "options",
         playerId: target.playerId,
         prompt: `${piece.name} basic attacks ${target.name} for ${dmg}. Use Slip and try to dodge (4+ on a die)?`,
-        options: [
-          { key: "accept", label: "Take the hit" },
-          { key: "dodge", label: "Try to dodge (Slip)" }
-        ],
+        options: [{ key: "accept", label: "Take the hit" }, { key: "dodge", label: "Try to dodge (Slip)" }],
         meta: {
           about: "apolloSlip",
           attackerKind: piece.kind,

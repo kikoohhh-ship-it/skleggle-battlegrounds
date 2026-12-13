@@ -18,7 +18,8 @@ const cardName = (cards, id) => (cards[id] || {}).name || id.replace(/_/g, " ");
 // then everything they were carrying and every item they used along the way.
 export default function CharacterStatRow({ hero, art, sprite, stats, cards }) {
   const [open, setOpen] = useState(false);
-  const upgrades = hero.upgrades || [];
+  // a fallen character keeps the loadout they fell with
+  const upgrades = (hero.alive ? hero.upgrades : (hero.flags && hero.flags.finalUpgrades) || hero.upgrades) || [];
   const held = hero.items || [];
   const used = Object.entries(stats.items || {});
   const hasDetails = upgrades.length > 0 || held.length > 0 || used.length > 0;
@@ -38,7 +39,11 @@ export default function CharacterStatRow({ hero, art, sprite, stats, cards }) {
           <div className="min-w-0">
             <div className="truncate font-serif text-sm font-bold text-foreground">{hero.name}</div>
             <div className="text-[11px] font-semibold text-muted-foreground">
-              {hero.alive ? "Survived" : "Eliminated"}
+              {hero.alive
+                ? "Survived"
+                : hero.flags && hero.flags.diedRound
+                  ? `Eliminated in round ${hero.flags.diedRound}`
+                  : "Eliminated"}
               {upgrades.length ? ` · ${upgrades.length} upgrade${upgrades.length === 1 ? "" : "s"}` : ""}
             </div>
           </div>

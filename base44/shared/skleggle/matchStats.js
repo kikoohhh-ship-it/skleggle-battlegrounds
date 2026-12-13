@@ -15,12 +15,24 @@ export function statOf(s, piece) {
   return st;
 }
 
+// the hero a damage source belongs to: the character itself, or the owner of a
+// summon an ability raised
+export function creditHero(s, ref) {
+  if (!ref) return null;
+  if (ref.kind === "hero") return s.heroes[ref.id] || null;
+  if (ref.kind === "summon") {
+    const m = s.summons[ref.id];
+    return m && m.ownerId ? s.heroes[m.ownerId] || null : null;
+  }
+  return null;
+}
+
 // HP actually taken off a character, credited to the enemy character that caused it
 export function noteDamage(s, target, amount, attacker) {
   if (!(amount > 0) || !target || target.kind !== "hero") return;
   const t = statOf(s, target);
   if (t) t.dmgTaken += amount;
-  const atk = attacker && attacker.kind === "hero" ? s.heroes[attacker.id] : null;
+  const atk = creditHero(s, attacker);
   const a = statOf(s, atk);
   if (a && atk.playerId !== target.playerId) a.dmgDealt += amount;
 }
