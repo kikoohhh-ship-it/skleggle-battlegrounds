@@ -33,6 +33,18 @@ export default function AssignPanel({ heroes, busy, onChoose, isItem }) {
                   <div className="text-[10px] font-bold text-[hsl(var(--theme-border-text-1))]">
                     {h.canTake ? `${h.count}/${h.slots} ${isItem ? "items" : "upgrades"}` : "No room"}
                   </div>
+                  {/* how hurt they are matters when handing out an upgrade */}
+                  <div className="mt-0.5 flex items-center gap-1">
+                    <div className="h-1.5 w-14 overflow-hidden rounded-full bg-black/45">
+                      <div
+                        className="h-full rounded-full bg-emerald-500"
+                        style={{ width: `${Math.max(0, Math.min(100, (h.hp / Math.max(1, h.maxHp)) * 100))}%` }}
+                      />
+                    </div>
+                    <span className="text-[10px] font-black text-emerald-300">
+                      {h.hp}/{h.maxHp}
+                    </span>
+                  </div>
                 </div>
               </div>
               <ul className="space-y-1 text-[10px] leading-snug text-[#F3ECD9]/90">

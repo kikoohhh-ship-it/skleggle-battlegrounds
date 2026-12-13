@@ -1098,6 +1098,8 @@ export default function GamePage() {
             art: isSprite(def) ? heroArt(def) : null,
             count: held.length,
             slots: heroSlots,
+            hp: h.hp,
+            maxHp: h.maxHp,
             canTake: revealAssign.options.some((o) => o.key === h.id),
             teamKey: teamOpt ? teamOpt.key : null,
             teamLabel: teamOpt ? teamOpt.label.replace(`${h.name} — `, "") : null,
