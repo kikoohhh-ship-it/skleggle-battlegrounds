@@ -2,9 +2,10 @@ import React, { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useToast } from "@/components/ui/use-toast";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Crown, LogIn, Users, Smartphone } from "lucide-react";
+import { ArrowLeft, Crown, LogIn, Smartphone } from "lucide-react";
 import { skCreateLobby, skJoinLobby } from "@/lib/skleggle";
-import { rememberSeat, myGames } from "@/lib/online";
+import { rememberSeat } from "@/lib/online";
+import MyGames from "@/components/skleggle/MyGames";
 import { useAuth } from "@/lib/AuthContext";
 
 export default function PlayPage() {
@@ -18,7 +19,6 @@ export default function PlayPage() {
   const [joinName, setJoinName] = useState("");
   const [busy, setBusy] = useState(false);
   const { user } = useAuth();
-  const games = myGames();
 
   // a signed-in player's name fills itself in; their seat is linked for stats
   useEffect(() => {
@@ -175,22 +175,7 @@ export default function PlayPage() {
         </div>
       )}
 
-      {games.length > 0 && (
-        <section className="rounded-xl border border-border bg-card p-4 space-y-2">
-          <h2 className="font-serif font-bold text-lg flex items-center gap-2"><Users className="w-5 h-5" /> Your games</h2>
-          {games.map((g) => (
-            <Link
-              key={g.gameId}
-              to={"/lobby/" + g.gameId}
-              className="flex items-center gap-2 rounded-lg border border-border p-2 hover:border-[hsl(var(--theme-secondary-border-1))] hover:bg-[#3C5885]/5"
-            >
-              <span className="font-mono font-bold text-sm text-[hsl(var(--theme-primary-text-1))]">{g.code || "—"}</span>
-              <span className="text-sm flex-1 truncate">{g.name || "Your seat"}</span>
-              <span className="text-xs text-muted-foreground">Open →</span>
-            </Link>
-          ))}
-        </section>
-      )}
+      <MyGames />
 
       <Link
         to="/hotseat"
