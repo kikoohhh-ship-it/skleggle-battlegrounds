@@ -1,0 +1,56 @@
+// Per-character match statistics for the end-of-game breakdown.
+//
+// Every number here is written by the engine at the moment the event actually
+// resolves — never estimated afterwards — and the whole record rides along in
+// the game state, so it survives the match and can be shown later.
+
+export function statOf(s, piece) {
+  if (!piece || piece.kind !== "hero" || !piece.id) return null;
+  if (!s.stats) s.stats = {};
+  let st = s.stats[piece.id];
+  if (!st) {
+    st = { dmgDealt: 0, kills: 0, dmgTaken: 0, healing: 0, tactical: 0, ultimate: 0, items: {} };
+    s.stats[piece.id] = st;
+  }
+  return st;
+}
+
+// HP actually taken off a character, credited to the enemy character that caused it
+export function noteDamage(s, target, amount, attacker) {
+  if (!(amount > 0) || !target || target.kind !== "hero") return;
+  const t = statOf(s, target);
+  if (t) t.dmgTaken += amount;
+  const atk = attacker && attacker.kind === "hero" ? s.heroes[attacker.id] : null;
+  const a = statOf(s, atk);
+  if (a && atk.playerId !== target.playerId) a.dmgDealt += amount;
+}
+
+// HP actually restored to a teammate by a healing effect
+export function noteHealing(s, healer, target, amount) {
+  if (!(amount > 0) || !healer || !target) return;
+  if (healer.id === target.id || healer.playerId !== target.playerId) return;
+  const st = statOf(s, healer);
+  if (st) st.healing += amount;
+}
+
+// the final blow on an enemy character
+export function noteElimination(s, killer, victim) {
+  if (!killer || !victim || killer.id === victim.id || killer.playerId === victim.playerId) return;
+  const st = statOf(s, killer);
+  if (st) st.kills += 1;
+}
+
+export function noteAbility(s, hero, kind) {
+  const st = statOf(s, hero);
+  if (!st) return;
+  if (kind === "tactical") st.tactical += 1;
+  else if (kind === "ultimate") st.ultimate += 1;
+}
+
+// an item counts only when it is activated, never when it is equipped or held
+export function noteItemUse(s, hero, itemId) {
+  if (!itemId) return;
+  const st = statOf(s, hero);
+  if (!st) return;
+  st.items[itemId] = (st.items[itemId] || 0) + 1;
+}

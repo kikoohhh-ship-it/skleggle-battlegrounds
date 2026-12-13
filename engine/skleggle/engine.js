@@ -25,6 +25,7 @@ import { AMBIGUITIES } from "./notes.js";
 import { AFFLICT_CARDS, abilityIsAffliction, afflictionImmune, afflictionShielded, currentAffliction, isNegativeEffect, withAfflictionIf } from "./afflictions.js";
 import { clone, log, roll } from "./util.js";
 import { applyZoeEvent } from "./zones.js";
+import { statOf, noteDamage, noteHealing, noteElimination, noteAbility } from "./matchStats.js";
 
 export function zoneAt(x, y) {
   // a square off the board belongs to no zone (pieces can be flung past an edge)
@@ -53,6 +54,11 @@ function defOf(s, piece) {
 // The ability being resolved right now, so the Celestial Shrine can refuse the
 // effects and forced movement an enemy tactical or ultimate would impose.
 let ABILITY_CTX = null;
+
+// the hero acting right now — healing carries no source argument, and an
+// ability is only counted once per action however often it is consumed
+let ACTOR_ID = null;
+let ABILITY_COUNTED = null;
 
 function shrineBlocks(piece) {
   return !!(ABILITY_CTX && (ABILITY_CTX.kind === "tactical" || ABILITY_CTX.kind === "ultimate") && piece && piece.kind === "hero" && piece.flags && piece.flags.shrineImmune && piece.playerId !== ABILITY_CTX.playerId);
@@ -171,8 +177,6 @@ function baValue(piece) {
   return base + (piece.effects || []).filter((e) => e.kind === "ba").reduce((a, e) => a + e.value, 0);
 }
 
-
-
 function isAliveRef(s, ref) {
   if (!ref) return false;
   if (ref.kind === "wall" || ref.kind === "object") {
@@ -193,7 +197,10 @@ function heal(s, ref, amount) {
   }
   const before = p.hp;
   p.hp = Math.min(p.maxHp, p.hp + amount);
-  if (p.hp !== before) log(s, `${p.name} heals ${p.hp - before} HP (${p.hp}/${p.maxHp}).`);
+  if (p.hp !== before) {
+    log(s, `${p.name} heals ${p.hp - before} HP (${p.hp}/${p.maxHp}).`);
+    noteHealing(s, ACTOR_ID ? s.heroes[ACTOR_ID] : null, p, p.hp - before);
+  }
 }
 
 function teleportTo(s, piece, pos, ignoreLock) {
@@ -495,6 +502,7 @@ function applyDamage(s, targetRef, amount, sourceType, attackerRef, note) {
       const toTarget = Math.max(0, half(dmg));
       const toAttacker = Math.max(0, dmg - toTarget);
       p.hp -= toTarget;
+      noteDamage(s, p, toTarget, attackerRef);
       log(s, `${p.name} takes ${toTarget} damage (${sourceLabel(sourceType)}${note ? ", " + note : ""}) — Split Shield reflects ${toAttacker} back!`);
       if (p.hp <= 0) killPiece(s, targetRef, attackerRef, sourceType);
       else if (toTarget > 0) afterDamageTaken(s, p, toTarget, sourceType, attackerRef);
@@ -504,6 +512,7 @@ function applyDamage(s, targetRef, amount, sourceType, attackerRef, note) {
   }
   if (dmg < 0) dmg = 0;
   p.hp -= dmg;
+  noteDamage(s, p, dmg, attackerRef);
   log(s, `${p.name} takes ${dmg} damage (${sourceLabel(sourceType)}${note ? ", " + note : ""}) — ${Math.max(0, p.hp)}hp left.`);
   if (dmg > 0) afterDamageTaken(s, p, dmg, sourceType, attackerRef);
   if (dmg > 0) {
@@ -680,6 +689,7 @@ function killPiece(s, ref, attackerRef, sourceType) {
       log(s, `Shank's team is at the 4-controllable-character cap — ${p.name} stays dead.`);
     }
   }
+  if (p.kind === "hero" && attackerRef && attackerRef.kind === "hero") noteElimination(s, s.heroes[attackerRef.id], p);
   const deathPos = p.pos ? { x: p.pos.x, y: p.pos.y } : null;
   p.alive = false;
   p.hp = 0;
@@ -1073,6 +1083,8 @@ export function createGame(config) {
     winner: null,
     pendingChoice: null,
     ambiguities: AMBIGUITIES,
+    // one running record per character, written as the match actually unfolds
+    stats: {},
     notes: [PENDING_DECK_NOTE, ZOMBIE_STATS.note]
   };
   log(state, `A new game begins with ${state.players.length} teams. Buildings spawned at random: ${buildings.length} (six 3×2 + one 4×5). Deck shuffled.`);
@@ -2062,6 +2074,7 @@ function guardAbility(s, action, kind) {
 function consumeAbility(s, action, kind) {
   const piece = getPiece(s, "hero", action.pieceId);
   const def = defOf(s, piece);
+  if (ABILITY_COUNTED !== kind) { ABILITY_COUNTED = kind; noteAbility(s, piece, kind); }
   const possessed = s.turn && s.turn.possession && s.turn.possession.heroId === piece.id;
   if (kind === "tactical") {
     if (!possessed) piece.tacticalTokens = Math.max(0, piece.tacticalTokens - def.tactical.cooldown);
@@ -2397,6 +2410,8 @@ function afterActionSuccess(s, action) {
 
 export function applyAction(state, action) {
   const s = clone(state);
+  ACTOR_ID = action && action.pieceKind === "hero" && action.pieceId ? action.pieceId : null;
+  ABILITY_COUNTED = null;
   try {
     if (!action || !action.type) return { ok: false, error: "No action given.", state };
     // cards held behind an earlier choice resolve as soon as the table is clear
