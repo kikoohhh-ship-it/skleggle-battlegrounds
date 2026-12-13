@@ -16,6 +16,7 @@ import CardFace from "@/components/skleggle/CardFace";
 import TargetPicker from "@/components/skleggle/TargetPicker";
 import EndGameStats from "@/components/skleggle/EndGameStats";
 import AudioToggle from "@/components/AudioToggle";
+import InstructionsLink from "@/components/skleggle/InstructionsLink";
 import { useAudio } from "@/components/BackgroundAudio";
 import { playTurnAlert, playHeroSound } from "@/lib/gameAudio";
 import {
@@ -1275,6 +1276,7 @@ export default function GamePage() {
               <PanelRight className="w-3.5 h-3.5 mr-1" /> {dockedSide ? "Sidebar" : "Sidebar Overlay"}
             </Button>
           )}
+          <InstructionsLink variant="button" />
           <AudioToggle compact />
           <Button size="sm" variant={fullscreen ? "default" : "outline"} className={fullscreen ? "bg-[#3C5885] hover:bg-[#33496e]" : ""} onClick={toggleFullscreen}>
             {fullscreen ? <Minimize2 className="w-3.5 h-3.5 mr-1" /> : <Maximize2 className="w-3.5 h-3.5 mr-1" />}

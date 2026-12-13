@@ -4,6 +4,7 @@ import { Swords } from "lucide-react";
 import { cn } from "@/lib/utils";
 import AudioToggle from "@/components/AudioToggle";
 import AccountMenu from "@/components/skleggle/AccountMenu";
+import InstructionsLink from "@/components/skleggle/InstructionsLink";
 
 const TABS = [
   { to: "/play", label: "Play" },
@@ -35,6 +36,7 @@ export default function TopNav({ className }) {
               {t.label}
             </NavLink>
           ))}
+          <InstructionsLink />
         </div>
         <AudioToggle />
         <AccountMenu />
