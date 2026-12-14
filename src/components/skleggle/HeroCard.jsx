@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import { Heart, Footprints, Crosshair, Swords, Shield, Sparkles } from "lucide-react";
 import { Image } from "@/components/ui/image";
 import SpriteImage from "@/components/skleggle/SpriteImage";
@@ -8,6 +8,8 @@ import { cn } from "@/lib/utils";
 // Character card inspector: art window, stat bar, and ability text,
 // styled after the physical cards (bronze frame, parchment, serif headers).
 export default function HeroCard({ state, piece, compact }) {
+  // which equipped item's description is open — clicking an item reads it out
+  const [openItem, setOpenItem] = useState(null);
   const def = heroDef(state, piece);
   const team = state.players.find((p) => p.id === piece.playerId);
   if (!def && piece.kind === "summon") {
@@ -156,12 +158,38 @@ export default function HeroCard({ state, piece, compact }) {
             </details>
           )}
           {(piece.items || []).length > 0 && (
-            <div className="flex flex-wrap gap-1">
-              {piece.items.map((it, i) => (
-                <span key={it + i} className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-[hsl(var(--theme-secondary-background-2))] text-white" title={[(state.catalog.cards[it] || {}).name, (state.catalog.cards[it] || {}).text].filter(Boolean).join(" — ")}>
-                  Item: {(state.catalog.cards[it] || { name: it }).name}
-                </span>
-              ))}
+            <div className="space-y-1">
+              <div className="flex flex-wrap gap-1">
+                {piece.items.map((it, i) => {
+                  const isOpen = openItem === i;
+                  return (
+                    <button
+                      key={it + i}
+                      type="button"
+                      onClick={() => setOpenItem(isOpen ? null : i)}
+                      title="Click to read what this item does"
+                      className={cn(
+                        "text-[9px] font-bold px-1.5 py-0.5 rounded text-white transition-colors",
+                        isOpen
+                          ? "bg-[hsl(var(--theme-secondary-foreground-background-1))] ring-2 ring-black/30"
+                          : "bg-[hsl(var(--theme-secondary-background-2))] hover:bg-[hsl(var(--theme-primary-background-2))]"
+                      )}
+                    >
+                      Item: {(state.catalog.cards[it] || { name: it }).name}
+                    </button>
+                  );
+                })}
+              </div>
+              {piece.items[openItem] !== undefined && (
+                <div className="rounded border border-[#7D684A]/50 bg-[hsl(var(--theme-card-background-3))] px-2 py-1.5">
+                  <div className="font-serif font-bold text-[11px] text-black">
+                    {(state.catalog.cards[piece.items[openItem]] || { name: piece.items[openItem] }).name}
+                  </div>
+                  <div className="text-[10px] text-black/80">
+                    {(state.catalog.cards[piece.items[openItem]] || {}).text || "No description recorded."}
+                  </div>
+                </div>
+              )}
             </div>
           )}
           {statuses(piece, state).length > 0 && (
