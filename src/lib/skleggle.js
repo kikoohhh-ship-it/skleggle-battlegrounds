@@ -339,30 +339,52 @@ export function reachable(state, piece, underground) {
   if (budget < 1) return { budget: 0, map };
   const senshi = piece.kind === "hero" && piece.defId === "senshi";
   const lock = (piece.effects || []).find((e) => e.kind === "zoneLock");
-  const dist = { [startKey]: 0 };
-  const queue = [{ x: piece.pos.x, y: piece.pos.y }];
-  while (queue.length) {
-    const cur = queue.shift();
-    const d = dist[k(cur.x, cur.y)];
-    if (d >= budget) continue;
-    [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(([dx, dy]) => {
-      let nx = cur.x + dx;
-      let ny = cur.y + dy;
-      if (senshi) {
-        nx = (nx + BOARD_W) % BOARD_W;
-        ny = (ny + BOARD_H) % BOARD_H;
-      }
-      const nk = k(nx, ny);
-      if (dist[nk] !== undefined) return;
-      if (!inB(nx, ny)) return;
-      if (lock && zoneAt(nx, ny) !== lock.zone) return;
-      if (!underground && (buildingAt(state, nx, ny) || wallAt(state, nx, ny))) return;
-      if (!underground && cornerGap(state, cur.x, cur.y, nx, ny)) return;
-      dist[nk] = d + 1;
-      map[nk] = { x: nx, y: ny, parentKey: k(cur.x, cur.y) };
-      queue.push({ x: nx, y: ny });
-    });
-  }
+  const zoeZones = state.zoeZones || [];
+  // how many single steps the route already stored for a square takes
+  const chainLen = (key) => {
+    let n = 0;
+    let cur = map[key];
+    while (cur && cur.parentKey) {
+      n++;
+      cur = map[cur.parentKey];
+    }
+    return n;
+  };
+  // Safe squares are searched first and Zones of Extinction only afterwards, so
+  // a diagonal step between two safe zones never routes through the extinction
+  // zones that meet at that corner.
+  const walk = (avoidZoe) => {
+    const dist = { [startKey]: 0 };
+    const queue = [{ x: piece.pos.x, y: piece.pos.y }];
+    while (queue.length) {
+      const cur = queue.shift();
+      const d = dist[k(cur.x, cur.y)];
+      if (d >= budget) continue;
+      [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(([dx, dy]) => {
+        let nx = cur.x + dx;
+        let ny = cur.y + dy;
+        if (senshi) {
+          nx = (nx + BOARD_W) % BOARD_W;
+          ny = (ny + BOARD_H) % BOARD_H;
+        }
+        const nk = k(nx, ny);
+        if (dist[nk] !== undefined) return;
+        if (!inB(nx, ny)) return;
+        if (lock && zoneAt(nx, ny) !== lock.zone) return;
+        if (!underground && (buildingAt(state, nx, ny) || wallAt(state, nx, ny))) return;
+        if (!underground && cornerGap(state, cur.x, cur.y, nx, ny)) return;
+        if (avoidZoe && zoeZones.includes(zoneAt(nx, ny))) return;
+        dist[nk] = d + 1;
+        // the stored route may be the longer safe one, so only keep a square the
+        // move can still pay for
+        if (!map[nk] && chainLen(k(cur.x, cur.y)) + 1 <= budget) map[nk] = { x: nx, y: ny, parentKey: k(cur.x, cur.y) };
+        if (!map[nk]) return;
+        queue.push({ x: nx, y: ny });
+      });
+    }
+  };
+  walk(true);
+  walk(false);
   delete map[startKey];
   return { budget, map };
 }
