@@ -3,6 +3,7 @@ import { Users } from "lucide-react";
 import PlayerList from "@/components/skleggle/PlayerList";
 import CharacterPanel from "@/components/skleggle/CharacterPanel";
 import HeroCard from "@/components/skleggle/HeroCard";
+import TurnOrder from "@/components/skleggle/TurnOrder";
 
 // The game's side panel: the selected character plus the team standings. While
 // heroes are being placed it shows the card of the character about to be placed.
@@ -35,6 +36,7 @@ export default function SquadPanel({ state, selPiece, canActWithSel, busy, mode,
           Click one of your characters (colored circles) to see their card and take actions.
         </div>
       )}
+      <TurnOrder state={state} />
       <div>
         <div className="flex items-center gap-1 text-sm font-bold mb-1">
           <Users className="w-4 h-4" /> Teams
