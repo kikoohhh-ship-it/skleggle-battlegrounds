@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Skull, Flame, Heart, Plus, Minus, Maximize, Wind } from "lucide-react";
 import { BOARD_W, BOARD_H, CELL, ZONE_COLORS, zoneAt, k, initials, statuses, losBlocked, heroDef, pieceArt, isSprite } from "@/lib/skleggle";
+import AbilityBadges from "@/components/skleggle/AbilityBadges";
 import { Image } from "@/components/ui/image";
 import SpriteImage from "@/components/skleggle/SpriteImage";
 import { cn } from "@/lib/utils";
@@ -633,6 +634,8 @@ export default function Board({ state, highlights, onCell, onHover, selectedId, 
                   }}
                 />
               </div>
+              {/* ready abilities: silver tactical, gold ultimate */}
+              {p.kind === "hero" && <AbilityBadges state={state} piece={p} />}
               {/* badges hang below the piece so they never cover the sprite */}
               {statuses(p, state).slice(0, 3).map((s, i) => (
                 <span
