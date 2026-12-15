@@ -27,11 +27,50 @@ export function creditHero(s, ref) {
   return null;
 }
 
+const HP_SOURCE = {
+  basic: "Basic hit",
+  punch: "Punch",
+  tactical: "Tactical ability",
+  ultimate: "Ultimate ability",
+  zoe: "Zone of Extinction",
+  push: "Push",
+  coal: "Hot coals",
+  penalty: "Missed card draw",
+  card: "Card or passive"
+};
+
+// The HP history a character's damage log shows: every hit and heal, with the
+// round it landed in and what caused it. It rides along on the character itself
+// so it survives in the saved game state.
+export function noteHp(s, piece, delta, source) {
+  if (!delta || !piece || piece.kind !== "hero") return;
+  if (!piece.hpLog) piece.hpLog = [];
+  piece.hpLog.push({ round: s.round || 1, delta, source: source || "Unknown" });
+  if (piece.hpLog.length > 80) piece.hpLog.splice(0, piece.hpLog.length - 80);
+}
+
+// who or what a hit came from, in the words a player reads in the log
+function hpSourceText(s, attacker, info) {
+  let who = null;
+  if (attacker) {
+    const atk = creditHero(s, attacker);
+    if (atk) who = atk.name;
+    else if (attacker.kind === "summon") who = (s.summons[attacker.id] || {}).name || "Summon";
+    else if (attacker.kind === "wall") who = "Stone wall";
+    else if (attacker.kind === "object") who = "Placed object";
+  }
+  const type = info && info.sourceType;
+  const base = who || HP_SOURCE[type] || "Damage";
+  const note = info && info.note;
+  return note ? `${base} (${note})` : base;
+}
+
 // HP actually taken off a character, credited to the enemy character that caused it
-export function noteDamage(s, target, amount, attacker) {
+export function noteDamage(s, target, amount, attacker, info) {
   if (!(amount > 0) || !target || target.kind !== "hero") return;
   const t = statOf(s, target);
   if (t) t.dmgTaken += amount;
+  noteHp(s, target, -amount, hpSourceText(s, attacker, info));
   const atk = creditHero(s, attacker);
   const a = statOf(s, atk);
   if (a && atk.playerId !== target.playerId) a.dmgDealt += amount;

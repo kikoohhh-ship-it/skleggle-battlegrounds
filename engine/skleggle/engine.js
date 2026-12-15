@@ -25,7 +25,7 @@ import { AMBIGUITIES } from "./notes.js";
 import { AFFLICT_CARDS, abilityIsAffliction, afflictionImmune, afflictionShielded, currentAffliction, isNegativeEffect, withAfflictionIf } from "./afflictions.js";
 import { clone, log, roll } from "./util.js";
 import { applyZoeEvent } from "./zones.js";
-import { creditHero, noteDamage, noteHealing, noteElimination, noteAbility } from "./matchStats.js";
+import { creditHero, noteDamage, noteHealing, noteHp, noteElimination, noteAbility } from "./matchStats.js";
 
 export function zoneAt(x, y) {
   // a square off the board belongs to no zone (pieces can be flung past an edge)
@@ -199,6 +199,7 @@ function heal(s, ref, amount) {
   p.hp = Math.min(p.maxHp, p.hp + amount);
   if (p.hp !== before) {
     log(s, `${p.name} heals ${p.hp - before} HP (${p.hp}/${p.maxHp}).`);
+    noteHp(s, p, p.hp - before, "Healing");
     noteHealing(s, ACTOR_ID ? s.heroes[ACTOR_ID] : null, p, p.hp - before);
   }
 }
@@ -499,7 +500,7 @@ function applyDamage(s, targetRef, amount, sourceType, attackerRef, note, credit
       const toTarget = Math.max(0, half(dmg));
       const toAttacker = Math.max(0, dmg - toTarget);
       p.hp -= toTarget;
-      noteDamage(s, p, toTarget, creditRef || attackerRef);
+      noteDamage(s, p, toTarget, creditRef || attackerRef, { sourceType, note });
       log(s, `${p.name} takes ${toTarget} damage (${sourceLabel(sourceType)}${note ? ", " + note : ""}) — Split Shield reflects ${toAttacker} back!`);
       if (p.hp <= 0) killPiece(s, targetRef, attackerRef, sourceType, creditRef);
       else if (toTarget > 0) afterDamageTaken(s, p, toTarget, sourceType, attackerRef);
@@ -509,7 +510,7 @@ function applyDamage(s, targetRef, amount, sourceType, attackerRef, note, credit
   }
   if (dmg < 0) dmg = 0;
   p.hp -= dmg;
-  noteDamage(s, p, dmg, creditRef || attackerRef);
+  noteDamage(s, p, dmg, creditRef || attackerRef, { sourceType, note });
   log(s, `${p.name} takes ${dmg} damage (${sourceLabel(sourceType)}${note ? ", " + note : ""}) — ${Math.max(0, p.hp)}hp left.`);
   if (dmg > 0) afterDamageTaken(s, p, dmg, sourceType, attackerRef);
   if (dmg > 0) {
