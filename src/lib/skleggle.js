@@ -138,7 +138,9 @@ export const FENRIR_WEREWOLF_ART =
 export const SUMMON_ART = {
   attack_dog: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/e1a8a5689_generated_13144b49.png",
   celestial_guardian:
-    "https://base44.app/api/apps/6ad6abed5cb1965e4dbd5758/files/mp/public/6ad6abed5cb1965e4dbd5758/66eecfe88b0d255f0142c810000d6775_CelestialGuardian.png"
+    "https://base44.app/api/apps/6ad6abed5cb1965e4dbd5758/files/mp/public/6ad6abed5cb1965e4dbd5758/66eecfe88b0d255f0142c810000d6775_CelestialGuardian.png",
+  celestial_warden:
+    "https://base44.app/api/apps/6ad6abed5cb1965e4dbd5758/files/mp/public/6ad6abed5cb1965e4dbd5758/d1b66980495e1e1a6bbd21446642fd22_CelestialWarden.png"
 };
 
 export const heroArt = (def) => (def ? SPRITE_ART[def.id] || def.art || null : null);
