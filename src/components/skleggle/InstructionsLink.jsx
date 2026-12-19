@@ -16,7 +16,7 @@ export default function InstructionsLink({ variant = "pill", className }) {
       className={cn(
         variant === "pill"
           ? "px-4 py-1.5 rounded-full font-serif font-bold text-sm text-[#5D4037] hover:bg-[#8B4513]/10 transition-colors flex items-center gap-1.5"
-          : "inline-flex items-center gap-1.5 rounded-md border border-[hsl(var(--theme-primary-border-1))] bg-white px-2.5 py-1.5 text-xs font-bold text-[#5D4037] hover:bg-[#8B4513]/10 transition-colors",
+          : "inline-flex items-center gap-1.5 rounded-none border-2 border-[#C89B3C] bg-[#3A2C20] px-2.5 py-1 font-pixel-display text-[10px] font-bold uppercase tracking-wide text-[#F0E4C8] shadow-[inset_0_-2px_0_rgba(0,0,0,.45)] hover:bg-[#4E3A29] hover:text-white transition-colors",
         className
       )}
     >

@@ -23,7 +23,7 @@ export default function CardsOverlay({ state, onClose }) {
             if (!held.length) return null;
             const team = state.players.find((p) => p.id === h.playerId);
             return (
-              <div key={h.id} className="rounded border border-[#7D684A]/40 bg-white/70 px-1.5 py-1">
+              <div key={h.id} className="rounded border border-[#C9B385] bg-[#E7D8B4] px-1.5 py-1">
                 <div className="flex items-center gap-1">
                   <span className="h-2 w-2 rounded-full" style={{ background: team ? team.color : "#666" }} />
                   <span className="font-serif text-[11px] font-bold text-black">{h.name}</span>
@@ -53,7 +53,7 @@ export default function CardsOverlay({ state, onClose }) {
               .slice()
               .reverse()
               .map((id, i) => (
-                <li key={id + i} className="rounded border border-[#7D684A]/40 bg-white/70 px-1.5 py-1">
+                <li key={id + i} className="rounded border border-[#C9B385] bg-[#E7D8B4] px-1.5 py-1">
                   <div className="font-serif text-[11px] font-bold text-black">{card(id).name}</div>
                   <div className="text-[10px] text-black/70">{card(id).text}</div>
                 </li>

@@ -59,10 +59,10 @@ export default function HeroCard({ state, piece, compact }) {
     </div>
   );
   return (
-    <div className="rounded-lg overflow-hidden border-2 border-[hsl(var(--theme-muted-border-1))] bg-[hsl(var(--theme-border-background-2))] shadow-lg">
+    <div className="rounded-lg overflow-hidden border-2 border-[#C89B3C] bg-[hsl(var(--theme-border-background-2))] shadow-[inset_0_0_0_2px_#C9B385,0_3px_0_#0a0806]">
       <div className="bg-[hsl(var(--theme-card-background-2))] m-1 rounded border border-[#7D684A]/60">
         <div className="flex items-center justify-between px-2 py-1 bg-[hsl(var(--theme-border-background-2))]">
-          <span className="font-serif font-black text-black text-sm">{def.name}</span>
+          <span className="font-pixel-display text-[13px] font-bold text-black">{def.name}</span>
           <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full text-white" style={{ background: team ? team.color : "#666" }}>
             {team ? team.name : "—"}
           </span>

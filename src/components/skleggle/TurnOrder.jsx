@@ -10,9 +10,9 @@ export default function TurnOrder({ state }) {
   const ordered = state.players.map((_, i) => state.players[(start + i) % state.players.length]);
 
   return (
-    <div className="rounded-lg border border-border bg-card p-2">
-      <div className="mb-1 flex items-center gap-1 text-sm font-bold">
-        <ListOrdered className="w-4 h-4" /> Turn order
+    <div className="rounded-lg border-2 border-[#C89B3C] bg-[#F1E4C6] p-2 text-[#332820] shadow-[inset_0_0_0_2px_#C9B385,0_3px_0_#0a0806]">
+      <div className="mb-1 flex items-center gap-1.5 border-b-2 border-[#D5A842] pb-1 font-pixel-display text-[11px] font-bold uppercase tracking-wider text-[#6B3F17]">
+        <ListOrdered className="h-3.5 w-3.5" /> Turn order
       </div>
       <ol className="space-y-0.5">
         {ordered.map((p, i) => {
@@ -21,16 +21,16 @@ export default function TurnOrder({ state }) {
             <li
               key={p.id}
               className={
-                "flex items-center gap-1.5 rounded px-1 py-0.5 text-xs " +
-                (isTurn ? "bg-[#3C5885]/15 font-bold " : "") +
-                (p.eliminated ? "opacity-40" : "")
+                "flex items-center gap-1.5 rounded px-1 py-1 text-xs " +
+                (isTurn ? "bg-[#F8ECC9] font-bold shadow-[inset_0_0_0_1px_#D5A842] " : "") +
+                (p.eliminated ? "opacity-50" : "")
               }
             >
-              <span className="w-4 shrink-0 text-[10px] font-bold text-muted-foreground">{i + 1}</span>
-              <span className="inline-block h-3 w-3 shrink-0 rounded-full border border-black/20" style={{ background: p.color }} />
+              <span className="w-4 shrink-0 font-pixel-display text-[10px] font-bold text-[#8B6B3E]">{i + 1}</span>
+              <span className="inline-block h-3 w-3 shrink-0 border-2 border-[#332820]" style={{ background: p.color }} />
               <span className={"truncate " + (p.eliminated ? "line-through" : "")}>{p.name}</span>
-              {isTurn && <Crown className="ml-auto h-3 w-3 shrink-0 text-[hsl(var(--theme-secondary-text-1))]" />}
-              {p.eliminated && <span className="ml-auto shrink-0 text-[10px]">out</span>}
+              {isTurn && <Crown className="ml-auto h-3.5 w-3.5 shrink-0 text-[#B8862E]" />}
+              {p.eliminated && <span className="ml-auto shrink-0 font-pixel-display text-[10px] font-bold uppercase">out</span>}
             </li>
           );
         })}

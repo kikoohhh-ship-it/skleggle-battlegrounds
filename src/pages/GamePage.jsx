@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
 import { useToast } from "@/components/ui/use-toast";
 import { Button } from "@/components/ui/button";
-import { ScrollText, Users, Trophy, Dices, Layers, Ghost, Maximize2, Minimize2, PanelRight, X } from "lucide-react";
+import { ScrollText, Users, Trophy, Dices, Layers, Ghost, Maximize2, Minimize2, PanelRight, X, Swords } from "lucide-react";
 import Board from "@/components/skleggle/Board";
 import PlayerList from "@/components/skleggle/PlayerList";
 import CombatLog from "@/components/skleggle/CombatLog";
@@ -50,6 +50,13 @@ import {
 } from "@/lib/skleggle";
 import { seatTokenFor, rememberSeat } from "@/lib/online";
 import { markerAt, bloodBountyInfo } from "@/lib/markers";
+
+const MED_BTN =
+  "rounded-none border-2 border-[#C89B3C] bg-[#3A2C20] px-2.5 py-1 font-pixel-display text-[10px] font-bold uppercase tracking-wide text-[#F0E4C8] shadow-[inset_0_-2px_0_rgba(0,0,0,.45)] hover:bg-[#4E3A29] hover:text-white transition-colors";
+const MED_BTN_ON = "border-[#E8C15A] bg-[#C89B3C] text-[#1D1611] hover:bg-[#E0B654] hover:text-[#1D1611]";
+const MED_BTN_DANGER = "border-[#D98C5F] bg-[#7A2A1F] text-[#F7E8D8] hover:bg-[#93352A] hover:text-white";
+const PARCH =
+  "rounded-lg border-2 border-[#C89B3C] bg-[#F1E4C6] text-[#332820] shadow-[inset_0_0_0_2px_#C9B385,0_3px_0_#0a0806]";
 
 export default function GamePage() {
   const { id } = useParams();
@@ -1052,13 +1059,13 @@ export default function GamePage() {
   // ---------------------------------------------------------------- render
   if (error) {
     return (
-      <div className="p-8 text-center space-y-3">
-        <p className="text-destructive font-semibold">{error}</p>
-        <Button onClick={() => navigate("/")}>Back to setup</Button>
+      <div className="min-h-screen space-y-3 bg-[#15120F] p-8 text-center text-[#F0E4C8]">
+        <p className="font-semibold text-[#E8A08A]">{error}</p>
+        <Button onClick={() => navigate("/")} className={`${MED_BTN} ${MED_BTN_ON}`}>Back to setup</Button>
       </div>
     );
   }
-  if (!state) return <div className="p-8 text-center text-muted-foreground">Loading the battleground…</div>;
+  if (!state) return <div className="min-h-screen bg-[#15120F] p-8 text-center text-[#D8C8A6]">Loading the battleground…</div>;
 
   const placingHero = state.phase === "placement" ? state.heroes[state.placement.sequence[state.placement.index]] : null;
   const placingCandidates =
@@ -1124,37 +1131,45 @@ export default function GamePage() {
     Math.min(throwTarget.pos.x + 1, throwTarget.pos.y + 1, 24 - throwTarget.pos.x, 16 - throwTarget.pos.y) <= 10;
 
   return (
-    <div className={fullscreen ? "fixed inset-0 z-40 overflow-y-auto bg-background p-2 xl:p-3 space-y-2" : "max-w-[1600px] mx-auto p-3 lg:p-4 space-y-3"}>
+    <div className={fullscreen ? "fixed inset-0 z-40 overflow-y-auto bg-[#15120F] p-2 text-[#F0E4C8] xl:p-3 space-y-2" : "min-h-screen bg-[#15120F] p-2 text-[#F0E4C8] sm:p-3 lg:p-4 space-y-3"}>
+      <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(circle_at_20%_0%,rgba(213,168,66,.10),transparent_45%),radial-gradient(circle_at_80%_100%,rgba(168,50,42,.08),transparent_45%)]" />
       <DiceTray rolls={state.rolls} />
       {/* top bar */}
-      <div className="flex items-center gap-3 flex-wrap">
-        <h1 className="font-serif font-black text-xl text-[hsl(var(--theme-primary-text-1))]">Skleggle Battlegrounds</h1>
-        {state.phase === "playing" && currentPlayer && (
-          <span className="font-bold px-3 py-1 rounded-full text-white shadow" style={{ background: currentPlayer.color }}>
-            {currentPlayer.name}'s turn · Round {state.round}
-          </span>
-        )}
-        {mode && mode.label && <span className="text-sm font-semibold text-[hsl(var(--theme-secondary-text-1))]">{mode.label}</span>}
-        {mode && (
-          <Button size="sm" variant="outline" disabled={busy} onClick={() => setMode(null)}>
-            <X className="w-3.5 h-3.5 mr-1" /> Cancel
-          </Button>
-        )}
-        {online && meta.code && (
-          <span className="text-xs font-bold text-[hsl(var(--theme-primary-text-1))] bg-[#8B4513]/10 border border-[#8B4513]/30 rounded-full px-2 py-0.5">
-            Lobby {meta.code}
-          </span>
-        )}
-        {online && waitingOn && (
-          <span className="text-sm font-bold text-slate-700 bg-slate-200 border border-slate-300 rounded-full px-3 py-0.5">
-            Waiting for {waitingOn.name}…
-          </span>
-        )}
-        {state.pendingPos && (
-          <span className="text-sm font-bold text-purple-700 bg-purple-100 border border-purple-300 rounded-full px-3 py-0.5">
-            {state.players.find((pl) => pl.id === state.pendingPos.playerId)?.name}: {state.pendingPos.prompt}
-          </span>
-        )}
+      <div className="relative z-30 rounded-lg border-2 border-[#C89B3C] bg-gradient-to-b from-[#2E241C] to-[#1D1611] shadow-[0_4px_0_#0a0806] sm:sticky sm:top-0">
+        <div className="flex items-center gap-2 flex-wrap px-2.5 py-2">
+          <div className="mr-1 flex items-center gap-2">
+            <span className="flex h-8 w-8 items-center justify-center rounded border-2 border-[#C89B3C] bg-[#3A2C20] shadow-[inset_0_-2px_0_rgba(0,0,0,.45)]">
+              <Swords className="h-4 w-4 text-[#E8C15A]" />
+            </span>
+            <h1 className="font-pixel text-[11px] leading-none text-[#E8C15A] [text-shadow:2px_2px_0_#15120F] sm:text-[13px]">SKLEGGLE</h1>
+          </div>
+          {state.phase === "playing" && currentPlayer && (
+            <span className="flex max-w-full items-center gap-1.5 rounded border border-[#C89B3C]/70 bg-[#3A2C20] px-2 py-1 font-pixel-display text-[11px] font-bold text-[#F0E4C8]">
+              <span className="inline-block h-2.5 w-2.5 border border-[#15120F]" style={{ background: currentPlayer.color }} />
+              {currentPlayer.name}'s turn · Round {state.round}
+            </span>
+          )}
+          {mode && mode.label && <span className="text-xs font-bold text-[#E8C15A] sm:text-sm">{mode.label}</span>}
+          {mode && (
+            <Button size="sm" variant="outline" disabled={busy} onClick={() => setMode(null)} className={MED_BTN}>
+              <X className="w-3.5 h-3.5" /> Cancel
+            </Button>
+          )}
+          {online && meta.code && (
+            <span className="rounded border border-[#C89B3C]/60 bg-[#241B15] px-2 py-1 font-pixel-display text-[10px] font-bold uppercase tracking-wide text-[#E8C15A]">
+              Lobby {meta.code}
+            </span>
+          )}
+          {online && waitingOn && (
+            <span className="rounded border border-[#C89B3C]/60 bg-[#241B15] px-2 py-1 font-pixel-display text-[10px] font-bold uppercase tracking-wide text-[#D8C8A6]">
+              Waiting for {waitingOn.name}…
+            </span>
+          )}
+          {state.pendingPos && (
+            <span className="rounded border border-purple-400/60 bg-purple-900/60 px-2 py-1 text-xs font-bold text-purple-100">
+              {state.players.find((pl) => pl.id === state.pendingPos.playerId)?.name}: {state.pendingPos.prompt}
+            </span>
+          )}
         {state.phase === "playing" &&
           currentPlayer &&
           Object.values(state.heroes)
@@ -1162,7 +1177,7 @@ export default function GamePage() {
             .map((h) => {
               const rv = state.heroes[(h.flags || {}).rivalId];
               return (
-                <span key={"rival" + h.id} className="text-sm font-bold text-white bg-fuchsia-700 rounded-full px-3 py-0.5 shadow">
+                <span key={"rival" + h.id} className="rounded border border-fuchsia-400/70 bg-fuchsia-800 px-2 py-1 text-xs font-bold text-white">
                   {h.name}'s rival: {rv ? rv.name : "none"} (+3)
                 </span>
               );
@@ -1170,6 +1185,7 @@ export default function GamePage() {
         {mode && mode.type === "wallPick" && selPiece && (
           <Button
             size="sm"
+            className={`${MED_BTN} ${MED_BTN_ON}`}
             disabled={mode.squares.length === 0 || busy}
             onClick={() => {
               act({ type: "tactical", playerId: selPiece.playerId, pieceKind: "hero", pieceId: selPiece.id, squares: mode.squares });
@@ -1182,6 +1198,7 @@ export default function GamePage() {
         {mode && mode.type === "coals" && selPiece && (
           <Button
             size="sm"
+            className={`${MED_BTN} ${MED_BTN_ON}`}
             disabled={(mode.corners || []).length !== 4 || busy}
             onClick={() => {
               act({ type: "tactical", playerId: selPiece.playerId, pieceKind: "hero", pieceId: selPiece.id, corners: mode.corners });
@@ -1194,6 +1211,7 @@ export default function GamePage() {
         {mode && mode.swift && mode.picks && mode.picks.length > 0 && selPiece && (
           <Button
             size="sm"
+            className={`${MED_BTN} ${MED_BTN_ON}`}
             disabled={busy}
             onClick={() => {
               const apid = possession && possession.heroId === selPiece.id ? currentPlayer.id : selPiece.playerId;
@@ -1214,6 +1232,7 @@ export default function GamePage() {
           <Button
             size="sm"
             variant="destructive"
+            className={`${MED_BTN} ${MED_BTN_DANGER}`}
             disabled={busy}
             onClick={() => {
               const b = mode.building;
@@ -1235,6 +1254,7 @@ export default function GamePage() {
           <Button
             size="sm"
             variant="destructive"
+            className={`${MED_BTN} ${MED_BTN_DANGER}`}
             disabled={busy}
             onClick={() => {
               act({ type: "tactical", playerId: selPiece.playerId, pieceKind: "hero", pieceId: selPiece.id, targetKind: mode.targetKind, targetId: mode.targetId, offBoard: true });
@@ -1244,57 +1264,43 @@ export default function GamePage() {
             Throw off the board (-5)
           </Button>
         )}
-        <div className="ml-auto flex gap-2 items-center">
-          {busy && <span className="text-xs text-muted-foreground animate-pulse">working…</span>}
-          {state.phase !== "draft" && (
-            <>
-              <Button
-                size="sm"
-                variant={showLog ? "default" : "outline"}
-                className={showLog ? "bg-[#7D684A] hover:bg-[#6b5540]" : ""}
-                onClick={() => setShowLog((v) => !v)}
-              >
-                <ScrollText className="w-3.5 h-3.5 mr-1" /> Combat Log
+          <div className="ml-auto flex gap-1.5 items-center flex-wrap">
+            {busy && <span className="animate-pulse text-xs text-[#E8C15A]">working…</span>}
+            {state.phase !== "draft" && (
+              <>
+                <Button size="sm" variant="outline" className={`${MED_BTN} ${showLog ? MED_BTN_ON : ""}`} onClick={() => setShowLog((v) => !v)}>
+                  <ScrollText className="w-3.5 h-3.5" /> Combat Log
+                </Button>
+                <Button size="sm" variant="outline" className={`${MED_BTN} ${showCards ? MED_BTN_ON : ""}`} onClick={() => setShowCards((v) => !v)}>
+                  <Layers className="w-3.5 h-3.5" /> Cards
+                </Button>
+              </>
+            )}
+            {fullscreen && state.phase !== "draft" && (
+              <Button size="sm" variant="outline" className={`${MED_BTN} ${dockedSide ? "" : MED_BTN_ON}`} onClick={() => setDockedSide((v) => !v)}>
+                <PanelRight className="w-3.5 h-3.5" /> {dockedSide ? "Sidebar" : "Sidebar Overlay"}
               </Button>
-              <Button
-                size="sm"
-                variant={showCards ? "default" : "outline"}
-                className={showCards ? "bg-[#7D684A] hover:bg-[#6b5540]" : ""}
-                onClick={() => setShowCards((v) => !v)}
-              >
-                <Layers className="w-3.5 h-3.5 mr-1" /> Cards
+            )}
+            <InstructionsLink variant="button" />
+            <AudioToggle compact />
+            <Button size="sm" variant="outline" className={`${MED_BTN} ${fullscreen ? MED_BTN_ON : ""}`} onClick={toggleFullscreen}>
+              {fullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+              {fullscreen ? "Exit Full Screen" : "Full Screen"}
+            </Button>
+            {state.phase === "playing" && state.turn.step === "actions" && (!online || currentPlayer.id === mySeat) && (
+              <Button size="sm" className={`${MED_BTN} ${MED_BTN_ON}`} onClick={() => act({ type: "endTurn", playerId: currentPlayer.id })}>
+                End Turn
               </Button>
-            </>
-          )}
-          {fullscreen && state.phase !== "draft" && (
-            <Button
-              size="sm"
-              variant={dockedSide ? "outline" : "default"}
-              className={dockedSide ? "" : "bg-[#7D684A] hover:bg-[#6b5540]"}
-              onClick={() => setDockedSide((v) => !v)}
-            >
-              <PanelRight className="w-3.5 h-3.5 mr-1" /> {dockedSide ? "Sidebar" : "Sidebar Overlay"}
-            </Button>
-          )}
-          <InstructionsLink variant="button" />
-          <AudioToggle compact />
-          <Button size="sm" variant={fullscreen ? "default" : "outline"} className={fullscreen ? "bg-[#3C5885] hover:bg-[#33496e]" : ""} onClick={toggleFullscreen}>
-            {fullscreen ? <Minimize2 className="w-3.5 h-3.5 mr-1" /> : <Maximize2 className="w-3.5 h-3.5 mr-1" />}
-            {fullscreen ? "Exit Full Screen" : "Full Screen"}
-          </Button>
-          {state.phase === "playing" && state.turn.step === "actions" && (!online || currentPlayer.id === mySeat) && (
-            <Button size="sm" onClick={() => act({ type: "endTurn", playerId: currentPlayer.id })}>
-              End Turn
-            </Button>
-          )}
+            )}
+          </div>
         </div>
       </div>
 
       {/* possession banner */}
       {possession && possessedHero && (
-        <div className="rounded-lg border-2 border-purple-700 bg-purple-100 px-3 py-2 flex items-center gap-2 flex-wrap">
-          <Ghost className="w-4 h-4 text-purple-700" />
-          <span className="text-sm font-bold text-purple-800">
+        <div className="flex items-center gap-2 flex-wrap rounded-lg border-2 border-purple-400/70 bg-gradient-to-b from-[#3A1F4A] to-[#241329] px-3 py-2 shadow-[0_3px_0_#0a0806]">
+          <Ghost className="w-4 h-4 text-purple-300" />
+          <span className="font-pixel-display text-[11px] font-bold uppercase tracking-wide text-purple-100">
             POSSESSING {possessedHero.name} — click them on the board and use up to {possession.actionsLeft} more action{possession.actionsLeft === 1 ? "" : "s"} as them!
           </span>
         </div>
@@ -1303,16 +1309,16 @@ export default function GamePage() {
       {/* draft */}
       {state.phase === "draft" && (
         <div className="grid lg:grid-cols-[1fr_320px] gap-3">
-          <div className="rounded-xl border border-border bg-card p-3">
+          <div className={PARCH + " p-3"}>
             {!state.draft.order ? (
               <div className="text-center py-10 space-y-3">
-                <p className="text-muted-foreground">Decide who drafts first by rolling the dice:</p>
-                <Button onClick={() => act({ type: "rollFirstDraft", playerId: mySeat || state.players[0].id })} disabled={busy}>
-                  <Dices className="w-4 h-4 mr-1" /> Roll for first draft pick
+                <p className="text-[#6B5540]">Decide who drafts first by rolling the dice:</p>
+                <Button onClick={() => act({ type: "rollFirstDraft", playerId: mySeat || state.players[0].id })} disabled={busy} className={`${MED_BTN} ${MED_BTN_ON}`}>
+                  <Dices className="w-4 h-4" /> Roll for first draft pick
                 </Button>
               </div>
             ) : online && draftSeatId !== mySeat ? (
-              <div className="text-center py-10 text-muted-foreground">
+              <div className="text-center py-10 text-[#6B5540]">
                 Waiting for {state.players.find((p) => p.id === draftSeatId)?.name || "the other team"} to pick…
               </div>
             ) : (
@@ -1331,8 +1337,8 @@ export default function GamePage() {
         <div className={sideColumn ? "grid lg:grid-cols-[1fr_340px] gap-3" : "grid gap-3"}>
           <div className="space-y-2">
             {state.phase === "placement" && placingHero && (
-              <div className="rounded-lg border border-[hsl(var(--theme-secondary-border-1))] bg-[#3C5885]/10 px-3 py-2 text-sm font-semibold text-[hsl(var(--theme-secondary-text-1))] space-y-1.5">
-                <div>
+              <div className="space-y-1.5 rounded-lg border-2 border-[#C89B3C] bg-[#F1E4C6] px-3 py-2 text-sm text-[#332820] shadow-[inset_0_0_0_2px_#C9B385,0_3px_0_#0a0806]">
+                <div className="font-pixel-display text-[11px] font-bold uppercase tracking-wide text-[#6B3F17]">
                   <b>{state.players.find((p) => p.id === placingHero.playerId).name}</b>: pick a hero, then click a free square ({state.placement.index + 1}/{state.placement.sequence.length})
                 </div>
                 <div className="flex gap-1.5 flex-wrap">
@@ -1340,8 +1346,8 @@ export default function GamePage() {
                     <Button
                       key={h.id}
                       size="sm"
-                      variant={chosenPlaceId === h.id ? "default" : "secondary"}
-                      className={chosenPlaceId === h.id ? "bg-[#3C5885]" : ""}
+                      variant="outline"
+                      className={`${MED_BTN} ${chosenPlaceId === h.id ? MED_BTN_ON : ""}`}
                       onClick={() => {
                         setPlaceSel(h.id);
                         setPlacePos(null);
@@ -1352,12 +1358,12 @@ export default function GamePage() {
                   ))}
                 </div>
                 <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                  <span className="text-xs font-bold text-black/70">
+                  <span className="text-xs font-bold text-[#6B5540]">
                     {placePos ? `${chosenPlaceHero ? chosenPlaceHero.name : "Character"} → (${placePos.x}, ${placePos.y})` : "Click a square to choose where they stand."}
                   </span>
                   <Button
                     size="sm"
-                    className="bg-[#16A34A] hover:bg-[#128a3e]"
+                    className={`${MED_BTN} ${MED_BTN_ON}`}
                     disabled={!placePos || busy}
                     onClick={async () => {
                       if (!placePos || !chosenPlaceHero) return;
@@ -1380,25 +1386,27 @@ export default function GamePage() {
               </div>
             )}
             {mode && mode.type === "move" && (mode.path || []).length > 0 && (
-              <div className="mb-2 flex flex-wrap items-center gap-2 rounded-lg border border-[hsl(var(--theme-muted-border-1))] bg-[hsl(var(--theme-card-background-3))] px-3 py-2">
-                <span className="text-xs font-semibold text-black/80">{mode.label}</span>
-                <Button size="sm" className="ml-auto bg-[hsl(var(--theme-primary-background-1))] hover:bg-[hsl(var(--theme-accent-foreground-background-1))]" onClick={finishChainedMove} disabled={busy}>
+              <div className="mb-2 flex flex-wrap items-center gap-2 rounded-lg border-2 border-[#C89B3C] bg-[#F1E4C6] px-3 py-2 text-[#332820] shadow-[inset_0_0_0_2px_#C9B385]">
+                <span className="text-xs font-semibold text-[#332820]">{mode.label}</span>
+                <Button size="sm" className={`ml-auto ${MED_BTN} ${MED_BTN_ON}`} onClick={finishChainedMove} disabled={busy}>
                   Finish Move
                 </Button>
-                <Button size="sm" variant="outline" onClick={() => setMode(null)} disabled={busy}>
+                <Button size="sm" variant="outline" className={MED_BTN} onClick={() => setMode(null)} disabled={busy}>
                   Cancel
                 </Button>
               </div>
             )}
-            <div className={fullscreen ? "h-[calc(100vh-150px)] min-h-[380px]" : "h-[62vh] lg:h-[calc(100vh-190px)] min-h-[420px]"}>
-              <Board
-                state={state}
-                highlights={highlights}
-                onCell={onCell}
-                onHover={setHover}
-                selectedId={sel && selPiece ? selPiece.id : null}
-                offBoard={!!mode && mode.type === "archDrop"}
-              />
+            <div className="rounded-lg border-2 border-[#C89B3C] bg-[#241B15] p-1.5 shadow-[0_0_0_2px_#332820,0_0_24px_rgba(213,168,66,.18),0_4px_0_#0a0806]">
+              <div className={fullscreen ? "h-[calc(100vh-150px)] min-h-[380px]" : "h-[62vh] lg:h-[calc(100vh-190px)] min-h-[420px]"}>
+                <Board
+                  state={state}
+                  highlights={highlights}
+                  onCell={onCell}
+                  onHover={setHover}
+                  selectedId={sel && selPiece ? selPiece.id : null}
+                  offBoard={!!mode && mode.type === "archDrop"}
+                />
+              </div>
             </div>
           </div>
           {sideColumn && (
@@ -1437,20 +1445,20 @@ export default function GamePage() {
       {/* pending Upgrade Master choice */}
       {state.pendingChoice && state.pendingChoice.type === "umDraw" && myChoice && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-[hsl(var(--theme-card-background-2))] rounded-xl border-4 border-[hsl(var(--theme-border-border-2))] p-4 max-w-md w-full space-y-3 shadow-2xl">
-            <h3 className="font-serif font-black text-lg text-black">Gambler's Fortune</h3>
-            <p className="text-xs text-black/70">Decide what happens to each drawn card. Events activate immediately; everything else is discarded for now.</p>
+          <div className={PARCH + " w-full max-w-md space-y-3 p-4"}>
+            <h3 className="font-pixel-display text-base font-bold uppercase tracking-wide text-[#6B3F17]">Gambler's Fortune</h3>
+            <p className="text-xs text-[#6B5540]">Decide what happens to each drawn card. Events activate immediately; everything else is discarded for now.</p>
             {state.pendingChoice.cards.map((cardId, i) => {
               const card = state.catalog.cards[cardId];
               return (
-                <div key={i} className="border-2 border-[hsl(var(--theme-muted-border-1))] rounded-lg p-2 bg-[hsl(var(--theme-card-background-3))]">
-                  <div className="font-serif font-bold text-black text-sm">{card ? card.name : cardId}</div>
-                  <div className="text-[11px] text-black/70 mt-0.5">{card ? card.text : ""}</div>
+                <div key={i} className="rounded border-2 border-[#C9B385] bg-[#E7D8B4] p-2">
+                  <div className="font-serif font-bold text-[#332820] text-sm">{card ? card.name : cardId}</div>
+                  <div className="text-[11px] text-[#6B5540] mt-0.5">{card ? card.text : ""}</div>
                   <div className="flex gap-2 mt-2">
-                    <Button size="sm" disabled={busy} onClick={() => act({ type: "chooseDrawnCard", playerId: state.pendingChoice.playerId, cardId, choice: "activate" })}>
+                    <Button size="sm" className={`${MED_BTN} ${MED_BTN_ON}`} disabled={busy} onClick={() => act({ type: "chooseDrawnCard", playerId: state.pendingChoice.playerId, cardId, choice: "activate" })}>
                       Activate
                     </Button>
-                    <Button size="sm" variant="outline" disabled={busy} onClick={() => act({ type: "chooseDrawnCard", playerId: state.pendingChoice.playerId, cardId, choice: "discard" })}>
+                    <Button size="sm" variant="outline" className={MED_BTN} disabled={busy} onClick={() => act({ type: "chooseDrawnCard", playerId: state.pendingChoice.playerId, cardId, choice: "discard" })}>
                       Discard
                     </Button>
                   </div>
@@ -1464,16 +1472,16 @@ export default function GamePage() {
       {/* generic pending choice (buff picks, zone picks, event cancels) */}
       {state.pendingChoice && state.pendingChoice.type === "options" && myChoice && !revealAssign && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-[hsl(var(--theme-card-background-2))] rounded-xl border-4 border-[hsl(var(--theme-border-border-2))] p-4 max-w-md w-full space-y-3 shadow-2xl">
-            <h3 className="font-serif font-black text-lg text-black">Choose</h3>
-            <p className="text-sm font-semibold text-black/80">{state.pendingChoice.prompt}</p>
+          <div className={PARCH + " w-full max-w-md space-y-3 p-4"}>
+            <h3 className="font-pixel-display text-base font-bold uppercase tracking-wide text-[#6B3F17]">Choose</h3>
+            <p className="text-sm font-semibold text-[#332820]">{state.pendingChoice.prompt}</p>
             <div className={"grid max-h-[60vh] gap-2 overflow-y-auto " + (state.pendingChoice.options.some((o) => o.description) ? "grid-cols-1" : "grid-cols-2")}>
               {state.pendingChoice.options.map((opt) => (
                 <Button
                   key={opt.key}
                   disabled={busy}
                   onClick={() => act({ type: "chooseOption", playerId: state.pendingChoice.playerId, choiceKey: opt.key })}
-                  className="h-auto whitespace-normal justify-start flex-col items-start gap-0.5 py-2 text-left"
+                  className={"h-auto whitespace-normal justify-start flex-col items-start gap-0.5 py-2 text-left " + MED_BTN}
                 >
                   <span className="font-semibold">{opt.label}</span>
                   {opt.description && <span className="text-[11px] font-normal opacity-80">{opt.description}</span>}
@@ -1487,20 +1495,20 @@ export default function GamePage() {
       {/* event announcement — a change to the whole board nobody should miss */}
       {state.announcement && dismissedAnn !== state.announcement.id && (
         <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
-          <div className="bg-[hsl(var(--theme-card-background-2))] rounded-xl border-4 border-[hsl(var(--theme-border-border-2))] p-5 max-w-md w-full space-y-3 shadow-2xl text-center">
-            <h3 className="font-serif font-black text-xl text-black">{state.announcement.title}</h3>
-            <p className="text-xs text-black/70">{state.announcement.text}</p>
+          <div className={PARCH + " w-full max-w-md space-y-3 p-5 text-center"}>
+            <h3 className="font-pixel-display text-xl font-bold uppercase tracking-wide text-[#6B3F17]">{state.announcement.title}</h3>
+            <p className="text-xs text-[#6B5540]">{state.announcement.text}</p>
             <div className="space-y-2">
               {(state.announcement.rows || []).map((r, i) => (
-                <div key={i} className="flex items-center justify-between gap-2 bg-[hsl(var(--theme-card-background-3))] border-2 border-[hsl(var(--theme-muted-border-1))] rounded-lg px-3 py-2">
-                  <span className="font-serif font-bold text-sm text-black text-left">{r.name}</span>
-                  <span className="text-xs font-bold text-black/80">
-                    {r.from} <span className="text-[hsl(var(--theme-muted-text-1))]">→</span> <span className="text-[hsl(var(--theme-destructive-text-1))]">{r.to}</span>
+                <div key={i} className="flex items-center justify-between gap-2 rounded border-2 border-[#C9B385] bg-[#E7D8B4] px-3 py-2">
+                  <span className="font-serif font-bold text-sm text-[#332820] text-left">{r.name}</span>
+                  <span className="text-xs font-bold text-[#332820]">
+                    {r.from} <span className="text-[#8A7A63]">→</span> <span className="text-[#8E2A22]">{r.to}</span>
                   </span>
                 </div>
               ))}
             </div>
-            <Button onClick={() => setDismissedAnn(state.announcement.id)}>Got it</Button>
+            <Button className={`${MED_BTN} ${MED_BTN_ON}`} onClick={() => setDismissedAnn(state.announcement.id)}>Got it</Button>
           </div>
         </div>
       )}
@@ -1563,7 +1571,7 @@ export default function GamePage() {
           offsetRight={sideColumn ? 0 : 352}
           onClose={() => setShowLog(false)}
         >
-          <CombatLog state={state} />
+          <CombatLog state={state} embedded />
         </SideOverlay>
       )}
       {showCards && state.phase !== "draft" && <CardsOverlay state={state} onClose={() => setShowCards(false)} />}
@@ -1574,27 +1582,27 @@ export default function GamePage() {
       {/* victory */}
       {state.phase === "finished" && (
         <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-2xl border-4 border-[hsl(var(--theme-border-border-2))] p-8 text-center space-y-4 max-w-sm shadow-2xl">
-            <Trophy className="w-12 h-12 mx-auto text-yellow-500" />
-            <h2 className="font-serif font-black text-2xl">{winner ? `${winner.name} wins!` : "No survivors — the game ends."}</h2>
-            <p className="text-sm text-muted-foreground">Last team standing on the battlefield.</p>
+          <div className="max-w-sm space-y-4 rounded-lg border-2 border-[#C89B3C] bg-[#F1E4C6] p-8 text-center text-[#332820] shadow-[inset_0_0_0_2px_#C9B385,0_8px_0_#0a0806,0_20px_50px_rgba(0,0,0,.6)]">
+            <Trophy className="mx-auto h-12 w-12 text-[#B8862E]" />
+            <h2 className="font-pixel-display text-xl font-bold uppercase tracking-wide text-[#6B3F17]">{winner ? `${winner.name} wins!` : "No survivors — the game ends."}</h2>
+            <p className="text-sm text-[#6B5540]">Last team standing on the battlefield.</p>
             {online && state.rematch && state.rematch.discontinued ? (
-              <p className="text-sm font-semibold text-red-700">
+              <p className="text-sm font-semibold text-[#8E2A22]">
                 {state.rematch.declinedBy ? `${state.rematch.declinedBy} declined` : "Someone declined"} — the rematch was discontinued.
               </p>
             ) : null}
             <div className="flex flex-col gap-2">
-              <Button variant="outline" onClick={() => setShowStats(true)} className="w-full">
+              <Button variant="outline" onClick={() => setShowStats(true)} className={`w-full ${MED_BTN}`}>
                 Match Breakdown
               </Button>
               {online && !(state.rematch && state.rematch.discontinued) && (
-                <Button onClick={playAgain} disabled={rematchBusy} className="w-full bg-[hsl(var(--theme-primary-background-1))] hover:bg-[hsl(var(--theme-secondary-foreground-background-1))]">
+                <Button onClick={playAgain} disabled={rematchBusy} className={`w-full ${MED_BTN} ${MED_BTN_ON}`}>
                   Play Again — same players
                 </Button>
               )}
               <div className="flex gap-2 justify-center">
-                <Button variant="outline" onClick={() => navigate("/")}>Start a new game</Button>
-                <Button variant="outline" asChild>
+                <Button variant="outline" onClick={() => navigate("/")} className={MED_BTN}>Start a new game</Button>
+                <Button variant="outline" asChild className={MED_BTN}>
                   <Link to="/">Setup</Link>
                 </Button>
               </div>
@@ -1603,7 +1611,7 @@ export default function GamePage() {
                   type="button"
                   disabled={rematchBusy}
                   onClick={declineRematch}
-                  className="text-xs font-semibold text-muted-foreground underline-offset-2 hover:text-red-700 hover:underline"
+                  className="text-xs font-semibold text-[#6B5540] underline-offset-2 hover:text-[#8E2A22] hover:underline"
                 >
                   No thanks, don't rematch
                 </button>

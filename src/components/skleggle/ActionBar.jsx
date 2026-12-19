@@ -153,7 +153,7 @@ export default function ActionBar({ state, piece, busy, mode, onSetMode, onAct }
         );
       })}
       {def.id === "the_inspector" && (
-        <span className="text-[10px] text-muted-foreground basis-full">
+        <span className="basis-full text-[10px] text-[#6B5540]">
           {piece.flags && piece.flags.lastAttacked
             ? `Copycat will repeat: ${piece.flags.lastAttacked.name}'s tactical — the button aims it exactly like they do`
             : "Copycat: basic attack someone first — you'll repeat their tactical"}
@@ -184,7 +184,10 @@ function Btn({ active, onClick, icon: Icon, label, disabled }) {
       variant={active ? "default" : "secondary"}
       onClick={onClick}
       disabled={disabled}
-      className={cn("h-7 text-[11px] gap-1", active && "bg-[#3C5885]")}
+      className={cn(
+        "h-auto min-h-7 justify-start whitespace-normal border-2 border-[#C89B3C] bg-[#3A2C20] px-2 py-1 font-pixel-display text-[10px] font-bold uppercase tracking-wide text-[#F0E4C8] shadow-[inset_0_-2px_0_rgba(0,0,0,.45)] hover:bg-[#4E3A29] hover:text-white",
+        active && "border-[#E8C15A] bg-[#C89B3C] text-[#1D1611] hover:bg-[#E0B654] hover:text-[#1D1611]"
+      )}
     >
       <Icon className="w-3 h-3" />
       {label}
