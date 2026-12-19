@@ -102,7 +102,7 @@ export const SPRITE_ART = {
   bite_bite: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/a03974ae5_generated_b59e7437.png",
   blood_moon: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/9791a716b_generated_65024801.png",
   frost: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/c6f895abd_generated_db3c2aea.png",
-  henry: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/163ef6213_generated_7bc691c4.png",
+  henry: "https://base44.app/api/apps/6ad6abed5cb1965e4dbd5758/files/mp/public/6ad6abed5cb1965e4dbd5758/c5304cddc7211e100c4933cc5600686c_Henry.png",
   grigri: grigriSpriteUrl,
   irina: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/dc19f74eb_generated_73524a99.png",
   lord_of_extinction: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/528248000_generated_288ace09.png",
