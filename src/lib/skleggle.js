@@ -122,7 +122,7 @@ export const SPRITE_ART = {
   traitor_joe: "https://base44.app/api/apps/6ad6abed5cb1965e4dbd5758/files/mp/public/6ad6abed5cb1965e4dbd5758/f94c34ad51c94ae47396df45a8d31c1a_TraitorJoe.png",
   upgrade_master: "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/7ef1f8d2b_generated_b978df3a.png",
   uno: unoSpriteUrl,
-  architect: "https://base44.app/api/apps/6ad6abed5cb1965e4dbd5758/files/mp/public/6ad6abed5cb1965e4dbd5758/583b6800c124983ebe63d844d18b2eac_Architect.png"
+  architect: "https://base44.app/api/apps/6ad6abed5cb1965e4dbd5758/files/mp/public/6ad6abed5cb1965e4dbd5758/c96523155b12f3cd2efd79af4c59d3f8_Architect2.png"
 };
 
 // Irina rides her War Elephant while the elephant still has HP — the board and
