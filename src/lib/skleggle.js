@@ -142,6 +142,10 @@ export const LANTERN_ART =
 export const HEX_TOTEM_ART =
   "https://base44.app/api/apps/6ad6abed5cb1965e4dbd5758/files/mp/public/6ad6abed5cb1965e4dbd5758/c469488a237bf0513ec1850df69d7455_HexTotem.png";
 
+// Swift Arrow's campfire on the board
+export const CAMPFIRE_ART =
+  "https://base44.app/api/apps/6ad6abed5cb1965e4dbd5758/files/mp/public/6ad6abed5cb1965e4dbd5758/5845760587df52112b31328b6e5ad805_SwiftArrowCampfire.png";
+
 // Olaf's sprite while he sleeps after his ultimate
 export const OLAF_SLEEP_ART =
   "https://base44.app/api/apps/6ad6abed5cb1965e4dbd5758/files/mp/public/6ad6abed5cb1965e4dbd5758/cddb8311cee4b6583088aa9116b90c67_OlafSleeping.png";

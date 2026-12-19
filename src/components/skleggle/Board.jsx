@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Skull, Flame, Heart, Plus, Minus, Maximize, Wind } from "lucide-react";
-import { BOARD_W, BOARD_H, CELL, ZONE_COLORS, zoneAt, k, initials, statuses, losBlocked, heroDef, pieceArt, isSprite, FENRIR_WEREWOLF_ART, HEX_TOTEM_ART, LANTERN_ART, FLOWER_ART, OLAF_SLEEP_ART } from "@/lib/skleggle";
+import { BOARD_W, BOARD_H, CELL, ZONE_COLORS, zoneAt, k, initials, statuses, losBlocked, heroDef, pieceArt, isSprite, FENRIR_WEREWOLF_ART, HEX_TOTEM_ART, LANTERN_ART, FLOWER_ART, OLAF_SLEEP_ART, CAMPFIRE_ART } from "@/lib/skleggle";
 import AbilityBadges from "@/components/skleggle/AbilityBadges";
 import { Image } from "@/components/ui/image";
 import SpriteImage from "@/components/skleggle/SpriteImage";
@@ -475,42 +475,26 @@ export default function Board({ state, highlights, onCell, onHover, selectedId, 
             />
           ))}
           {/* totems, lanterns, flowers, campfires */}
-          {state.objects.filter((o) => ["totem", "lantern", "flower", "campfire"].includes(o.type)).map((o) => (
+          {state.objects.filter((o) => ["totem", "lantern", "flower", "campfire"].includes(o.type)).map((o) => {
+            const art = o.type === "totem" ? HEX_TOTEM_ART : o.type === "lantern" ? LANTERN_ART : o.type === "flower" ? FLOWER_ART : CAMPFIRE_ART;
+            const label = o.type === "totem" ? "Totem" : o.type === "lantern" ? "Lantern" : o.type === "flower" ? "Flower" : "Campfire";
+            return (
             <div
               key={o.id}
-              className="absolute pointer-events-none flex items-center justify-center rounded-sm"
+              className="absolute pointer-events-none flex items-center justify-center"
               style={{
                 left: o.x * CELL + 5,
                 top: o.y * CELL + 5,
                 width: CELL - 10,
                 height: CELL - 10,
-                background:
-                  o.type === "totem"
-                    ? "transparent"
-                    : o.type === "lantern"
-                      ? "transparent"
-                      : o.type === "flower"
-                        ? "transparent"
-                        : "radial-gradient(circle, #FDBA74, #DC2626)",
-                border: o.type === "totem" || o.type === "lantern" || o.type === "flower" ? "none" : "2px solid rgba(0,0,0,.45)",
-                boxShadow: o.type === "campfire" ? "0 0 10px rgba(251,146,60,.9)" : o.type === "totem" || o.type === "lantern" || o.type === "flower" ? "none" : "2px 2px 4px rgba(0,0,0,.3)",
-                borderRadius: o.type === "flower" ? 99 : 4,
-                fontSize: 10,
-                color: "hsl(var(--theme-primary-foreground-text-1))",
-                fontWeight: 800,
-                textShadow: "0 1px 2px #000"
+                borderRadius: o.type === "flower" ? 99 : 4
               }}
             >
-              {o.type === "totem" ? (
-                <SpriteImage src={HEX_TOTEM_ART} alt="Totem" trim className="h-full w-full object-contain" />
-              ) : o.type === "lantern" ? (
-                <SpriteImage src={LANTERN_ART} alt="Lantern" trim className="h-full w-full object-contain" />
-              ) : o.type === "flower" ? (
-                <SpriteImage src={FLOWER_ART} alt="Flower" trim className="h-full w-full object-contain" />
-              ) : "🔥"}
-              {o.type !== "campfire" && <span style={{ position: "absolute", bottom: -2, right: -4, background: "rgba(0,0,0,.65)", borderRadius: 4, padding: "0 2px", fontSize: 8 }}>{o.hp}</span>}
+              <SpriteImage src={art} alt={label} trim className="h-full w-full object-contain" />
+              {o.type !== "campfire" && <span style={{ position: "absolute", bottom: -2, right: -4, background: "rgba(0,0,0,.65)", color: "hsl(var(--theme-primary-foreground-text-1))", borderRadius: 4, padding: "0 2px", fontSize: 8, fontWeight: 800, textShadow: "0 1px 2px #000" }}>{o.hp}</span>}
             </div>
-          ))}
+            );
+          })}
           {/* Oakley's aura — a green circle reaching three spaces around him */}
           {pieces
             .filter((p) => p.kind === "hero" && p.defId === "oakley")
