@@ -146,7 +146,9 @@ export const SUMMON_ART = {
   sentry_2:
     "https://base44.app/api/apps/6ad6abed5cb1965e4dbd5758/files/mp/public/6ad6abed5cb1965e4dbd5758/1979e4d7739d2a3bc48684726cb21715_Sentry2.png",
   blizzard_buddy:
-    "https://base44.app/api/apps/6ad6abed5cb1965e4dbd5758/files/mp/public/6ad6abed5cb1965e4dbd5758/ea0dda4c5585d9f3202dc549359841af_FrostGolem.png"
+    "https://base44.app/api/apps/6ad6abed5cb1965e4dbd5758/files/mp/public/6ad6abed5cb1965e4dbd5758/ea0dda4c5585d9f3202dc549359841af_FrostGolem.png",
+  skeleton_pirate:
+    "https://base44.app/api/apps/6ad6abed5cb1965e4dbd5758/files/mp/public/6ad6abed5cb1965e4dbd5758/12710a070f1dcb07935e7792b298a4ef_SkeletonPirate.webp"
 };
 
 export const heroArt = (def) => (def ? SPRITE_ART[def.id] || def.art || null : null);
