@@ -5,7 +5,7 @@ import React, { useEffect, useState } from "react";
 // survive) and renders the sprite with real transparency on the board.
 const cache = new Map();
 
-function keyOut(src) {
+function keyOut(src, trim) {
   return new Promise((resolve, reject) => {
     const img = new window.Image();
     img.crossOrigin = "anonymous";
@@ -26,7 +26,11 @@ function keyOut(src) {
       // already transparent art needs no keying
       const cornerAlpha = corners.reduce((a, j) => a + px[j + 3], 0) / 4;
       if (cornerAlpha < 20) {
-        resolve(src);
+        if (!trim) {
+          resolve(src);
+          return;
+        }
+        resolve(trimmed(canvas, px, W, H));
         return;
       }
       const bg = [0, 1, 2].map((c) => corners.reduce((a, j) => a + px[j + c], 0) / 4);
@@ -58,32 +62,57 @@ function keyOut(src) {
         ys.push(y, y, y + 1, y - 1);
       }
       ctx.putImageData(data, 0, 0);
-      resolve(canvas.toDataURL("image/png"));
+      resolve(trim ? trimmed(canvas, px, W, H) : canvas.toDataURL("image/png"));
     };
     img.src = src;
   });
 }
 
-export default function SpriteImage({ src, alt = "", className, style }) {
-  const [resolved, setResolved] = useState(() => (src ? cache.get(src) : null));
+// crops the canvas down to the sprite's visible pixels, so art with wide empty
+// margins fills the same box as the rest of the roster
+function trimmed(canvas, px, W, H) {
+  let x0 = W;
+  let y0 = H;
+  let x1 = -1;
+  let y1 = -1;
+  for (let y = 0; y < H; y += 1) {
+    for (let x = 0; x < W; x += 1) {
+      if (px[(y * W + x) * 4 + 3] <= 8) continue;
+      if (x < x0) x0 = x;
+      if (x > x1) x1 = x;
+      if (y < y0) y0 = y;
+      if (y > y1) y1 = y;
+    }
+  }
+  if (x1 < x0) return canvas.toDataURL("image/png");
+  const out = document.createElement("canvas");
+  out.width = x1 - x0 + 1;
+  out.height = y1 - y0 + 1;
+  out.getContext("2d").drawImage(canvas, x0, y0, out.width, out.height, 0, 0, out.width, out.height);
+  return out.toDataURL("image/png");
+}
+
+export default function SpriteImage({ src, alt = "", className, style, trim = false }) {
+  const ck = src ? src + (trim ? "|trim" : "") : null;
+  const [resolved, setResolved] = useState(() => (ck ? cache.get(ck) : null));
 
   useEffect(() => {
     if (!src) return undefined;
-    if (cache.has(src)) {
-      setResolved(cache.get(src));
+    if (cache.has(ck)) {
+      setResolved(cache.get(ck));
       return undefined;
     }
     let alive = true;
-    keyOut(src)
+    keyOut(src, trim)
       .then((url) => {
-        cache.set(src, url);
+        cache.set(ck, url);
         if (alive) setResolved(url);
       })
       .catch(() => {});
     return () => {
       alive = false;
     };
-  }, [src]);
+  }, [src, ck, trim]);
 
   return <img src={resolved || src} alt={alt} className={className} style={style} loading="lazy" />;
 }

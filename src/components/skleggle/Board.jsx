@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Skull, Flame, Heart, Plus, Minus, Maximize, Wind } from "lucide-react";
-import { BOARD_W, BOARD_H, CELL, ZONE_COLORS, zoneAt, k, initials, statuses, losBlocked, heroDef, pieceArt, isSprite } from "@/lib/skleggle";
+import { BOARD_W, BOARD_H, CELL, ZONE_COLORS, zoneAt, k, initials, statuses, losBlocked, heroDef, pieceArt, isSprite, FENRIR_WEREWOLF_ART } from "@/lib/skleggle";
 import AbilityBadges from "@/components/skleggle/AbilityBadges";
 import { Image } from "@/components/ui/image";
 import SpriteImage from "@/components/skleggle/SpriteImage";
@@ -583,6 +583,7 @@ export default function Board({ state, highlights, onCell, onHover, selectedId, 
                 <SpriteImage
                   src={art}
                   alt={p.name}
+                  trim={art === FENRIR_WEREWOLF_ART}
                   className={cn("object-contain transition-all", p.underground && "opacity-50")}
                   style={{
                     width: CELL - 2,

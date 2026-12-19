@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { Heart, Footprints, Crosshair, Swords, Shield, Sparkles } from "lucide-react";
 import { Image } from "@/components/ui/image";
 import SpriteImage from "@/components/skleggle/SpriteImage";
-import { heroDef, pieceArt, isSprite, baLabel, initials, statuses, effRange, effMovement, effArmor, baValue, apLabel } from "@/lib/skleggle";
+import { heroDef, pieceArt, isSprite, baLabel, initials, statuses, effRange, effMovement, effArmor, baValue, apLabel, FENRIR_WEREWOLF_ART } from "@/lib/skleggle";
 import { cn } from "@/lib/utils";
 
 // Character card inspector: art window, stat bar, and ability text,
@@ -74,6 +74,7 @@ export default function HeroCard({ state, piece, compact }) {
               <SpriteImage
                 src={pieceArt(state, piece)}
                 alt={def.name}
+                trim={pieceArt(state, piece) === FENRIR_WEREWOLF_ART}
                 className="max-w-full max-h-full object-contain"
                 style={{ imageRendering: "pixelated" }}
               />
