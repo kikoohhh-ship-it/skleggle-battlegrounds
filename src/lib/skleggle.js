@@ -130,6 +130,10 @@ export const SPRITE_ART = {
 export const IRINA_ELEPHANT_ART =
   "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/b53413173_generated_2f4e59ea.png";
 
+// Oakley's summoned flowers on the board
+export const FLOWER_ART =
+  "https://base44.app/api/apps/6ad6abed5cb1965e4dbd5758/files/mp/public/6ad6abed5cb1965e4dbd5758/ec1262e9851add5ce9ba830403f42f24_OakleyFlower.png";
+
 // Lantern Keeper's tactical lantern on the board
 export const LANTERN_ART =
   "https://base44.app/api/apps/6ad6abed5cb1965e4dbd5758/files/mp/public/6ad6abed5cb1965e4dbd5758/d8a1fd5387bcaecda7fc242535cc9426_LanternKeeperLantern.webp";
