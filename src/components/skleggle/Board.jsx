@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Skull, Flame, Heart, Plus, Minus, Maximize, Wind } from "lucide-react";
-import { BOARD_W, BOARD_H, CELL, ZONE_COLORS, zoneAt, k, initials, statuses, losBlocked, heroDef, pieceArt, isSprite, FENRIR_WEREWOLF_ART, HEX_TOTEM_ART } from "@/lib/skleggle";
+import { BOARD_W, BOARD_H, CELL, ZONE_COLORS, zoneAt, k, initials, statuses, losBlocked, heroDef, pieceArt, isSprite, FENRIR_WEREWOLF_ART, HEX_TOTEM_ART, LANTERN_ART } from "@/lib/skleggle";
 import AbilityBadges from "@/components/skleggle/AbilityBadges";
 import { Image } from "@/components/ui/image";
 import SpriteImage from "@/components/skleggle/SpriteImage";
@@ -468,8 +468,9 @@ export default function Board({ state, highlights, onCell, onHover, selectedId, 
                 top: o.y * CELL + CELL / 2 - (5 * CELL) / 2,
                 width: 5 * CELL,
                 height: 5 * CELL,
-                border: "2px dashed rgba(245,158,11,.7)",
-                background: "rgba(245,158,11,.06)"
+                border: "2px solid #FACC15",
+                background: "rgba(250,204,21,.10)",
+                boxShadow: "0 0 10px rgba(250,204,21,.8)"
               }}
             />
           ))}
@@ -487,12 +488,12 @@ export default function Board({ state, highlights, onCell, onHover, selectedId, 
                   o.type === "totem"
                     ? "transparent"
                     : o.type === "lantern"
-                      ? "radial-gradient(circle, #FDE68A, #F59E0B)"
+                      ? "transparent"
                       : o.type === "flower"
                         ? "radial-gradient(circle, #86EFAC, #16A34A)"
                         : "radial-gradient(circle, #FDBA74, #DC2626)",
-                border: o.type === "totem" ? "none" : "2px solid rgba(0,0,0,.45)",
-                boxShadow: o.type === "campfire" || o.type === "lantern" ? "0 0 10px rgba(251,146,60,.9)" : o.type === "totem" ? "none" : "2px 2px 4px rgba(0,0,0,.3)",
+                border: o.type === "totem" || o.type === "lantern" ? "none" : "2px solid rgba(0,0,0,.45)",
+                boxShadow: o.type === "campfire" ? "0 0 10px rgba(251,146,60,.9)" : o.type === "totem" || o.type === "lantern" ? "none" : "2px 2px 4px rgba(0,0,0,.3)",
                 borderRadius: o.type === "flower" ? 99 : 4,
                 fontSize: 10,
                 color: "hsl(var(--theme-primary-foreground-text-1))",
@@ -502,7 +503,9 @@ export default function Board({ state, highlights, onCell, onHover, selectedId, 
             >
               {o.type === "totem" ? (
                 <SpriteImage src={HEX_TOTEM_ART} alt="Totem" trim className="h-full w-full object-contain" />
-              ) : o.type === "lantern" ? "◎" : o.type === "flower" ? "✿" : "🔥"}
+              ) : o.type === "lantern" ? (
+                <SpriteImage src={LANTERN_ART} alt="Lantern" trim className="h-full w-full object-contain" />
+              ) : o.type === "flower" ? "✿" : "🔥"}
               {o.type !== "campfire" && <span style={{ position: "absolute", bottom: -2, right: -4, background: "rgba(0,0,0,.65)", borderRadius: 4, padding: "0 2px", fontSize: 8 }}>{o.hp}</span>}
             </div>
           ))}
