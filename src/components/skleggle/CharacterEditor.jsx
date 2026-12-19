@@ -136,14 +136,14 @@ export default function CharacterEditor({ token }) {
     <div className="space-y-4">
       <div className="flex items-center gap-3 flex-wrap">
         <div className="relative max-w-sm flex-1">
-          <Search className="w-4 h-4 absolute left-2 top-2.5 text-muted-foreground" />
-          <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search a character…" className="pl-8" />
+          <Search className="w-4 h-4 absolute left-2 top-2.5 text-[#B9A98C]" />
+          <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search a character…" className="pl-8 border-2 border-[#5A4630] bg-[#1D1611] text-[#F0E4C8] placeholder:text-[#8a7a63]" />
         </div>
-        <span className="text-xs text-muted-foreground">Saved values apply to every new game.</span>
+        <span className="text-xs text-[#B9A98C]">Saved values apply to every new game.</span>
       </div>
 
       {loading ? (
-        <p className="text-muted-foreground text-sm">Loading the roster…</p>
+        <p className="text-[#B9A98C] text-sm">Loading the roster…</p>
       ) : (
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
           {shown.map((hero) => (

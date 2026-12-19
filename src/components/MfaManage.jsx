@@ -112,7 +112,7 @@ function Disable({ session, method, onDone, onBack }) {
 
   return (
     <div className="space-y-4">
-      <h2 className="text-lg font-semibold text-center">
+      <h2 className="font-pixel-display text-lg font-bold uppercase tracking-wide text-[#E8C15A] text-center">
         {method === "totp" ? "Enter a code from your authenticator app" : "Verify with a code sent to your phone"}
       </h2>
       <MfaNotice error={error} signInPath="/mfa" />

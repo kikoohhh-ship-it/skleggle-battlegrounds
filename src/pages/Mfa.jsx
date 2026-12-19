@@ -39,8 +39,8 @@ export default function Mfa() {
 
   if (resuming) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
+      <div className="min-h-screen flex items-center justify-center">
+        <Loader2 className="w-8 h-8 animate-spin text-[#E8C15A]" />
       </div>
     );
   }
@@ -85,13 +85,13 @@ function ConfirmIdentity({ returnTo, onChallenge, initialError }) {
       {options && (
         <div className="space-y-4">
           {providers.map((provider) => (
-            <Button key={provider.id} variant="outline" className="w-full h-12 text-sm font-medium" onClick={() => withProvider(provider.id)}>
+            <Button key={provider.id} variant="outline" className="w-full h-12 rounded-none border-2 border-[#C89B3C] bg-[#3A2C20] font-pixel-display text-[11px] font-bold uppercase tracking-wide text-[#F0E4C8] hover:bg-[#4E3A29] hover:text-white" onClick={() => withProvider(provider.id)}>
               {provider.id === "google" && <GoogleIcon className="w-5 h-5 mr-2" />}
               Continue with {provider.name}
             </Button>
           ))}
           {(options.enable_sso_login || options.use_workspace_sso) && (
-            <Button variant="outline" className="w-full h-12 text-sm font-medium" onClick={() => withProvider("sso")}>
+            <Button variant="outline" className="w-full h-12 rounded-none border-2 border-[#C89B3C] bg-[#3A2C20] font-pixel-display text-[11px] font-bold uppercase tracking-wide text-[#F0E4C8] hover:bg-[#4E3A29] hover:text-white" onClick={() => withProvider("sso")}>
               Continue with SSO
             </Button>
           )}
@@ -102,7 +102,7 @@ function ConfirmIdentity({ returnTo, onChallenge, initialError }) {
                 <div className="relative">
                   <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" aria-hidden="true" />
                   <Input id="mfa-email" type="email" autoComplete="email" placeholder="you@example.com" value={email}
-                    onChange={(e) => setEmail(e.target.value)} className="pl-10 h-12" required />
+                    onChange={(e) => setEmail(e.target.value)} className="pl-10 h-12 border-2 border-[#5A4630] bg-[#1D1611] text-[#F0E4C8] placeholder:text-[#8a7a63]" required />
                 </div>
               </div>
               <div className="space-y-2">
@@ -110,10 +110,10 @@ function ConfirmIdentity({ returnTo, onChallenge, initialError }) {
                 <div className="relative">
                   <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" aria-hidden="true" />
                   <Input id="mfa-password" type="password" autoComplete="current-password" placeholder="••••••••" value={password}
-                    onChange={(e) => setPassword(e.target.value)} className="pl-10 h-12" required />
+                    onChange={(e) => setPassword(e.target.value)} className="pl-10 h-12 border-2 border-[#5A4630] bg-[#1D1611] text-[#F0E4C8] placeholder:text-[#8a7a63]" required />
                 </div>
               </div>
-              <Button type="submit" className="w-full h-12 font-medium" disabled={busy}>
+              <Button type="submit" className="w-full h-12 rounded-none border-2 border-[#E8C15A] bg-[#C89B3C] font-pixel-display text-xs font-bold uppercase tracking-wide text-[#1D1611] hover:bg-[#E0B654]" disabled={busy}>
                 {busy && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
                 Continue
               </Button>

@@ -117,8 +117,8 @@ export default function DeckEditor({ token }) {
     <div className="space-y-4">
       <div className="flex items-center gap-2 flex-wrap">
         <div className="relative max-w-sm flex-1">
-          <Search className="w-4 h-4 absolute left-2 top-2.5 text-muted-foreground" />
-          <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search a card…" className="pl-8" />
+          <Search className="w-4 h-4 absolute left-2 top-2.5 text-[#B9A98C]" />
+          <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search a card…" className="pl-8 border-2 border-[#5A4630] bg-[#1D1611] text-[#F0E4C8] placeholder:text-[#8a7a63]" />
         </div>
         <div className="flex gap-1">
           {FILTERS.map((f) => (
@@ -126,15 +126,17 @@ export default function DeckEditor({ token }) {
               key={f.key}
               onClick={() => setFilter(f.key)}
               className={
-                "text-xs font-bold px-2.5 py-1.5 rounded-md border " +
-                (filter === f.key ? "bg-[#8B4513] text-white border-[#8B4513]" : "border-border hover:border-[#8B4513] text-foreground")
+                "px-2.5 py-1.5 font-pixel-display text-[10px] font-bold uppercase tracking-wide rounded-none border-2 transition-colors " +
+                (filter === f.key
+                  ? "border-[#E8C15A] bg-[#C89B3C] text-[#1D1611]"
+                  : "border-[#C89B3C] bg-[#3A2C20] text-[#F0E4C8] hover:bg-[#4E3A29] hover:text-white")
               }
             >
               {f.label}
             </button>
           ))}
         </div>
-        <span className="text-xs text-muted-foreground ml-auto">
+        <span className="text-xs text-[#B9A98C] ml-auto">
           {included} of {cards.length} cards in the deck
         </span>
       </div>
@@ -169,7 +171,7 @@ export default function DeckEditor({ token }) {
       )}
 
       {loading ? (
-        <p className="text-muted-foreground text-sm">Loading the deck…</p>
+        <p className="text-[#B9A98C] text-sm">Loading the deck…</p>
       ) : (
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
           {shown.map((card) => (

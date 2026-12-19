@@ -2,9 +2,10 @@ import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useToast } from "@/components/ui/use-toast";
 import { Button } from "@/components/ui/button";
-import { Dices, Plus, Trash2, Home as HomeIcon, ArrowLeft, Building2 } from "lucide-react";
+import { Dices, Plus, Trash2, Home as HomeIcon, ArrowLeft } from "lucide-react";
 import { skCreateGame, TEAM_COLORS } from "@/lib/skleggle";
 import { useAuth } from "@/lib/AuthContext";
+import { MED_PAGE, MED_PANEL, MED_BTN, MED_BTN_ON, MED_INPUT, MED_TITLE } from "@/lib/medieval";
 
 export default function HotseatPage() {
   const navigate = useNavigate();
@@ -46,56 +47,58 @@ export default function HotseatPage() {
   };
 
   return (
-    <div className="max-w-5xl mx-auto p-4 lg:p-8 space-y-6">
+    <div className={`${MED_PAGE} max-w-5xl mx-auto p-4 lg:p-8 space-y-6`}>
       <div className="flex items-center gap-3">
-        <Link to="/play" className="text-muted-foreground hover:text-foreground">
+        <Link to="/play" className="text-[#B9A98C] hover:text-[#E8C15A]">
           <ArrowLeft className="w-5 h-5" />
         </Link>
-        <h1 className="font-serif font-black text-2xl text-[hsl(var(--theme-primary-text-1))]">Play on this device</h1>
+        <h1 className={`${MED_TITLE} text-base sm:text-lg`}>PLAY ON THIS DEVICE</h1>
       </div>
 
       <section className="grid lg:grid-cols-2 gap-6">
         <div className="space-y-4">
-          <div className="border border-border bg-card space-y-3 rounded-xl py-4 px-4">
-            <h2 className="font-serif font-bold text-lg flex items-center gap-2"><Dices className="w-5 h-5" /> 1 · Teams</h2>
+          <div className={`${MED_PANEL} space-y-3 rounded-lg py-4 px-4`}>
+            <h2 className="font-pixel-display font-bold uppercase tracking-wide text-lg text-[#E8C15A] flex items-center gap-2">
+              <Dices className="w-5 h-5" /> 1 · Teams
+            </h2>
             {players.map((pl, i) =>
             <div key={i} className="flex items-center gap-2">
                 <input
-                className="flex-1 h-9 rounded-md border border-input bg-background px-3 text-sm"
+                className={`flex-1 h-9 rounded-none border-2 px-3 text-sm ${MED_INPUT}`}
                 value={pl.name}
                 onChange={(e) => setPlayers(players.map((p, j) => j === i ? { ...p, name: e.target.value } : p))}
                 placeholder={"Player " + (i + 1)} />
-              
+
                 <div className="flex gap-1">
                   {TEAM_COLORS.map((c) =>
                 <button
                   key={c.hex}
                   title={c.name}
                   onClick={() => setPlayers(players.map((p, j) => j === i ? { ...p, color: c.hex } : p))}
-                  className={"w-6 h-6 rounded-full border-2 " + (pl.color === c.hex ? "border-black scale-110" : "border-transparent")}
+                  className={"w-6 h-6 rounded-full border-2 " + (pl.color === c.hex ? "border-[#E8C15A] scale-110" : "border-transparent")}
                   style={{ background: c.hex }} />
 
                 )}
                 </div>
                 {players.length > 2 &&
-              <button onClick={() => setPlayers(players.filter((_, j) => j !== i))} className="text-muted-foreground hover:text-destructive">
+              <button onClick={() => setPlayers(players.filter((_, j) => j !== i))} className="text-[#B9A98C] hover:text-[#E8A08A]">
                     <Trash2 className="w-4 h-4" />
                   </button>
               }
               </div>
             )}
             {players.length < 8 &&
-            <Button variant="outline" size="sm" onClick={() => setPlayers([...players, { name: "Player " + (players.length + 1), color: TEAM_COLORS[players.length % TEAM_COLORS.length].hex }])}>
+            <Button variant="outline" size="sm" className={MED_BTN} onClick={() => setPlayers([...players, { name: "Player " + (players.length + 1), color: TEAM_COLORS[players.length % TEAM_COLORS.length].hex }])}>
                 <Plus className="w-4 h-4 mr-1" /> Add player
               </Button>
             }
             {user && (
-              <label className="block text-xs font-semibold text-muted-foreground">
+              <label className="block text-xs font-semibold text-[#B9A98C]">
                 Which team is yours?
                 <select
                   value={mySeat}
                   onChange={(e) => setMySeat(Number(e.target.value))}
-                  className="mt-1 w-full h-9 border border-input rounded-md bg-background px-2 text-sm text-foreground"
+                  className={`mt-1 w-full h-9 rounded-none border-2 px-2 text-sm ${MED_INPUT}`}
                 >
                   <option value={-1}>Not playing — none of these teams</option>
                   {players.map((p, i) => (
@@ -106,34 +109,19 @@ export default function HotseatPage() {
                 </select>
               </label>
             )}
-            <p className="text-xs text-muted-foreground">Everyone passes the device between turns. 2 to 8 teams.</p>
+            <p className="text-xs text-[#B9A98C]">Everyone passes the device between turns. 2 to 8 teams.</p>
           </div>
 
-          <div className="rounded-xl border border-border bg-card p-4 space-y-3">
-            <h2 className="font-serif font-bold text-lg flex items-center gap-2"><HomeIcon className="w-5 h-5" /> 2 · Start the game</h2>
-            <p className="text-xs text-muted-foreground">Every turn begins with 2 cards drawn automatically.</p>
-            <Button onClick={create} disabled={busy} className="w-full font-bold text-base h-11 bg-[hsl(var(--theme-primary-background-1))] hover:bg-[hsl(var(--theme-secondary-foreground-background-1))]">
+          <div className={`${MED_PANEL} p-4 space-y-3`}>
+            <h2 className="font-pixel-display font-bold uppercase tracking-wide text-lg text-[#E8C15A] flex items-center gap-2">
+              <HomeIcon className="w-5 h-5" /> 2 · Start the game
+            </h2>
+            <p className="text-xs text-[#B9A98C]">Every turn begins with 2 cards drawn automatically.</p>
+            <Button onClick={create} disabled={busy} className={`${MED_BTN} ${MED_BTN_ON} w-full h-11`}>
               {busy ? "Setting up…" : "Create the game →"}
             </Button>
           </div>
         </div>
-
-        
-
-
-
-
-
-
-
-
-
-
-
-
-
-        
       </section>
     </div>);
-
 }

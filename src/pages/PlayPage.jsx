@@ -7,6 +7,7 @@ import { skCreateLobby, skJoinLobby } from "@/lib/skleggle";
 import { rememberSeat } from "@/lib/online";
 import MyGames from "@/components/skleggle/MyGames";
 import { useAuth } from "@/lib/AuthContext";
+import { MED_PAGE, MED_PANEL, MED_BTN, MED_BTN_ON, MED_INPUT, MED_TITLE, MED_LINK } from "@/lib/medieval";
 
 export default function PlayPage() {
   const navigate = useNavigate();
@@ -72,23 +73,23 @@ export default function PlayPage() {
   };
 
   return (
-    <div className="max-w-3xl mx-auto p-4 lg:p-8 space-y-6">
+    <div className={`${MED_PAGE} mx-auto max-w-3xl p-4 lg:p-8 space-y-6`}>
       <div className="flex items-center gap-3">
-        <Link to="/" className="text-muted-foreground hover:text-foreground">
+        <Link to="/" className="text-[#B9A98C] hover:text-[#E8C15A]">
           <ArrowLeft className="w-5 h-5" />
         </Link>
-        <h1 className="font-serif font-black text-2xl text-[hsl(var(--theme-primary-text-1))]">Play a game</h1>
+        <h1 className={`${MED_TITLE} text-base sm:text-lg`}>PLAY A GAME</h1>
       </div>
 
       {user ? (
-        <p className="rounded-lg border border-border bg-card px-3 py-2 text-xs text-muted-foreground">
-          Signed in as <b className="text-foreground">{user.full_name || user.email}</b> — games you host or join are
+        <p className={`${MED_PANEL} px-3 py-2 text-xs text-[#B9A98C]`}>
+          Signed in as <b className="text-[#F0E4C8]">{user.full_name || user.email}</b> — games you host or join are
           saved to your profile.
         </p>
       ) : (
-        <p className="rounded-lg border border-dashed border-border px-3 py-2 text-xs text-muted-foreground">
+        <p className="rounded-lg border-2 border-dashed border-[#5A4630] px-3 py-2 text-xs text-[#B9A98C]">
           Playing as a guest.{" "}
-          <Link to="/login?returnTo=%2Fplay" className="font-bold text-[hsl(var(--theme-primary-text-1))]">
+          <Link to="/login?returnTo=%2Fplay" className={MED_LINK}>
             Sign in
           </Link>{" "}
           to keep your wins and placements.
@@ -99,32 +100,36 @@ export default function PlayPage() {
         <button
           onClick={() => setTab("host")}
           className={
-            "rounded-xl border-2 p-5 text-left transition-colors " +
-            (tab === "host" ? "border-[#8B4513] bg-[#8B4513]/5" : "border-border bg-card hover:border-[#8B4513]/60")
+            "rounded-lg border-2 p-5 text-left transition-colors " +
+            (tab === "host"
+              ? "border-[#E8C15A] bg-[#3A2C20] shadow-[inset_0_0_0_2px_#C89B3C,0_3px_0_#0a0806]"
+              : "border-[#5A4630] bg-[#241B15] hover:border-[#C89B3C]")
           }
         >
-          <Crown className="w-7 h-7 text-[hsl(var(--theme-primary-text-1))] mb-2" />
-          <div className="font-serif font-bold text-lg">Host a game</div>
-          <div className="text-sm text-muted-foreground">Create a lobby and share its code</div>
+          <Crown className="w-7 h-7 text-[#E8C15A] mb-2" />
+          <div className="font-pixel-display font-bold uppercase tracking-wide text-lg text-[#E8C15A]">Host a game</div>
+          <div className="text-sm text-[#B9A98C]">Create a lobby and share its code</div>
         </button>
         <button
           onClick={() => setTab("join")}
           className={
-            "rounded-xl border-2 p-5 text-left transition-colors " +
-            (tab === "join" ? "border-[#3C5885] bg-[#3C5885]/5" : "border-border bg-card hover:border-[#3C5885]/60")
+            "rounded-lg border-2 p-5 text-left transition-colors " +
+            (tab === "join"
+              ? "border-[#E8C15A] bg-[#3A2C20] shadow-[inset_0_0_0_2px_#C89B3C,0_3px_0_#0a0806]"
+              : "border-[#5A4630] bg-[#241B15] hover:border-[#C89B3C]")
           }
         >
-          <LogIn className="w-7 h-7 text-[hsl(var(--theme-secondary-text-1))] mb-2" />
-          <div className="font-serif font-bold text-lg">Join a game</div>
-          <div className="text-sm text-muted-foreground">Enter the code from the host</div>
+          <LogIn className="w-7 h-7 text-[#E8C15A] mb-2" />
+          <div className="font-pixel-display font-bold uppercase tracking-wide text-lg text-[#E8C15A]">Join a game</div>
+          <div className="text-sm text-[#B9A98C]">Enter the code from the host</div>
         </button>
       </div>
 
       {tab === "host" && (
-        <div className="rounded-xl border border-border bg-card p-4 space-y-3">
+        <div className={`${MED_PANEL} p-4 space-y-3`}>
           <label className="text-sm font-semibold block">Your name</label>
           <input
-            className="w-full h-10 rounded-md border border-input bg-background px-3 text-sm"
+            className={`w-full h-10 rounded-none border-2 px-3 text-sm ${MED_INPUT}`}
             value={hostName}
             onChange={(e) => setHostName(e.target.value)}
             placeholder="Your team name"
@@ -136,26 +141,26 @@ export default function PlayPage() {
               <select
                 value={teams}
                 onChange={(e) => setTeams(Number(e.target.value))}
-                className="mt-1 w-full h-10 border border-input rounded-md bg-background px-2 text-sm"
+                className={`mt-1 w-full h-10 rounded-none border-2 px-2 text-sm ${MED_INPUT}`}
               >
                 {[2, 3, 4, 5, 6, 7, 8].map((n) => (
                   <option key={n} value={n}>{n} teams</option>
                 ))}
               </select>
             </label>
-            <p className="text-xs text-muted-foreground">Every turn begins with 2 cards drawn automatically.</p>
+            <p className="text-xs text-[#B9A98C]">Every turn begins with 2 cards drawn automatically.</p>
           </div>
-          <Button onClick={host} disabled={busy} className="w-full h-11 font-bold bg-[hsl(var(--theme-primary-background-1))] hover:bg-[hsl(var(--theme-secondary-foreground-background-1))]">
+          <Button onClick={host} disabled={busy} className={`${MED_BTN} ${MED_BTN_ON} w-full h-11`}>
             {busy ? "Creating lobby…" : "Create lobby →"}
           </Button>
         </div>
       )}
 
       {tab === "join" && (
-        <div className="rounded-xl border border-border bg-card p-4 space-y-3">
+        <div className={`${MED_PANEL} p-4 space-y-3`}>
           <label className="text-sm font-semibold block">Lobby code</label>
           <input
-            className="w-full h-12 rounded-md border-2 border-input bg-background px-3 text-xl font-mono font-black tracking-[0.3em] uppercase text-center"
+            className={`w-full h-12 rounded-none border-2 px-3 text-xl font-mono font-black tracking-[0.3em] uppercase text-center ${MED_INPUT}`}
             value={joinCode}
             onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
             placeholder="ABCDE"
@@ -163,13 +168,13 @@ export default function PlayPage() {
           />
           <label className="text-sm font-semibold block">Your name</label>
           <input
-            className="w-full h-10 rounded-md border border-input bg-background px-3 text-sm"
+            className={`w-full h-10 rounded-none border-2 px-3 text-sm ${MED_INPUT}`}
             value={joinName}
             onChange={(e) => setJoinName(e.target.value)}
             placeholder="Your team name"
             maxLength={24}
           />
-          <Button onClick={join} disabled={busy} className="w-full h-11 font-bold bg-[hsl(var(--theme-secondary-background-2))] hover:bg-[hsl(var(--theme-primary-background-2))]">
+          <Button onClick={join} disabled={busy} className={`${MED_BTN} w-full h-11`}>
             {busy ? "Joining…" : "Join lobby →"}
           </Button>
         </div>
@@ -179,11 +184,11 @@ export default function PlayPage() {
 
       <Link
         to="/hotseat"
-        className="flex items-center gap-2 rounded-xl border border-dashed border-border p-4 text-sm hover:border-[hsl(var(--theme-primary-border-1))] hover:bg-[#8B4513]/5"
+        className="flex items-center gap-2 rounded-lg border-2 border-dashed border-[#5A4630] p-4 text-sm hover:border-[#C89B3C] hover:bg-[#2E241C]"
       >
-        <Smartphone className="w-5 h-5 text-[hsl(var(--theme-primary-text-1))]" />
-        <span className="font-semibold">Play on this device</span>
-        <span className="text-muted-foreground">— hotseat, pass the device between players</span>
+        <Smartphone className="w-5 h-5 text-[#E8C15A]" />
+        <span className="font-semibold text-[#F0E4C8]">Play on this device</span>
+        <span className="text-[#B9A98C]">— hotseat, pass the device between players</span>
       </Link>
     </div>
   );

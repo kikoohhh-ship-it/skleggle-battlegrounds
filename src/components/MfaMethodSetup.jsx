@@ -115,7 +115,7 @@ export default function MfaMethodSetup({ session, method, onDone, onBack, signIn
   if (method === "totp" && step === "start") {
     return (
       <div className="space-y-4">
-        <h2 className="text-lg font-semibold text-center">Set up your authenticator app</h2>
+        <h2 className="font-pixel-display text-lg font-bold uppercase tracking-wide text-[#E8C15A] text-center">Set up your authenticator app</h2>
         <MfaNotice error={error} signInPath={signInPath} />
         {!setup && !error && <Loader2 className="mx-auto w-6 h-6 animate-spin text-muted-foreground" />}
         {setup && (isTouchDevice() ? (
@@ -150,7 +150,7 @@ export default function MfaMethodSetup({ session, method, onDone, onBack, signIn
     const phoneError = fieldError ?? (error && !error.mustSignInAgain ? error.message : null);
     return (
       <div className="space-y-4">
-        <h2 className="text-lg font-semibold text-center">Enter your phone number</h2>
+        <h2 className="font-pixel-display text-lg font-bold uppercase tracking-wide text-[#E8C15A] text-center">Enter your phone number</h2>
         <p className="text-sm text-muted-foreground text-center">A verification code will be sent to this number to confirm it's yours.</p>
         <div className="space-y-1.5">
           <Label htmlFor="mfa-phone">Phone number</Label>
@@ -168,7 +168,7 @@ export default function MfaMethodSetup({ session, method, onDone, onBack, signIn
 
   return (
     <div className="space-y-4">
-      <h2 className="text-lg font-semibold text-center">
+      <h2 className="font-pixel-display text-lg font-bold uppercase tracking-wide text-[#E8C15A] text-center">
         {method === "totp" ? "Enter a code from your authenticator app" : "Verify your phone number"}
       </h2>
       {method === "sms" && <p className="text-sm text-muted-foreground text-center">A 6-digit code sent to {countryCode} {phoneNumber}</p>}

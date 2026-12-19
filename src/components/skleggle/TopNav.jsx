@@ -12,24 +12,35 @@ const TABS = [
   { to: "/editor", label: "Editor" }
 ];
 
-// Top-level tabs shown on the home page and the roster browser.
+// Top-level tabs shown on the home page, roster browser and profile.
 export default function TopNav({ className }) {
   return (
-    <nav className={cn("flex items-center justify-between gap-3 flex-wrap", className)}>
+    <nav
+      className={cn(
+        "flex items-center justify-between gap-3 flex-wrap rounded-lg border-2 border-[#C89B3C] bg-gradient-to-b from-[#2E241C] to-[#1D1611] px-3 py-2 shadow-[0_4px_0_#0a0806]",
+        className
+      )}
+    >
       <Link to="/" className="flex items-center gap-2 group">
-        <Swords className="w-5 h-5 text-[hsl(var(--theme-primary-text-1))]" />
-        <span className="font-serif font-black text-[hsl(var(--theme-primary-text-1))] tracking-tight">Skleggle</span>
+        <span className="flex h-8 w-8 items-center justify-center rounded border-2 border-[#C89B3C] bg-[#3A2C20] shadow-[inset_0_-2px_0_rgba(0,0,0,.45)]">
+          <Swords className="w-4 h-4 text-[#E8C15A]" />
+        </span>
+        <span className="font-pixel text-[11px] leading-none text-[#E8C15A] [text-shadow:2px_2px_0_#15120F]">
+          SKLEGGLE
+        </span>
       </Link>
-      <div className="flex items-center gap-2">
-        <div className="flex items-center gap-1 rounded-full border border-[#7D684A]/50 bg-[hsl(var(--theme-card-background-2))] p-1 shadow-sm">
+      <div className="flex items-center gap-2 flex-wrap">
+        <div className="flex items-center gap-1 rounded border border-[#C89B3C]/70 bg-[#241B15] p-1 shadow-[inset_0_2px_0_rgba(0,0,0,.4)]">
           {TABS.map((t) => (
             <NavLink
               key={t.to}
               to={t.to}
               className={({ isActive }) =>
                 cn(
-                  "px-4 py-1.5 rounded-full font-serif font-bold text-sm transition-colors",
-                  isActive ? "bg-[#8B4513] text-white shadow" : "text-[#5D4037] hover:bg-[#8B4513]/10"
+                  "px-3 py-1.5 rounded-none border-2 font-pixel-display text-[10px] font-bold uppercase tracking-wide transition-colors",
+                  isActive
+                    ? "border-[#E8C15A] bg-[#C89B3C] text-[#1D1611]"
+                    : "border-transparent text-[#D8C8A6] hover:bg-[#3A2C20] hover:text-white"
                 )
               }
             >

@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { ArrowLeft, Copy, Crown, Check, Hourglass } from "lucide-react";
 import { skGetLobby, skStartGame, skJoinLobby, skDeclineRematch } from "@/lib/skleggle";
 import { seatTokenFor, rememberSeat } from "@/lib/online";
+import { MED_PAGE, MED_PANEL, MED_PARCHMENT, MED_BTN, MED_BTN_ON, MED_INPUT, MED_TITLE } from "@/lib/medieval";
 
 export default function LobbyPage() {
   const { id } = useParams();
@@ -91,16 +92,16 @@ export default function LobbyPage() {
 
   if (error) {
     return (
-      <div className="p-8 text-center space-y-3">
-        <p className="text-destructive font-semibold">{error}</p>
-        <Button asChild>
+      <div className={`${MED_PAGE} p-8 text-center space-y-3`}>
+        <p className="text-[#E8A08A] font-semibold">{error}</p>
+        <Button asChild className={`${MED_BTN} ${MED_BTN_ON}`}>
           <Link to="/play">Back to Play</Link>
         </Button>
       </div>
     );
   }
 
-  if (!lobby) return <div className="p-8 text-center text-muted-foreground">Loading the lobby…</div>;
+  if (!lobby) return <div className={`${MED_PAGE} p-8 text-center text-[#B9A98C]`}>Loading the lobby…</div>;
 
   const host = lobby.players[0];
   const isHost = lobby.you && host && lobby.you === host.id;
@@ -110,95 +111,95 @@ export default function LobbyPage() {
   const waiting = rematch ? lobby.players.filter((p) => !p.rematchReady) : [];
 
   return (
-    <div className="max-w-3xl mx-auto p-4 lg:p-8 space-y-6">
+    <div className={`${MED_PAGE} max-w-3xl mx-auto p-4 lg:p-8 space-y-6`}>
       <div className="flex items-center gap-3">
-        <Link to="/play" className="text-muted-foreground hover:text-foreground">
+        <Link to="/play" className="text-[#B9A98C] hover:text-[#E8C15A]">
           <ArrowLeft className="w-5 h-5" />
         </Link>
-        <h1 className="font-serif font-black text-2xl text-[hsl(var(--theme-primary-text-1))]">{rematch ? "Rematch" : "Lobby"}</h1>
+        <h1 className={`${MED_TITLE} text-base sm:text-lg`}>{rematch ? "REMATCH" : "LOBBY"}</h1>
       </div>
 
       {!rematch && (
-      <div className="rounded-2xl border-2 border-[hsl(var(--theme-primary-border-1))] bg-card p-6 text-center space-y-2">
-        <div className="text-sm font-semibold text-muted-foreground">Share this code</div>
-        <div className="font-mono font-black text-5xl tracking-[0.3em] text-[hsl(var(--theme-primary-text-1))]">{lobby.code}</div>
-        <Button variant="outline" size="sm" onClick={copyCode} className="mt-1">
+      <div className={`${MED_PARCHMENT} p-6 text-center space-y-2`}>
+        <div className="font-pixel-display text-sm font-bold uppercase tracking-wide text-[#6B3F17]">Share this code</div>
+        <div className="font-mono font-black text-5xl tracking-[0.3em] text-[#8B4513]">{lobby.code}</div>
+        <Button variant="outline" size="sm" onClick={copyCode} className={`mt-1 ${MED_BTN}`}>
           <Copy className="w-4 h-4 mr-1" /> Copy code
         </Button>
       </div>
       )}
 
-      <section className="rounded-xl border border-border bg-card p-4 space-y-2">
-        <h2 className="font-serif font-bold text-lg">
+      <section className={`${MED_PANEL} p-4 space-y-2`}>
+        <h2 className="font-pixel-display font-bold uppercase tracking-wide text-lg text-[#E8C15A]">
           {rematch ? `Ready (${readyCount}/${lobby.players.length})` : `Players (${claimed}/${lobby.players.length})`}
         </h2>
         {lobby.players.map((p, i) => (
-          <div key={p.id} className="flex items-center gap-2 rounded-lg border border-border p-2">
-            <span className="w-4 h-4 rounded-full border border-black/20" style={{ background: p.color }} />
+          <div key={p.id} className="flex items-center gap-2 rounded border border-[#5A4630] bg-[#1D1611] p-2">
+            <span className="w-4 h-4 rounded-full border border-black/40" style={{ background: p.color }} />
             <span className="text-sm font-semibold flex-1 truncate">{p.claimed ? p.name : "Open seat"}</span>
-            {i === 0 && <Crown className="w-4 h-4 text-[hsl(var(--theme-primary-text-1))]" />}
+            {i === 0 && <Crown className="w-4 h-4 text-[#E8C15A]" />}
             {(rematch ? p.rematchReady : p.claimed) ? (
-              <span className="text-xs font-bold text-green-700 flex items-center gap-1"><Check className="w-3.5 h-3.5" /> Ready</span>
+              <span className="text-xs font-bold text-[#8FD19E] flex items-center gap-1"><Check className="w-3.5 h-3.5" /> Ready</span>
             ) : (
-              <span className="text-xs text-muted-foreground flex items-center gap-1"><Hourglass className="w-3.5 h-3.5" /> Waiting</span>
+              <span className="text-xs text-[#B9A98C] flex items-center gap-1"><Hourglass className="w-3.5 h-3.5" /> Waiting</span>
             )}
           </div>
         ))}
       </section>
 
       {rematch && rematch.discontinued ? (
-        <section className="rounded-xl border-2 border-red-300 bg-red-50 p-4 space-y-2 text-center">
-          <h2 className="font-serif font-bold text-lg text-red-800">Rematch discontinued</h2>
-          <p className="text-sm text-red-700">
+        <section className="rounded-lg border-2 border-[#D98C5F] bg-[#3A1A14] p-4 space-y-2 text-center text-[#F7E8D8]">
+          <h2 className="font-pixel-display font-bold uppercase tracking-wide text-lg text-[#F0A58A]">Rematch discontinued</h2>
+          <p className="text-sm text-[#E8C0B0]">
             {rematch.declinedBy ? `${rematch.declinedBy} chose not to play again` : "A player chose not to play again"} — the rematch lobby was closed.
           </p>
           <div className="flex gap-2 justify-center">
-            <Button variant="outline" onClick={() => navigate("/game/" + rematch.origin)}>Back to the game</Button>
-            <Button asChild>
+            <Button variant="outline" className={MED_BTN} onClick={() => navigate("/game/" + rematch.origin)}>Back to the game</Button>
+            <Button asChild className={`${MED_BTN} ${MED_BTN_ON}`}>
               <Link to="/play">Back to Play</Link>
             </Button>
           </div>
         </section>
       ) : rematch ? (
-        <section className="rounded-xl border border-border bg-card p-4 space-y-3 text-center">
+        <section className={`${MED_PANEL} p-4 space-y-3 text-center`}>
           <p className="text-sm font-semibold">
             {waiting.length
               ? `Waiting for ${waiting.map((p) => p.name).join(", ")} to hit Play Again…`
               : "Everyone is ready — starting the new game…"}
           </p>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-xs text-[#B9A98C]">
             When everyone is ready the game restarts with a whole new draft — roll the dice again for first pick.
             If anyone declines, the rematch is cancelled.
           </p>
-          <Button variant="outline" onClick={decline} disabled={busy}>Leave the rematch</Button>
+          <Button variant="outline" className={MED_BTN} onClick={decline} disabled={busy}>Leave the rematch</Button>
         </section>
       ) : !lobby.you ? (
-        <section className="rounded-xl border border-border bg-card p-4 space-y-3">
-          <h2 className="font-serif font-bold text-lg">Take a seat</h2>
-          <p className="text-sm text-muted-foreground">You opened this lobby without a seat — join it here.</p>
+        <section className={`${MED_PANEL} p-4 space-y-3`}>
+          <h2 className="font-pixel-display font-bold uppercase tracking-wide text-lg text-[#E8C15A]">Take a seat</h2>
+          <p className="text-sm text-[#B9A98C]">You opened this lobby without a seat — join it here.</p>
           <input
-            className="w-full h-10 rounded-md border border-input bg-background px-3 text-sm"
+            className={`w-full h-10 rounded-none border-2 px-3 text-sm ${MED_INPUT}`}
             value={joinName}
             onChange={(e) => setJoinName(e.target.value)}
             placeholder="Your team name"
             maxLength={24}
           />
-          <Button onClick={joinHere} disabled={busy} className="w-full font-bold bg-[hsl(var(--theme-secondary-background-2))] hover:bg-[hsl(var(--theme-primary-background-2))]">
+          <Button onClick={joinHere} disabled={busy} className={`${MED_BTN} w-full`}>
             Join this lobby
           </Button>
         </section>
       ) : isHost ? (
         <div className="space-y-2">
-          <Button onClick={start} disabled={busy || claimed < 2} className="w-full h-11 font-bold bg-[hsl(var(--theme-primary-background-1))] hover:bg-[hsl(var(--theme-secondary-foreground-background-1))]">
+          <Button onClick={start} disabled={busy || claimed < 2} className={`${MED_BTN} ${MED_BTN_ON} w-full h-11`}>
             {claimed < 2 ? "Waiting for another player…" : "Start the game →"}
           </Button>
-          <p className="text-xs text-center text-muted-foreground">
+          <p className="text-xs text-center text-[#B9A98C]">
             Everyone at the table drafts and plays from their own device. Empty seats are skipped.
           </p>
         </div>
       ) : (
-        <div className="rounded-xl border border-border bg-card p-4 text-center text-sm text-muted-foreground">
-          You are seated as <b className="text-foreground">{lobby.players.find((p) => p.id === lobby.you)?.name}</b>. Waiting for the host to start…
+        <div className={`${MED_PANEL} p-4 text-center text-sm text-[#B9A98C]`}>
+          You are seated as <b className="text-[#F0E4C8]">{lobby.players.find((p) => p.id === lobby.you)?.name}</b>. Waiting for the host to start…
         </div>
       )}
     </div>

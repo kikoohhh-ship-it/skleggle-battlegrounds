@@ -35,43 +35,45 @@ export default function CharactersPage() {
   }, [heroes, query]);
 
   return (
-    <div className="mx-auto max-w-6xl p-4 space-y-5">
-      <TopNav />
+    <div className="min-h-screen p-4 text-[#F0E4C8]">
+      <div className="mx-auto max-w-6xl space-y-5">
+        <TopNav />
 
-      <header className="space-y-2">
-        <h1 className="font-serif text-3xl font-black text-[hsl(var(--theme-primary-text-1))]">Characters</h1>
-        <p className="max-w-2xl text-sm text-muted-foreground">
-          Every character in the game with their stats, passive, tactical and ultimate. Characters who
-          summon have their summons listed with what those summons do.
-        </p>
-      </header>
-
-      <div className="relative max-w-sm">
-        <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search a character or ability"
-          className="pl-8"
-        />
-      </div>
-
-      {loading ? (
-        <p className="py-10 text-center text-sm text-muted-foreground">Loading the roster…</p>
-      ) : shown.length === 0 ? (
-        <p className="py-10 text-center text-sm text-muted-foreground">No characters match that search.</p>
-      ) : (
-        <>
-          <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
-            {shown.length} character{shown.length === 1 ? "" : "s"}
+        <header className="space-y-3">
+          <h1 className="font-pixel text-base sm:text-xl text-[#E8C15A] [text-shadow:2px_2px_0_#15120F]">CHARACTERS</h1>
+          <p className="max-w-2xl text-sm text-[#B9A98C]">
+            Every character in the game with their stats, passive, tactical and ultimate. Characters who
+            summon have their summons listed with what those summons do.
           </p>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            {shown.map((def) => (
-              <CharacterCard key={def.id} def={def} />
-            ))}
-          </div>
-        </>
-      )}
+        </header>
+
+        <div className="relative max-w-sm">
+          <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#B9A98C]" />
+          <Input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search a character or ability"
+            className="pl-8 border-2 border-[#5A4630] bg-[#1D1611] text-[#F0E4C8] placeholder:text-[#8a7a63]"
+          />
+        </div>
+
+        {loading ? (
+          <p className="py-10 text-center text-sm text-[#B9A98C]">Loading the roster…</p>
+        ) : shown.length === 0 ? (
+          <p className="py-10 text-center text-sm text-[#B9A98C]">No characters match that search.</p>
+        ) : (
+          <>
+            <p className="font-pixel-display text-xs font-bold uppercase tracking-wide text-[#C89B3C]">
+              {shown.length} character{shown.length === 1 ? "" : "s"}
+            </p>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              {shown.map((def) => (
+                <CharacterCard key={def.id} def={def} />
+              ))}
+            </div>
+          </>
+        )}
+      </div>
     </div>
   );
 }

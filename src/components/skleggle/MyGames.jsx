@@ -4,6 +4,7 @@ import { Users, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { skGetLobby } from "@/lib/skleggle";
 import { myGames, forgetSeat } from "@/lib/online";
+import { MED_PANEL, MED_BTN } from "@/lib/medieval";
 
 // The online games this device is seated in. Finished games (and games that no
 // longer exist) can be closed, which only drops them from this device's list —
@@ -40,8 +41,8 @@ export default function MyGames() {
   if (!games.length) return null;
 
   return (
-    <section className="rounded-xl border border-border bg-card p-4 space-y-2">
-      <h2 className="font-serif font-bold text-lg flex items-center gap-2">
+    <section className={`${MED_PANEL} p-4 space-y-2`}>
+      <h2 className="font-pixel-display font-bold uppercase tracking-wide text-lg text-[#E8C15A] flex items-center gap-2">
         <Users className="w-5 h-5" /> Your games
       </h2>
       {games.map((g) => {
@@ -50,16 +51,16 @@ export default function MyGames() {
           <div key={g.gameId} className="flex items-center gap-2">
             <Link
               to={"/lobby/" + g.gameId}
-              className="flex items-center gap-2 flex-1 min-w-0 rounded-lg border border-border p-2 hover:border-[hsl(var(--theme-secondary-border-1))] hover:bg-[#3C5885]/5"
+              className="flex items-center gap-2 flex-1 min-w-0 rounded border border-[#5A4630] p-2 hover:border-[#C89B3C] hover:bg-[#2E241C]"
             >
-              <span className="font-mono font-bold text-sm text-[hsl(var(--theme-primary-text-1))]">{g.code || "—"}</span>
+              <span className="font-mono font-bold text-sm text-[#E8C15A]">{g.code || "—"}</span>
               <span className="text-sm flex-1 truncate">{g.name || "Your seat"}</span>
               {st === "finished" && (
-                <span className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">Finished</span>
+                <span className="text-[10px] font-bold uppercase tracking-wide text-[#B9A98C]">Finished</span>
               )}
-              <span className="text-xs text-muted-foreground">Open →</span>
+              <span className="text-xs text-[#B9A98C]">Open →</span>
             </Link>
-            <Button size="sm" variant="outline" onClick={() => closeGame(g.gameId)} title="Remove from this device's list">
+            <Button size="sm" variant="outline" onClick={() => closeGame(g.gameId)} title="Remove from this device's list" className={MED_BTN}>
               <X className="w-3.5 h-3.5 mr-1" /> Close game
             </Button>
           </div>
