@@ -144,7 +144,7 @@ export const HEX_TOTEM_ART =
 
 // Olaf's sprite while he sleeps after his ultimate
 export const OLAF_SLEEP_ART =
-  "https://base44.app/api/apps/6ad6abed5cb1965e4dbd5758/files/mp/public/6ad6abed5cb1965e4dbd5758/73feb1bd740ce14ed2d837c020061085_OlafSleeping.webp";
+  "https://base44.app/api/apps/6ad6abed5cb1965e4dbd5758/files/mp/public/6ad6abed5cb1965e4dbd5758/cddb8311cee4b6583088aa9116b90c67_OlafSleeping.png";
 
 // Max Fenrir's ultimate turns him into this werewolf
 export const FENRIR_WEREWOLF_ART =
