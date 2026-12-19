@@ -150,6 +150,10 @@ export const CAMPFIRE_ART =
 export const OLAF_SLEEP_ART =
   "https://base44.app/api/apps/6ad6abed5cb1965e4dbd5758/files/mp/public/6ad6abed5cb1965e4dbd5758/cddb8311cee4b6583088aa9116b90c67_OlafSleeping.png";
 
+// Insectus's sprite while his Cocoon is active
+export const COCOON_ART =
+  "https://base44.app/api/apps/6ad6abed5cb1965e4dbd5758/files/mp/public/6ad6abed5cb1965e4dbd5758/8d8e746725bd24dc3e349cb9e5e54cd8_InsectusCocoon.webp";
+
 // Max Fenrir's ultimate turns him into this werewolf
 export const FENRIR_WEREWOLF_ART =
   "https://base44.app/api/apps/6ad6abed5cb1965e4dbd5758/files/mp/public/6ad6abed5cb1965e4dbd5758/ac44e68f1c76460179dc18d4a6f8f675_FenrirWerewolf.webp";
@@ -182,6 +186,7 @@ export function pieceArt(state, piece) {
   if (def.id === "irina" && ((piece.flags || {}).elephantHp || 0) > 0) return IRINA_ELEPHANT_ART;
   if (def.id === "max_fenrir" && (piece.flags || {}).werewolf) return FENRIR_WEREWOLF_ART;
   if (def.id === "olaf" && (piece.flags || {}).sleeping) return OLAF_SLEEP_ART;
+  if (def.id === "insectus" && hasEff(piece, "invuln")) return COCOON_ART;
   return heroArt(def);
 }
 
