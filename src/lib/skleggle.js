@@ -140,7 +140,9 @@ export const SUMMON_ART = {
   celestial_guardian:
     "https://base44.app/api/apps/6ad6abed5cb1965e4dbd5758/files/mp/public/6ad6abed5cb1965e4dbd5758/66eecfe88b0d255f0142c810000d6775_CelestialGuardian.png",
   celestial_warden:
-    "https://base44.app/api/apps/6ad6abed5cb1965e4dbd5758/files/mp/public/6ad6abed5cb1965e4dbd5758/d1b66980495e1e1a6bbd21446642fd22_CelestialWarden.png"
+    "https://base44.app/api/apps/6ad6abed5cb1965e4dbd5758/files/mp/public/6ad6abed5cb1965e4dbd5758/d1b66980495e1e1a6bbd21446642fd22_CelestialWarden.png",
+  sentry_1:
+    "https://base44.app/api/apps/6ad6abed5cb1965e4dbd5758/files/mp/public/6ad6abed5cb1965e4dbd5758/7c23065acffdd9cbab90276991148ca0_Sentry1.png"
 };
 
 export const heroArt = (def) => (def ? SPRITE_ART[def.id] || def.art || null : null);
