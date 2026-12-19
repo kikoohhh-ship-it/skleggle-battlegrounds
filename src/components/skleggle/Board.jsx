@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Skull, Flame, Heart, Plus, Minus, Maximize, Wind } from "lucide-react";
-import { BOARD_W, BOARD_H, CELL, ZONE_COLORS, zoneAt, k, initials, statuses, losBlocked, heroDef, pieceArt, isSprite, FENRIR_WEREWOLF_ART } from "@/lib/skleggle";
+import { BOARD_W, BOARD_H, CELL, ZONE_COLORS, zoneAt, k, initials, statuses, losBlocked, heroDef, pieceArt, isSprite, FENRIR_WEREWOLF_ART, HEX_TOTEM_ART } from "@/lib/skleggle";
 import AbilityBadges from "@/components/skleggle/AbilityBadges";
 import { Image } from "@/components/ui/image";
 import SpriteImage from "@/components/skleggle/SpriteImage";
@@ -485,14 +485,14 @@ export default function Board({ state, highlights, onCell, onHover, selectedId, 
                 height: CELL - 10,
                 background:
                   o.type === "totem"
-                    ? "linear-gradient(145deg, #7C3AED, #5B21B6)"
+                    ? "transparent"
                     : o.type === "lantern"
                       ? "radial-gradient(circle, #FDE68A, #F59E0B)"
                       : o.type === "flower"
                         ? "radial-gradient(circle, #86EFAC, #16A34A)"
                         : "radial-gradient(circle, #FDBA74, #DC2626)",
-                border: "2px solid rgba(0,0,0,.45)",
-                boxShadow: o.type === "campfire" || o.type === "lantern" ? "0 0 10px rgba(251,146,60,.9)" : "2px 2px 4px rgba(0,0,0,.3)",
+                border: o.type === "totem" ? "none" : "2px solid rgba(0,0,0,.45)",
+                boxShadow: o.type === "campfire" || o.type === "lantern" ? "0 0 10px rgba(251,146,60,.9)" : o.type === "totem" ? "none" : "2px 2px 4px rgba(0,0,0,.3)",
                 borderRadius: o.type === "flower" ? 99 : 4,
                 fontSize: 10,
                 color: "hsl(var(--theme-primary-foreground-text-1))",
@@ -500,7 +500,9 @@ export default function Board({ state, highlights, onCell, onHover, selectedId, 
                 textShadow: "0 1px 2px #000"
               }}
             >
-              {o.type === "totem" ? "⛨" : o.type === "lantern" ? "◎" : o.type === "flower" ? "✿" : "🔥"}
+              {o.type === "totem" ? (
+                <SpriteImage src={HEX_TOTEM_ART} alt="Totem" trim className="h-full w-full object-contain" />
+              ) : o.type === "lantern" ? "◎" : o.type === "flower" ? "✿" : "🔥"}
               {o.type !== "campfire" && <span style={{ position: "absolute", bottom: -2, right: -4, background: "rgba(0,0,0,.65)", borderRadius: 4, padding: "0 2px", fontSize: 8 }}>{o.hp}</span>}
             </div>
           ))}
