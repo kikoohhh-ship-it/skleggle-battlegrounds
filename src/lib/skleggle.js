@@ -142,6 +142,10 @@ export const LANTERN_ART =
 export const HEX_TOTEM_ART =
   "https://base44.app/api/apps/6ad6abed5cb1965e4dbd5758/files/mp/public/6ad6abed5cb1965e4dbd5758/c469488a237bf0513ec1850df69d7455_HexTotem.png";
 
+// Olaf's sprite while he sleeps after his ultimate
+export const OLAF_SLEEP_ART =
+  "https://base44.app/api/apps/6ad6abed5cb1965e4dbd5758/files/mp/public/6ad6abed5cb1965e4dbd5758/73feb1bd740ce14ed2d837c020061085_OlafSleeping.webp";
+
 // Max Fenrir's ultimate turns him into this werewolf
 export const FENRIR_WEREWOLF_ART =
   "https://base44.app/api/apps/6ad6abed5cb1965e4dbd5758/files/mp/public/6ad6abed5cb1965e4dbd5758/ac44e68f1c76460179dc18d4a6f8f675_FenrirWerewolf.webp";
@@ -173,6 +177,7 @@ export function pieceArt(state, piece) {
   if (!def) return null;
   if (def.id === "irina" && ((piece.flags || {}).elephantHp || 0) > 0) return IRINA_ELEPHANT_ART;
   if (def.id === "max_fenrir" && (piece.flags || {}).werewolf) return FENRIR_WEREWOLF_ART;
+  if (def.id === "olaf" && (piece.flags || {}).sleeping) return OLAF_SLEEP_ART;
   return heroArt(def);
 }
 
