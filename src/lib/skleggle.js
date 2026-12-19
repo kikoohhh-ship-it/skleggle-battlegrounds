@@ -132,7 +132,7 @@ export const IRINA_ELEPHANT_ART =
 
 // Max Fenrir's ultimate turns him into this werewolf
 export const FENRIR_WEREWOLF_ART =
-  "https://media.base44.com/images/public/6ad6abed5cb1965e4dbd5758/9c321667f_generated_image.png";
+  "https://base44.app/api/apps/6ad6abed5cb1965e4dbd5758/files/mp/public/6ad6abed5cb1965e4dbd5758/ac44e68f1c76460179dc18d4a6f8f675_FenrirWerewolf.webp";
 
 // summon sprites, keyed by the summon's summonKey
 export const SUMMON_ART = {
