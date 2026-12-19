@@ -136,7 +136,7 @@ export const FLOWER_ART =
 
 // Lantern Keeper's tactical lantern on the board
 export const LANTERN_ART =
-  "https://base44.app/api/apps/6ad6abed5cb1965e4dbd5758/files/mp/public/6ad6abed5cb1965e4dbd5758/d8a1fd5387bcaecda7fc242535cc9426_LanternKeeperLantern.webp";
+  "https://base44.app/api/apps/6ad6abed5cb1965e4dbd5758/files/mp/public/6ad6abed5cb1965e4dbd5758/ad7cda858fa36d7ca7b41c482b506bef_LanternKeeperLantern.png";
 
 // Hex's tactical totem on the board
 export const HEX_TOTEM_ART =
