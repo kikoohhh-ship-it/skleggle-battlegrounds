@@ -318,7 +318,7 @@ export const NEW_TACTICALS = {
     if (tk.buildingAt(s, pos.x, pos.y) || tk.wallRecordAt(s, pos.x, pos.y)) return "You cannot place the totem on a building or wall.";
     tk.consumeAbility(s, action, "tactical");
     s.objects.push({ id: "o" + s.nextId++, type: "totem", playerId: piece.playerId, ownerId: piece.id, x: pos.x, y: pos.y, hp: 10 });
-    tk.log(s, `${piece.name} places a Totem at (${pos.x}, ${pos.y}) — enemies must destroy it before basic attacking Hex. Neither team can attack their own totem.`);
+    tk.log(s, `${piece.name} places a Totem at (${pos.x}, ${pos.y}) — enemies must destroy it before basic attacking ${piece.name}. Neither team can attack their own totem.`);
     return null;
   },
   senshi: (tk, s, action, piece) => {

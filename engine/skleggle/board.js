@@ -50,6 +50,20 @@ export function hasEffect(p, kind) {
   return (p.effects || []).some((e) => e.kind === kind);
 }
 
+// the totem shielding a hero from basic attacks: Hex's totem covers his whole
+// team, a totem placed through Copycat covers only the hero who placed it
+export function totemGuarding(s, target) {
+  if (!target || target.kind !== "hero") return null;
+  return (
+    (s.objects || []).find((o) => {
+      if (o.type !== "totem") return false;
+      const owner = s.heroes[o.ownerId];
+      if (owner && owner.defId === "hex") return o.playerId === target.playerId;
+      return o.ownerId === target.id;
+    }) || null
+  );
+}
+
 // every fractional result rounds to the nearest whole number, .5 going up
 export function half(n) {
   return Math.round(n / 2);

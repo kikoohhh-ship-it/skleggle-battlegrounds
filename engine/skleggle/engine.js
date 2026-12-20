@@ -13,7 +13,7 @@ import * as UP from "./upgrades.js";
 import { NEW_TACTICALS, NEW_ULTIMATES, EXTRA_ACTIONS, applyChoice, armCopycatDodge, offerCopycatSlip } from "./abilities.js";
 import { TACTICALS_9, ULTIMATES_9 } from "./original_abilities.js";
 
-import { BOARD_W, BOARD_H, cheb, inBounds, buildingAt, wallRecordAt, coalsAt, getPiece, allPieces, pieceAt, hasEffect, half, losBlocked, cornerGap } from "./board.js";
+import { BOARD_W, BOARD_H, cheb, inBounds, buildingAt, wallRecordAt, coalsAt, getPiece, allPieces, pieceAt, hasEffect, half, totemGuarding, losBlocked, cornerGap } from "./board.js";
 import { enemyRef, validateTargetEnemy, validateTargetAlly, validateTargetAny } from "./targeting.js";
 
 export { BOARD_W, BOARD_H };
@@ -1834,9 +1834,8 @@ function doBasicAttack(s, action) {
     if (!ruleBreaker && hasEffect(target, "baImmune")) return `${target.name} is shielded — basic attacks are blocked right now.`;
     const ban = !ruleBreaker && (piece.effects || []).find((e) => e.kind === "banBA" && e.vsPlayerId === target.playerId);
     if (ban) return `${piece.name}'s blade is bound — they cannot basic attack that team this turn.`;
-    if (!ruleBreaker && target.kind === "hero" && target.defId === "hex" && target.playerId !== piece.playerId) {
-      const totem = (s.objects || []).find((o) => o.type === "totem" && o.playerId === target.playerId);
-      if (totem) return `${target.name}'s Totem must be destroyed first.`;
+    if (!ruleBreaker && target.kind === "hero" && target.playerId !== piece.playerId && totemGuarding(s, target)) {
+      return `${target.name}'s Totem must be destroyed first.`;
     }
   }
   if (cheb(piece.pos, tPos) > effRange(s, piece)) return "Target is out of range.";
@@ -2018,10 +2017,7 @@ function doPunch(s, action) {
   if (hasEffect(target, "invisible")) return `${target.name} is invisible and cannot be hit.`;
   const tDef = target.kind === "hero" ? defOf(s, target) : null;
   if (tDef && tDef.id === "rudy") return "Rudy's stone frame cannot be punched.";
-  if (tDef && tDef.id === "hex") {
-    const totem = (s.objects || []).find((o) => o.type === "totem" && o.playerId === target.playerId);
-    if (totem) return `${target.name}'s Totem must be destroyed first.`;
-  }
+  if (totemGuarding(s, target)) return `${target.name}'s Totem must be destroyed first.`;
   const dmg = def && def.id === "apollo" ? 5 : 3; // Apollo's Iron Fist
   if (usingExtra) piece.flags.extraPunch--;
   else {
