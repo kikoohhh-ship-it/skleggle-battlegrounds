@@ -1751,8 +1751,10 @@ function baBonusVs(s, attacker, target) {
       bonus += b;
     }
   }
+  // any hero on the attacker's team holding a mark (Henry's Mark Target, or the
+  // Inspector repeating it with Copycat) gives their team the +2 bonus
   Object.values(s.heroes).forEach((h) => {
-    if (!h.alive || h.defId !== "henry" || h.playerId !== attacker.playerId) return;
+    if (!h.alive || h.playerId !== attacker.playerId) return;
     if (h.flags.markedId === target.id) {
       bonus += 2;
       if (hasEffect(h, "focus")) bonus += 3;

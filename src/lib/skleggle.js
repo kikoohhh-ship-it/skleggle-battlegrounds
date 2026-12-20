@@ -539,7 +539,7 @@ export function statuses(piece, state) {
   });
   const flags = piece.flags || {};
   if (state && piece.kind === "hero") {
-    const marked = Object.values(state.heroes).some((h) => h.alive && h.defId === "henry" && h.flags && h.flags.markedId === piece.id);
+    const marked = Object.values(state.heroes).some((h) => h.alive && h.flags && h.flags.markedId === piece.id);
     if (marked && !seen.has("marked")) out.push({ label: "Marked", cls: "bg-orange-700 text-white" });
   }
   if (state && piece.kind === "hero") {
