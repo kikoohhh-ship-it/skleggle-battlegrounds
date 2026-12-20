@@ -1432,8 +1432,10 @@ function findEventCanceler(s) {
     for (const h of Object.values(s.heroes)) {
       if (!h.alive || h.playerId !== p.id) continue;
       const def = defOf(s, h);
-      if (def.id === "uno" && !h.tacticalUsed && h.tacticalTokens >= def.tactical.cooldown) {
-        return { playerId: p.id, hero: h };
+      // the Inspector's Copycat repeats Event Cancel when Uno was the last hero he basic attacked
+      const copycat = def.id === "the_inspector" && !!(h.flags && h.flags.lastAttacked && h.flags.lastAttacked.defId === "uno");
+      if ((def.id === "uno" || copycat) && !h.tacticalUsed && h.tacticalTokens >= def.tactical.cooldown) {
+        return { playerId: p.id, hero: h, copycat };
       }
     }
   }
@@ -1477,15 +1479,16 @@ function resolveCard(s, cardId, contextText) {
     // Uno's Event Cancel is offered before ANY event with an effect takes hold
     const canceler = card.id === "zoe" || EVENT_EFFECTS[cardId] ? findEventCanceler(s) : null;
     if (canceler) {
+      const cancelName = canceler.copycat ? `${canceler.hero.name}'s Copycat (Event Cancel)` : `${canceler.hero.name}'s Event Cancel`;
       s.pendingChoice = {
         type: "options",
         playerId: canceler.playerId,
-        prompt: `"${card.name}" was drawn! Let it happen, or use ${canceler.hero.name}'s Event Cancel?`,
+        prompt: `"${card.name}" was drawn! Let it happen, or use ${cancelName}?`,
         options: [
           { key: "allow", label: "Let it happen" },
-          { key: "cancel", label: `Cancel it — ${canceler.hero.name}'s tactical goes on cooldown` }
+          { key: "cancel", label: `Cancel it — ${cancelName} goes on cooldown` }
         ],
-        meta: { about: "eventCancel", heroId: canceler.hero.id, cardId, contextText }
+        meta: { about: "eventCancel", heroId: canceler.hero.id, cardId, contextText, copycat: !!canceler.copycat }
       };
       return;
     }

@@ -165,6 +165,7 @@ export const NEW_TACTICALS = {
     // Slip is a reaction, not an action: attacking Apollo arms Copycat to dodge
     // an attack against the Inspector before his next turn.
     if (last.defId === "apollo") return "Copycat: Slip is a reaction — you'll be offered the dodge when someone attacks you before your next turn.";
+    if (last.defId === "uno") return "Copycat: Event Cancel is a reaction — you'll be offered the cancel when an event is drawn before your next turn.";
     const copiedDef = s.catalog.heroes.find((d) => d.id === last.defId);
     if (!copiedDef) return "The copied hero is unknown.";
     // tacticals that are aimed at a teammate are aimed at the Inspector himself
@@ -1317,7 +1318,12 @@ export function applyChoice(tk, s, action) {
         hero.tacticalUsed = true;
       }
       s.discard.push(meta.cardId);
-      tk.log(s, `${hero ? hero.name : "A hero"} cancels "${card ? card.name : "the event"}" with Event Cancel — it fizzles!`);
+      tk.log(
+        s,
+        meta.copycat
+          ? `${hero ? hero.name : "A hero"} uses Copycat to repeat Event Cancel — "${card ? card.name : "the event"}" fizzles!`
+          : `${hero ? hero.name : "A hero"} cancels "${card ? card.name : "the event"}" with Event Cancel — it fizzles!`
+      );
     } else {
       tk.log(s, `${hero ? hero.name : "The team"} lets "${card ? card.name : "the event"}" happen.`);
       tk.applyEventCard(s, meta.cardId, meta.contextText);
