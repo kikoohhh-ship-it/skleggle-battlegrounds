@@ -10,7 +10,7 @@ import { CARD_CATALOG, buildDeck, PENDING_DECK_NOTE } from "./cards.js";
 import { applyDeckOverrides } from "./deck.js";
 import { EVENT_EFFECTS, PENDING_EVENTS, onEnterBoardObject, boardEventsTurnStart } from "./events.js";
 import * as UP from "./upgrades.js";
-import { NEW_TACTICALS, NEW_ULTIMATES, EXTRA_ACTIONS, applyChoice } from "./abilities.js";
+import { NEW_TACTICALS, NEW_ULTIMATES, EXTRA_ACTIONS, applyChoice, armCopycatDodge, offerCopycatSlip } from "./abilities.js";
 import { TACTICALS_9, ULTIMATES_9 } from "./original_abilities.js";
 
 import { BOARD_W, BOARD_H, cheb, inBounds, buildingAt, wallRecordAt, coalsAt, getPiece, allPieces, pieceAt, hasEffect, half, losBlocked, cornerGap } from "./board.js";
@@ -143,9 +143,7 @@ function effArmor(s, piece, attackerRef, sourceType) {
 function ultCost(s, piece) {
   const def = defOf(s, piece);
   let cost = def.ultimate.cooldown;
-  const inspector = Object.values(s.heroes).some(
-    (h) => h.alive && h.defId === "the_inspector" && h.playerId === piece.playerId && h.id !== piece.id
-  );
+  const inspector = Object.values(s.heroes).some((h) => h.alive && h.defId === "the_inspector" && h.playerId === piece.playerId && h.id !== piece.id);
   if (inspector) cost = Math.max(1, cost - 1);
   const discount = (piece.flags && piece.flags.ultDiscount) || 0;
   if (discount) cost = Math.max(1, cost - discount);
@@ -170,10 +168,7 @@ function resolveBA(s, piece) {
 // basic attack damage as the rules compare it (fixed value, or dice average, plus bonuses)
 function baValue(piece) {
   if (!piece || !piece.baDamage) return 0;
-  const base =
-    piece.baDamage.type === "fixed"
-      ? piece.baDamage.value
-      : Math.floor(piece.baDamage.count * 3.5) * (piece.baDamage.mult || 1);
+  const base = piece.baDamage.type === "fixed" ? piece.baDamage.value : Math.floor(piece.baDamage.count * 3.5) * (piece.baDamage.mult || 1);
   return base + (piece.effects || []).filter((e) => e.kind === "ba").reduce((a, e) => a + e.value, 0);
 }
 
@@ -430,6 +425,8 @@ function applyDamage(s, targetRef, amount, sourceType, attackerRef, note, credit
       return 0;
     }
   }
+  // The Inspector's Copycat repeats Slip against ability damage too
+  if (p.kind === "hero" && (sourceType === "tactical" || sourceType === "ultimate") && offerCopycatSlip(TK, s, p, { attackerName: attackerRef ? pieceName(s, attackerRef) : sourceLabel(sourceType), attackerRef, dmg: amount, note: `${sourceLabel(sourceType)}${note ? " (" + note + ")" : ""}`, sourceType })) return 0;
   // target-specific damage modifiers (Maggie / Lord of Extinction) must apply
   // BEFORE Hex's shared-pool redirect, or the pool silently bypasses them
   let modAmount = amount;
@@ -1297,6 +1294,7 @@ function startTurn(s, playerIndex) {
     h.itemUsed = false;
     h.flags.itemsUsedThisTurn = [];
     h.tacticalUsed = false;
+    h.flags.copycatDodge = false; // the Inspector's Copycat dodge window expires at his turn
     h.ultimateUsed = false;
     h.flags.baCount = 0;
     h.flags.noEquip = false;
@@ -1877,6 +1875,7 @@ function doBasicAttack(s, action) {
   if (piece.kind === "hero" && target && target.kind === "hero") {
     const tDef = defOf(s, target);
     if (tDef) piece.flags.lastAttacked = { defId: tDef.id, targetId: target.id, name: target.name };
+    if (tDef) armCopycatDodge(piece, def, tDef);
   }
   // Apollo's Slip: his owner chooses whether to try dodging
   if (target && target.kind === "hero") {
@@ -1900,6 +1899,8 @@ function doBasicAttack(s, action) {
       return null;
     }
   }
+  // Copycat's Slip: an Inspector who attacked Apollo may dodge this attack
+  if (offerCopycatSlip(TK, s, target, { attackerName: piece.name, attackerRef: { kind: piece.kind, id: piece.id }, dmg, note: `${piece.name}'s basic attack${dmgNote}`, sourceType: "basic" })) return null;
   applyDamage(s, t.ref, dmg, "basic", { kind: piece.kind, id: piece.id }, `${piece.name}'s basic attack${dmgNote}`);
   if (UP.hasUpgrade(piece, "double_strike")) piece.flags.baCount = (piece.flags.baCount || 0) + 1;
   UP.afterBasicAttack(TK, s, piece, target, dmg);
@@ -2357,9 +2358,7 @@ const TK = {
   drawFromDeck: drawCardFromDeck,
   killPiece,
   respawn,
-  setOptions: (s, choice) => {
-    s.pendingChoice = choice;
-  },
+  setOptions: (s, choice) => { s.pendingChoice = choice; },
   runTactical: runTacticalByDef,
   afflictionImmune,
   afflictionShielded: (s, piece, label) => afflictionShielded(s, piece, label, log),

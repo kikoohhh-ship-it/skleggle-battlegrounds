@@ -154,9 +154,11 @@ export default function ActionBar({ state, piece, busy, mode, onSetMode, onAct }
       })}
       {def.id === "the_inspector" && (
         <span className="basis-full text-[10px] text-[#6B5540]">
-          {piece.flags && piece.flags.lastAttacked
-            ? `Copycat will repeat: ${piece.flags.lastAttacked.name}'s tactical — the button aims it exactly like they do`
-            : "Copycat: basic attack someone first — you'll repeat their tactical"}
+          {piece.flags && piece.flags.copycatDodge && piece.flags.lastAttacked && !piece.tacticalUsed && piece.tacticalTokens >= def.tactical.cooldown
+            ? `Copycat armed: ${piece.flags.lastAttacked.name}'s Slip — if someone attacks you before your next turn you may spend Copycat to try to dodge (4+)`
+            : piece.flags && piece.flags.lastAttacked
+              ? `Copycat will repeat: ${piece.flags.lastAttacked.name}'s tactical — the button aims it exactly like they do`
+              : "Copycat: basic attack someone first — you'll repeat their tactical"}
         </span>
       )}
     </div>

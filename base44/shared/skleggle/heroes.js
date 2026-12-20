@@ -293,7 +293,7 @@ export const HEROES = [
     baDamage: { type: "fixed", value: 8 },
     armor: 0,
     passive: { name: "Field Training", text: "Teammates' ultimate cooldowns are reduced by 1." },
-    tactical: { name: "Copycat", cooldown: 2, text: "Repeat the tactical of the enemy you last basic attacked — the last target is shown under your action buttons." },
+    tactical: { name: "Copycat", cooldown: 2, text: "Repeat the tactical of the enemy you last basic attacked — the last target is shown under your action buttons. Attacking Apollo arms Slip: when attacked before your next turn, you may spend Copycat to try to dodge (4+)." },
     ultimate: { name: "Flashbang", cooldown: 4, text: "8R grenade; characters within 6 squares cannot use abilities for 1 turn." }
   },
   {

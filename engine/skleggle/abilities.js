@@ -162,6 +162,9 @@ export const NEW_TACTICALS = {
   the_inspector: (tk, s, action, piece) => {
     const last = piece.flags.lastAttacked;
     if (!last) return "Copycat needs a previous attack — basic attack someone first.";
+    // Slip is a reaction, not an action: attacking Apollo arms Copycat to dodge
+    // an attack against the Inspector before his next turn.
+    if (last.defId === "apollo") return "Copycat: Slip is a reaction — you'll be offered the dodge when someone attacks you before your next turn.";
     const copiedDef = s.catalog.heroes.find((d) => d.id === last.defId);
     if (!copiedDef) return "The copied hero is unknown.";
     // tacticals that are aimed at a teammate are aimed at the Inspector himself
@@ -1168,6 +1171,44 @@ export const EXTRA_ACTIONS = {
   }
 };
 
+// ---------------------------------------------------------------- Copycat reactions
+// The Inspector's Copycat can repeat Apollo's Slip, but Slip is a reaction:
+// basic attacking Apollo arms a dodge window that lasts until the start of the
+// Inspector's next turn. An attack against him in that window pauses for a
+// choice to spend his tactical and try to dodge (4+ on a die), or take the hit.
+
+export function armCopycatDodge(piece, def, targetDef) {
+  if (piece.kind === "hero" && def && def.id === "the_inspector") {
+    piece.flags.copycatDodge = !!(targetDef && targetDef.id === "apollo");
+  }
+}
+
+// returns true when the attack was paused for the Inspector's dodge choice
+export function offerCopycatSlip(tk, s, target, info) {
+  if (!target || target.kind !== "hero" || target.defId !== "the_inspector") return false;
+  const f = target.flags || {};
+  if (!f.copycatDodge || f.slipDone || s.pendingChoice || s.pendingPos) return false;
+  const tDef = tk.defOf(s, target);
+  if (!tDef || target.tacticalUsed || target.tacticalTokens < tDef.tactical.cooldown) return false;
+  s.pendingChoice = {
+    type: "options",
+    playerId: target.playerId,
+    prompt: `${info.attackerName} attacks ${target.name} for ${info.dmg}. Use Copycat to repeat Slip and try to dodge (4+ on a die)?`,
+    options: [{ key: "accept", label: "Take the hit" }, { key: "dodge", label: "Try to dodge (Copycat: Slip)" }],
+    meta: {
+      about: "inspectorSlip",
+      attackerKind: info.attackerRef ? info.attackerRef.kind : null,
+      attackerId: info.attackerRef ? info.attackerRef.id : null,
+      targetId: target.id,
+      dmg: info.dmg,
+      note: info.note,
+      sourceType: info.sourceType || "basic"
+    }
+  };
+  tk.log(s, `${target.name} weighs using Copycat to dodge ${info.attackerName}'s attack...`);
+  return true;
+}
+
 // ---------------------------------------------------------------- choice resolution
 
 export function applyChoice(tk, s, action) {
@@ -1285,9 +1326,10 @@ export function applyChoice(tk, s, action) {
     return null;
   }
 
-  // Apollo's Slip: take the hit or roll to dodge
-  if (meta.about === "apolloSlip") {
+  // Apollo's Slip / the Inspector's Copycat: take the hit or roll to dodge
+  if (meta.about === "apolloSlip" || meta.about === "inspectorSlip") {
     const t = s.heroes[meta.targetId];
+    const copycat = meta.about === "inspectorSlip";
     s.pendingChoice = null;
     if (!t || !t.alive) return null;
     const atk = meta.attackerKind && meta.attackerId ? { kind: meta.attackerKind, id: meta.attackerId } : null;
@@ -1302,6 +1344,7 @@ export function applyChoice(tk, s, action) {
       // Slip is spent whether or not the dodge lands
       t.tacticalTokens = Math.max(0, t.tacticalTokens - d.tactical.cooldown);
       t.tacticalUsed = true;
+      if (copycat) t.flags.copycatDodge = false;
       if (r >= 4) {
         // the dodged attack stays spent: a Double Strike attacker does not get
         // the attack back because it never landed
@@ -1309,9 +1352,9 @@ export function applyChoice(tk, s, action) {
         if (atkPiece && atkPiece.kind === "hero" && (atkPiece.upgrades || []).includes("double_strike")) {
           atkPiece.flags.baCount = (atkPiece.flags.baCount || 0) + 1;
         }
-        tk.log(s, `${t.name} uses Slip — rolls a ${r} and dodges the attack!`);
+        tk.log(s, copycat ? `${t.name} uses Copycat — repeats Slip, rolls a ${r} and dodges the attack!` : `${t.name} uses Slip — rolls a ${r} and dodges the attack!`);
       } else {
-        tk.log(s, `${t.name}'s Slip fails (rolled ${r}) — the attack connects!`);
+        tk.log(s, copycat ? `${t.name}'s Copycat (Slip) fails (rolled ${r}) — the attack connects!` : `${t.name}'s Slip fails (rolled ${r}) — the attack connects!`);
         strike();
       }
     } else {
