@@ -1426,9 +1426,9 @@ function drawCardFromDeck(s) {
 // whenever it would cut the characters off from each other.
 
 function findEventCanceler(s) {
-  const drawerId = s.turn ? s.players[s.turn.playerIndex].id : null;
+  // Event Cancel reacts to any event draw — the canceler's own team's turn included
   for (const p of s.players) {
-    if (p.id === drawerId || p.eliminated) continue;
+    if (p.eliminated) continue;
     for (const h of Object.values(s.heroes)) {
       if (!h.alive || h.playerId !== p.id) continue;
       const def = defOf(s, h);

@@ -92,7 +92,7 @@ const flail = (tk, s, action, piece) => {
 };
 
 const eventCancelInfo = () =>
-  "Event Cancel is reactive: when an event card is drawn during another team's turn and this hero's tactical is ready, you will be asked automatically whether to cancel it.";
+  "Event Cancel is reactive: whenever an event card is drawn and this hero's tactical is ready, you will be asked automatically whether to cancel it.";
 
 export const NEW_TACTICALS = {
   camo: (tk, s, action, piece) => {
@@ -165,7 +165,7 @@ export const NEW_TACTICALS = {
     // Slip is a reaction, not an action: attacking Apollo arms Copycat to dodge
     // an attack against the Inspector before his next turn.
     if (last.defId === "apollo") return "Copycat: Slip is a reaction — you'll be offered the dodge when someone attacks you before your next turn.";
-    if (last.defId === "uno") return "Copycat: Event Cancel is a reaction — you'll be offered the cancel when an event is drawn before your next turn.";
+    if (last.defId === "uno") return "Copycat: Event Cancel is a reaction — you'll be offered the cancel whenever an event is drawn while Copycat is ready.";
     const copiedDef = s.catalog.heroes.find((d) => d.id === last.defId);
     if (!copiedDef) return "The copied hero is unknown.";
     // tacticals that are aimed at a teammate are aimed at the Inspector himself
