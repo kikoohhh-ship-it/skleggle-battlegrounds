@@ -789,6 +789,10 @@ function killPiece(s, ref, attackerRef, sourceType, creditRef) {
       player.eliminated = true;
       // when they went out decides their final placement (later is better)
       player.eliminatedAt = s.turnCount;
+      // a seat that left the table can no longer expire effects timed to its turns
+      Object.values(s.heroes).concat(Object.values(s.summons)).forEach((q) => {
+        if (q.effects && q.effects.length) q.effects = q.effects.filter((e) => e.untilOwnTurnStartOf !== player.id);
+      });
       log(s, `${player.name}'s team has been wiped out. They are eliminated!`);
     }
   }
@@ -2234,6 +2238,9 @@ function doEndTurn(s, action) {
       curse.turns--;
       if (curse.turns <= 0) p.effects = (p.effects || []).filter((e) => e !== curse);
     }
+    // effects lasting a set number of the carrier's own turns (Flashbang)
+    (p.effects || []).forEach((e) => { if (e.ownTurnsLeft != null) e.ownTurnsLeft--; });
+    p.effects = (p.effects || []).filter((e) => e.ownTurnsLeft == null || e.ownTurnsLeft > 0);
   });
   // Olaf's Rest Cycle
   const olaf = Object.values(s.heroes).find((h) => h.alive && h.playerId === player.id && h.defId === "olaf");

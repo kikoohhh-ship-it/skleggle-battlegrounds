@@ -605,7 +605,10 @@ export const NEW_ULTIMATES = {
     const creators = new Set();
     tk.allPieces(s).forEach((p) => {
       if (p.playerId !== piece.playerId && tk.cheb(p.pos, pos) <= 6) {
-        tk.addEffect(s, p, { kind: "abilityLock", untilOwnTurnStartOf: piece.playerId });
+        // silenced for exactly one of the victim's own turns — keyed to the
+        // victim, not to the Inspector's next turn (which may never come)
+        p.effects = (p.effects || []).filter((e) => e.kind !== "abilityLock");
+        tk.addEffect(s, p, { kind: "abilityLock", ownTurnsLeft: 1 });
         creators.add(p.id);
       }
     });
