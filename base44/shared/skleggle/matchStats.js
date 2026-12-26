@@ -46,7 +46,7 @@ export function noteHp(s, piece, delta, source) {
   if (!delta || !piece || piece.kind !== "hero") return;
   if (!piece.hpLog) piece.hpLog = [];
   piece.hpLog.push({ round: s.round || 1, delta, source: source || "Unknown" });
-  if (piece.hpLog.length > 80) piece.hpLog.splice(0, piece.hpLog.length - 80);
+  if (piece.hpLog.length > 30) piece.hpLog.splice(0, piece.hpLog.length - 30);
 }
 
 // who or what a hit came from, in the words a player reads in the log

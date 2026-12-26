@@ -4,10 +4,9 @@
 // Hero abilities live in original_abilities.js (the original nine) and
 // abilities.js (the 2026 roster); this file owns the core rules and passives.
 
-import { PLAYABLE_HEROES, ZOMBIE_STATS, SUMMONS } from "./heroes.js";
-import { applyOverrides } from "./roster.js";
-import { CARD_CATALOG, buildDeck, PENDING_DECK_NOTE } from "./cards.js";
-import { applyDeckOverrides } from "./deck.js";
+import { ZOMBIE_STATS, SUMMONS } from "./heroes.js";
+import { buildDeck, PENDING_DECK_NOTE } from "./cards.js";
+import { buildCatalog, compactCatalogSource } from "./catalog.js";
 import { EVENT_EFFECTS, PENDING_EVENTS, onEnterBoardObject, boardEventsTurnStart } from "./events.js";
 import * as UP from "./upgrades.js";
 import { NEW_TACTICALS, NEW_ULTIMATES, EXTRA_ACTIONS, applyChoice, armCopycatDodge, offerCopycatSlip } from "./abilities.js";
@@ -1040,17 +1039,9 @@ export function createGame(config) {
 
   const numbered = numberedSpaces();
   const buildings = randomBuildings(numbered);
-  // the roster editor's saved values apply to every new game; the draft is
-  // always shown in alphabetical order
-  const heroes = applyOverrides(PLAYABLE_HEROES, config.heroOverrides);
-  heroes.sort((a, b) => a.name.localeCompare(b.name));
-  // the deck editor's changes: cards taken out of the deck and edited numbers
-  const deckCfg = applyDeckOverrides(config.deckOverrides);
-  // the deck editor can star or un-star any upgrade: the game reads that live
-  const cards = { ...CARD_CATALOG };
-  Object.entries(deckCfg.stars || {}).forEach(([id, starred]) => {
-    if (cards[id]) cards[id] = { ...cards[id], starred: !!starred };
-  });
+  // the roster and deck editor's saved values apply to every new game; the
+  // draft is always shown in alphabetical order
+  const { heroes, cards, deckCfg } = buildCatalog(config.heroOverrides, config.deckOverrides);
 
   const state = {
     version: 1,
@@ -1072,6 +1063,7 @@ export function createGame(config) {
     // every turn draws two cards — no setup option
     cardsPerTurn: 2,
     catalog: { heroes, cards },
+    catalogSource: compactCatalogSource(config.heroOverrides, config.deckOverrides),
     draft: { order: null, pickNo: 0, pool: heroes.map((h) => h.id), picks: [] },
     rolls: [],
     rollSeq: 0,

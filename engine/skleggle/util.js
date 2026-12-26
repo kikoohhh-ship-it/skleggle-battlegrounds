@@ -44,5 +44,5 @@ function logKind(text, kind) {
 
 export function log(s, text, playerId, kind) {
   s.log.push({ i: s.log.length, round: s.round, playerId: playerId || null, text, kind: logKind(text, kind) });
-  if (s.log.length > 400) s.log.splice(0, s.log.length - 400);
+  if (s.log.length > 200) s.log.splice(0, s.log.length - 200);
 }

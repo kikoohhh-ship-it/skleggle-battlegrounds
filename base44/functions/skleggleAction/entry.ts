@@ -10,6 +10,7 @@
 
 import { createClientFromRequest } from "npm:@base44/sdk@0.8.54";
 import { createGame, applyAction } from "../../shared/skleggle/engine.js";
+import { hydrateCatalog } from "../../shared/skleggle/catalog.js";
 import { PLAYABLE_HEROES, summonsFor } from "../../shared/skleggle/heroes.js";
 import { applyOverrides } from "../../shared/skleggle/roster.js";
 import { CARD_CATALOG } from "../../shared/skleggle/cards.js";
@@ -77,7 +78,7 @@ export default async function (req) {
       const rec = await db.SkleggleGame.create({
         status: "active",
         mode: "hotseat",
-        state
+        state: storableState(state)
       });
       return Response.json({ ok: true, gameId: rec.id, state });
     }
@@ -106,7 +107,7 @@ export default async function (req) {
         p.userId = i === 0 ? hostUid : null;
       });
       const code = await uniqueCode(db);
-      const rec = await db.SkleggleGame.create({ status: "lobby", mode: "online", code, state });
+      const rec = await db.SkleggleGame.create({ status: "lobby", mode: "online", code, state: storableState(state) });
       return Response.json({
         ok: true,
         gameId: rec.id,
@@ -125,14 +126,14 @@ export default async function (req) {
       const rec = found[0];
       if (!rec) return Response.json({ error: "No game with that code." }, { status: 404 });
       if (rec.status !== "lobby") return Response.json({ error: "That game has already started." }, { status: 400 });
-      const state = rec.state;
+      const state = hydrateCatalog(rec.state);
       const seat = (state.players || []).find((p) => !p.claimed);
       if (!seat) return Response.json({ error: "That lobby is full." }, { status: 400 });
       seat.claimed = true;
       seat.name = name;
       seat.seatToken = newToken();
       seat.userId = await currentUserId(base44);
-      await db.SkleggleGame.update(rec.id, { state });
+      await db.SkleggleGame.update(rec.id, { state: storableState(state) });
       return Response.json({ ok: true, gameId: rec.id, code, token: seat.seatToken, playerId: seat.id });
     }
 
@@ -233,10 +234,10 @@ export default async function (req) {
           p.userId = (old && old.userId) || null;
         });
         const code = await uniqueCode(db);
-        const created = await db.SkleggleGame.create({ status: "lobby", mode: "online", code, state: newState });
+        const created = await db.SkleggleGame.create({ status: "lobby", mode: "online", code, state: storableState(newState) });
         lobby = { id: created.id, status: "lobby", code, state: newState };
         origin.rematch = { gameId: lobby.id, code, discontinued: false, declinedBy: null };
-        await db.SkleggleGame.update(rec.id, { state: origin });
+        await db.SkleggleGame.update(rec.id, { state: storableState(origin) });
       }
 
       const lobbyState = lobby.state;
@@ -244,7 +245,7 @@ export default async function (req) {
       if (!mine) return Response.json({ error: "You are not seated in this game." }, { status: 403 });
       mine.rematchReady = true;
       const allReady = (lobbyState.players || []).every((p) => p.rematchReady);
-      await db.SkleggleGame.update(lobby.id, { state: lobbyState, status: allReady ? "active" : "lobby" });
+      await db.SkleggleGame.update(lobby.id, { state: storableState(lobbyState), status: allReady ? "active" : "lobby" });
       return Response.json({ ok: true, gameId: lobby.id, code: lobby.code || "", token: mine.seatToken, started: allReady });
     }
 
@@ -257,14 +258,14 @@ export default async function (req) {
       if (!seat) return Response.json({ error: "You are not seated in this game." }, { status: 403 });
       const state = rec.state;
       state.rematch = { ...(state.rematch || {}), discontinued: true, declinedBy: seat.name };
-      await db.SkleggleGame.update(rec.id, { state });
+      await db.SkleggleGame.update(rec.id, { state: storableState(state) });
       if (state.rematch.gameId) {
         const lobby = await loadGame(db, state.rematch.gameId);
         if (lobby && lobby.status === "lobby") {
           const lobbyState = lobby.state;
           lobbyState.rematchDiscontinued = true;
           lobbyState.rematchDeclinedBy = seat.name;
-          await db.SkleggleGame.update(lobby.id, { state: lobbyState });
+          await db.SkleggleGame.update(lobby.id, { state: storableState(lobbyState) });
         }
       }
       return Response.json({ ok: true });
@@ -406,7 +407,7 @@ export default async function (req) {
           console.error("recording the game result failed", e);
         }
       }
-      await db.SkleggleGame.update(payload.gameId, { state: result.state, status });
+      await db.SkleggleGame.update(payload.gameId, { state: storableState(result.state), status });
       return Response.json({ ok: true, state: publicState(result.state) });
     }
 
@@ -480,10 +481,21 @@ function queueAbilitySound(state, action) {
 
 async function loadGame(db, gameId) {
   try {
-    return await db.SkleggleGame.get(gameId);
+    const rec = await db.SkleggleGame.get(gameId);
+    if (rec && rec.state) hydrateCatalog(rec.state);
+    return rec;
   } catch (e) {
     return null;
   }
+}
+
+// The character/card catalog is rebuilt from the saved roster tweaks whenever a
+// game loads, so it is left out of the stored record to keep it under the
+// database's 100 KB record cap.
+function storableState(state) {
+  hydrateCatalog(state);
+  const { catalog, ...rest } = state;
+  return rest;
 }
 
 // The signed-in account behind this request — null for guests, who play without
