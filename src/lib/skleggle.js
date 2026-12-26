@@ -325,12 +325,13 @@ export function objAt(state, x, y) {
   );
 }
 
-// two buildings meeting at a corner close the diagonal gap between them
+// buildings or Grigri's walls meeting at a corner close the diagonal gap
 export function cornerGap(state, px, py, nx, ny) {
   const dx = nx - px;
   const dy = ny - py;
   if (!dx || !dy || Math.abs(dx) !== 1 || Math.abs(dy) !== 1) return false;
-  return buildingAt(state, px + dx, py) && buildingAt(state, px, py + dy);
+  const blocked = (x, y) => buildingAt(state, x, y) || !!wallAt(state, x, y);
+  return blocked(px + dx, py) && blocked(px, py + dy);
 }
 
 export function losBlocked(state, from, to, ignoreTerrain) {

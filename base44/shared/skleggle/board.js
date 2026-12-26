@@ -69,7 +69,9 @@ export function cornerGap(s, px, py, nx, ny) {
   const dx = nx - px;
   const dy = ny - py;
   if (!dx || !dy || Math.abs(dx) !== 1 || Math.abs(dy) !== 1) return false;
-  return buildingAt(s, px + dx, py) && buildingAt(s, px, py + dy);
+  // buildings AND Grigri's walls meeting diagonally at the corner close the gap
+  const blocked = (x, y) => buildingAt(s, x, y) || !!wallRecordAt(s, x, y);
+  return blocked(px + dx, py) && blocked(px, py + dy);
 }
 
 export function losBlocked(s, from, to, ignoreTerrain) {

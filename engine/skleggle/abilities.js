@@ -94,10 +94,36 @@ const flail = (tk, s, action, piece) => {
 const eventCancelInfo = () =>
   "Event Cancel is reactive: whenever an event card is drawn and this hero's tactical is ready, you will be asked automatically whether to cancel it.";
 
+// dry run of the engine's pull: does Camo's Tongue Grab actually drag the
+// target at least one square closer? A blocked pull must not cost the tactical.
+function pullWouldMove(tk, s, piece, target) {
+  if (!target || !target.pos) return false;
+  if (target.flags && target.flags.shrineImmune) return false;
+  const dest = piece.pos;
+  const lock = (target.effects || []).find((e) => e.kind === "zoneLock");
+  let x = target.pos.x;
+  let y = target.pos.y;
+  for (let i = 0; i < 99; i++) {
+    if (tk.cheb({ x, y }, dest) <= 1) return i > 0;
+    const dx = dest.x - x;
+    const dy = dest.y - y;
+    const step = Math.abs(dx) >= Math.abs(dy) ? { x: x + Math.sign(dx), y } : { x, y: y + Math.sign(dy) };
+    if (lock && tk.inBounds(step.x, step.y) && tk.zoneAt(step.x, step.y) !== lock.zone) return i > 0;
+    if (!tk.inBounds(step.x, step.y) || tk.buildingAt(s, step.x, step.y) || tk.wallRecordAt(s, step.x, step.y)) return i > 0;
+    if (cornerGap(s, x, y, step.x, step.y)) return i > 0;
+    x = step.x;
+    y = step.y;
+  }
+  return true;
+}
+
 export const NEW_TACTICALS = {
   camo: (tk, s, action, piece) => {
     const t = tk.validateTargetEnemy(s, piece, action, 10, "tactical");
     if (t.error) return t.error;
+    if (!pullWouldMove(tk, s, piece, t.target)) {
+      return `${t.target.name} cannot be pulled any closer — Tongue Grab has no effect, so it was not used.`;
+    }
     tk.consumeAbility(s, action, "tactical");
     tk.log(s, `${piece.name} shoots out his Tongue Grab and pulls ${t.target.name} in!`);
     tk.pullToward(s, t.ref, piece.pos, 99);
