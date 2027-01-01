@@ -5,7 +5,7 @@
 
 import { SUMMONS } from "./heroes.js";
 import { cornerGap } from "./board.js";
-import { applyEventChoice } from "./events.js";
+import { applyEventChoice, applyLuckyDayChoice, continueLuckyDay } from "./events.js";
 import { applyEquipChoice, applyEquipSwapChoice, applyIrinaStealChoice, giveUpgrade, cardName, applyRivalChoice, applyGreedChoice, applyItemTargetChoice, applyOrcsHireChoice, applyQuartermasterChoice, baBonus, nextInspiration, itemReady, markItemUsed } from "./upgrades.js";
 
 const self = (p) => ({ kind: p.kind, id: p.id });
@@ -1250,8 +1250,17 @@ export function applyChoice(tk, s, action) {
 
   // Event cards ask their own questions (targets, attributes, payments)
   if (meta.about === "event") return applyEventChoice(tk, s, action);
-  if (meta.about === "equip") return applyEquipChoice(tk, s, action);
-  if (meta.about === "equipSwap") return applyEquipSwapChoice(tk, s, action);
+  if (meta.about === "luckyDay") return applyLuckyDayChoice(tk, s, action);
+  if (meta.about === "equip") {
+    const err = applyEquipChoice(tk, s, action);
+    if (!err) continueLuckyDay(tk, s);
+    return err;
+  }
+  if (meta.about === "equipSwap") {
+    const err = applyEquipSwapChoice(tk, s, action);
+    if (!err) continueLuckyDay(tk, s);
+    return err;
+  }
   if (meta.about === "irinaSteal") return applyIrinaStealChoice(tk, s, action);
   if (meta.about === "greed") return applyGreedChoice(tk, s, action);
   if (meta.about === "rival") return applyRivalChoice(tk, s, action);

@@ -414,33 +414,18 @@ export const EVENT_EFFECTS = {
   your_lucky_day(K, s) {
     const owner = drawerId(s);
     const team = teamHeroes(s, owner);
-    let removed = 0;
-    team.forEach((h) => {
-      (h.upgrades || []).forEach((u) => s.discard.push(u));
-      removed += (h.upgrades || []).length;
-      h.upgrades = [];
-    });
-    K.log(s, `Your Lucky Day — ${removed} upgrade${removed === 1 ? "" : "s"} discarded. Drawing until the first upgrade appears.`);
-    let found = null;
-    while (!found && s.deck.length) {
-      const c = K.drawFromDeck(s);
-      if (!c) break;
-      if (UPGRADE_CATALOG[c]) {
-        found = c;
-        break;
-      }
-      if (c === "zoe") {
-        K.applyZoeEvent(s, c, "Your Lucky Day");
-        continue;
-      }
-      if (!EVENT_EFFECTS[c] && c !== "zoe") s.discard.push(c);
-    }
+    // only upgrades equipped when the event is drawn may be discarded — anything
+    // gained during the event stays out of reach
+    const eligible = [];
+    team.forEach((h) => (h.upgrades || []).forEach((u) => eligible.push({ heroId: h.id, cardId: u })));
     s.discard.push("your_lucky_day");
-    if (!found) {
-      K.log(s, "The deck held no upgrade — the event ends.");
+    if (!eligible.length) {
+      K.log(s, "Your Lucky Day — your characters have no upgrades equipped, so nothing can be discarded.");
       return;
     }
-    equipPrompt(K, s, owner, found);
+    s.luckyDay = { owner, eligible };
+    K.log(s, "Your Lucky Day — choose which equipped upgrades to discard; each one is replaced by the first upgrade in the deck.");
+    promptLuckyDay(K, s);
   },
 
   cheat_code(K, s) {
@@ -655,6 +640,99 @@ export const EVENT_EFFECTS = {
     });
   }
 };
+
+// Your Lucky Day: the drawer picks one equipped upgrade at a time (or ends the
+// event), and each discarded upgrade is replaced before the next choice.
+function luckyEligible(s) {
+  const ld = s.luckyDay;
+  if (!ld) return [];
+  return ld.eligible
+    .map((e, i) => ({ i, heroId: e.heroId, cardId: e.cardId }))
+    .filter((e) => {
+      const h = s.heroes[e.heroId];
+      return h && h.alive && (h.upgrades || []).includes(e.cardId);
+    });
+}
+
+export function promptLuckyDay(K, s) {
+  const ld = s.luckyDay;
+  if (!ld) return;
+  const left = luckyEligible(s);
+  if (!left.length) {
+    s.luckyDay = null;
+    K.log(s, "Your Lucky Day ends — no more equipped upgrades can be discarded.");
+    return;
+  }
+  const options = left.map((e) => ({
+    key: "e" + e.i,
+    label: `${s.heroes[e.heroId].name} — ${cardName(e.cardId)}`
+  }));
+  options.push({ key: "done", label: "End Your Lucky Day — keep the remaining upgrades" });
+  s.pendingChoice = {
+    type: "options",
+    playerId: ld.owner,
+    prompt: "Your Lucky Day — choose an equipped upgrade to discard and replace, or end the event without discarding.",
+    options,
+    meta: { about: "luckyDay" }
+  };
+}
+
+export function applyLuckyDayChoice(K, s, action) {
+  const ld = s.luckyDay;
+  s.pendingChoice = null;
+  if (!ld) return null;
+  if (action.choiceKey === "done") {
+    s.luckyDay = null;
+    K.log(s, "Your Lucky Day ends — the remaining upgrades stay equipped.");
+    return null;
+  }
+  const idx = Number(String(action.choiceKey).slice(1));
+  const entry = ld.eligible[idx];
+  if (!entry) return "That is not one of the options.";
+  const hero = s.heroes[entry.heroId];
+  const at = hero && hero.alive ? (hero.upgrades || []).indexOf(entry.cardId) : -1;
+  if (at === -1) return "That upgrade is no longer equipped.";
+  hero.upgrades.splice(at, 1);
+  s.discard.push(entry.cardId);
+  ld.eligible.splice(idx, 1);
+  K.log(s, `Your Lucky Day — ${hero.name} discards "${cardName(entry.cardId)}". Drawing for a replacement upgrade.`);
+  let found = null;
+  let guard = 0;
+  while (!found && guard++ < 100) {
+    const c = K.drawFromDeck(s);
+    if (!c) break;
+    if (UPGRADE_CATALOG[c]) {
+      found = c;
+      break;
+    }
+    if (c === "zoe") {
+      K.applyZoeEvent(s, c, "Your Lucky Day");
+      continue;
+    }
+    if (!EVENT_EFFECTS[c] && c !== "zoe") s.discard.push(c);
+  }
+  if (!found) {
+    s.luckyDay = null;
+    K.log(s, "The deck held no upgrade — Your Lucky Day ends.");
+    return null;
+  }
+  ld.awaitingEquip = true;
+  equipPrompt(K, s, ld.owner, found);
+  if (!s.pendingChoice) {
+    // nobody could take the replacement — it was discarded, so ask again
+    ld.awaitingEquip = false;
+    promptLuckyDay(K, s);
+  }
+  return null;
+}
+
+// after a replacement (or its swap) is resolved, the next choice opens
+export function continueLuckyDay(K, s) {
+  if (s.luckyDay && s.luckyDay.awaitingEquip && !s.pendingChoice) {
+    s.luckyDay.awaitingEquip = false;
+    promptLuckyDay(K, s);
+  }
+}
 
 // no event cards are waiting on anything any more
 export const PENDING_EVENTS = [];
