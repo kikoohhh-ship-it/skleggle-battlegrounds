@@ -7,6 +7,7 @@ import Board from "@/components/skleggle/Board";
 import PlayerList from "@/components/skleggle/PlayerList";
 import CombatLog from "@/components/skleggle/CombatLog";
 import DraftPanel from "@/components/skleggle/DraftPanel";
+import PlayoffCardsPanel from "@/components/skleggle/PlayoffCardsPanel";
 import SquadPanel from "@/components/skleggle/SquadPanel";
 import CardsOverlay from "@/components/skleggle/CardsOverlay";
 import SideOverlay from "@/components/skleggle/SideOverlay";
@@ -279,6 +280,16 @@ export default function GamePage() {
   const online = meta.mode === "online";
   const mySeat = meta.you;
   const draftSeatId = state && state.phase === "draft" && state.draft.order ? state.draft.order[state.draft.pickNo] : null;
+  const playoffSeatId =
+    state && state.phase === "playoff" && state.playoff
+      ? (
+          state.players.find((pl) =>
+            ((state.playoff.dealt || {})[pl.id] || []).some(
+              (_, i) => ((state.playoff.assigned || {})[pl.id] || [])[i] == null
+            )
+          ) || {}
+        ).id || null
+      : null;
   const placeSeatId =
     state && state.phase === "placement" ? (state.heroes[state.placement.sequence[state.placement.index]] || {}).playerId : null;
   const pendingOwner = state ? (state.pendingChoice ? state.pendingChoice.playerId : state.pendingPos ? state.pendingPos.playerId : null) : null;
@@ -293,12 +304,14 @@ export default function GamePage() {
     myPendingPos ||
     (state.phase === "draft"
       ? !state.draft.order || draftSeatId === mySeat
+      : state.phase === "playoff"
+      ? playoffSeatId === mySeat
       : state.phase === "placement"
       ? placeSeatId === mySeat
       : turnSeatId === mySeat);
   const waitingOn =
     online && state && !(canControl && myChoice)
-      ? state.players.find((pl) => pl.id === (state.phase === "draft" ? draftSeatId : state.phase === "placement" ? placeSeatId : pendingOwner || turnSeatId))
+      ? state.players.find((pl) => pl.id === (state.phase === "draft" ? draftSeatId : state.phase === "playoff" ? playoffSeatId : state.phase === "placement" ? placeSeatId : pendingOwner || turnSeatId))
       : null;
   const selPiece = sel ? getPiece(state, sel) : null;
   const possession = state && state.turn ? state.turn.possession : null;
@@ -1160,6 +1173,11 @@ export default function GamePage() {
               Lobby {meta.code}
             </span>
           )}
+          {state.playoff && state.playoff.enabled && (
+            <span className="rounded border border-[#E8C15A] bg-[#3A2C20] px-2 py-1 font-pixel-display text-[10px] font-bold uppercase tracking-wide text-[#E8C15A]">
+              Playoff
+            </span>
+          )}
           {online && waitingOn && (
             <span className="rounded border border-[#C89B3C]/60 bg-[#241B15] px-2 py-1 font-pixel-display text-[10px] font-bold uppercase tracking-wide text-[#D8C8A6]">
               Waiting for {waitingOn.name}…
@@ -1324,6 +1342,24 @@ export default function GamePage() {
             ) : (
               <DraftPanel state={state} busy={busy} onPick={(defId) => act({ type: "draftPick", playerId: mySeat || state.draft.order[state.draft.pickNo], defId })} />
             )}
+          </div>
+          <div className="space-y-3">
+            <PlayerList state={state} />
+            <CombatLog state={state} />
+          </div>
+        </div>
+      )}
+
+      {/* playoff starting cards */}
+      {state.phase === "playoff" && (
+        <div className="grid lg:grid-cols-[1fr_320px] gap-3">
+          <div className={PARCH + " p-3"}>
+            <PlayoffCardsPanel
+              state={state}
+              mySeat={mySeat}
+              busy={busy}
+              onAssign={(index, heroId) => act({ type: "assignPlayoffCard", playerId: mySeat, index, heroId })}
+            />
           </div>
           <div className="space-y-3">
             <PlayerList state={state} />

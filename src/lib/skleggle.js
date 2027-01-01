@@ -33,7 +33,8 @@ export const cheb = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y))
 export const skCreateGame = (config) => backend.createGame(config);
 export const skGetState = (gameId, token) => backend.getState(gameId, token);
 export const skDoAction = (gameId, action, token) => backend.doAction(gameId, action, token);
-export const skCreateLobby = ({ hostName, teams }) => backend.createLobby({ hostName, teams });
+export const skCreateLobby = ({ hostName, teams, playoff }) => backend.createLobby({ hostName, teams, playoff });
+export const skUpdatePlayoff = (gameId, token, order, cards) => backend.updatePlayoff(gameId, token, order, cards);
 export const skJoinLobby = (code, name) => backend.joinLobby(code, name);
 export const skGetLobby = (gameId, token) => backend.getLobby(gameId, token);
 export const skStartGame = (gameId, token) => backend.startGame(gameId, token);

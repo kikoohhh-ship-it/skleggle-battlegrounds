@@ -12,7 +12,8 @@ const invoke = async (payload) => {
 export const createGame = (config) => invoke({ type: "createGame", config });
 export const getState = (gameId, token) => invoke({ type: "getState", gameId, token });
 export const doAction = (gameId, action, token) => invoke({ type: "action", gameId, action, token });
-export const createLobby = ({ hostName, teams }) => invoke({ type: "createLobby", hostName, teams });
+export const createLobby = ({ hostName, teams, playoff }) => invoke({ type: "createLobby", hostName, teams, playoff });
+export const updatePlayoff = (gameId, token, order, cards) => invoke({ type: "updatePlayoff", gameId, token, order, cards });
 export const joinLobby = (code, name) => invoke({ type: "joinLobby", code, name });
 export const getLobby = (gameId, token) => invoke({ type: "getLobby", gameId, token });
 export const startGame = (gameId, token) => invoke({ type: "startGame", gameId, token });

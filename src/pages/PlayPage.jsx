@@ -15,6 +15,7 @@ export default function PlayPage() {
   const [tab, setTab] = useState(null);
   const [hostName, setHostName] = useState("");
   const [teams, setTeams] = useState(2);
+  const [playoff, setPlayoff] = useState(false);
 
   const [joinCode, setJoinCode] = useState("");
   const [joinName, setJoinName] = useState("");
@@ -36,7 +37,7 @@ export default function PlayPage() {
     }
     setBusy(true);
     try {
-      const r = await skCreateLobby({ hostName, teams });
+      const r = await skCreateLobby({ hostName, teams, playoff });
       if (r.error) {
         toast({ title: "Could not create the lobby", description: r.error, variant: "destructive" });
       } else {
@@ -150,6 +151,34 @@ export default function PlayPage() {
             </label>
             <p className="text-xs text-[#B9A98C]">Every turn begins with 2 cards drawn automatically.</p>
           </div>
+          <button
+            type="button"
+            onClick={() => setPlayoff((v) => !v)}
+            className={
+              "w-full rounded-lg border-2 p-3 text-left transition-colors " +
+              (playoff
+                ? "border-[#E8C15A] bg-[#3A2C20] shadow-[inset_0_0_0_2px_#C89B3C]"
+                : "border-[#5A4630] bg-[#241B15] hover:border-[#C89B3C]")
+            }
+          >
+            <div className="flex items-center gap-2">
+              <span
+                className={
+                  "w-4 h-4 border-2 border-[#C89B3C] flex items-center justify-center text-[#1D1611] " +
+                  (playoff ? "bg-[#E8C15A]" : "bg-[#1D1611]")
+                }
+              >
+                {playoff ? "✓" : ""}
+              </span>
+              <span className="font-pixel-display font-bold uppercase tracking-wide text-sm text-[#E8C15A]">
+                Playoff game
+              </span>
+            </div>
+            <div className="mt-1 text-xs text-[#B9A98C]">
+              The host sets the draft order (which is also the turn order) and how many starred upgrades, regular
+              upgrades and items each player starts with after the draft.
+            </div>
+          </button>
           <Button onClick={host} disabled={busy} className={`${MED_BTN} ${MED_BTN_ON} w-full h-11`}>
             {busy ? "Creating lobby…" : "Create lobby →"}
           </Button>

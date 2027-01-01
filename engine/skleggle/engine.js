@@ -11,6 +11,7 @@ import { EVENT_EFFECTS, PENDING_EVENTS, onEnterBoardObject, boardEventsTurnStart
 import * as UP from "./upgrades.js";
 import { NEW_TACTICALS, NEW_ULTIMATES, EXTRA_ACTIONS, applyChoice, armCopycatDodge, offerCopycatSlip } from "./abilities.js";
 import { TACTICALS_9, ULTIMATES_9 } from "./original_abilities.js";
+import { finishDraft, playoffAction } from "./playoff.js";
 
 import { BOARD_W, BOARD_H, cheb, inBounds, buildingAt, wallRecordAt, coalsAt, getPiece, allPieces, pieceAt, hasEffect, half, totemGuarding, losBlocked, cornerGap } from "./board.js";
 import { enemyRef, validateTargetEnemy, validateTargetAlly, validateTargetAny } from "./targeting.js";
@@ -1069,6 +1070,7 @@ export function createGame(config) {
     catalog: { heroes, cards },
     catalogSource: compactCatalogSource(config.heroOverrides, config.deckOverrides),
     draft: { order: null, pickNo: 0, pool: heroes.map((h) => h.id), picks: [] },
+    playoff: { enabled: !!config.playoff, order: null, cards: {} },
     rolls: [],
     rollSeq: 0,
     placement: null,
@@ -1149,11 +1151,7 @@ function draftPick(s, action) {
   s.draft.picks.push(hero.id);
   s.draft.pickNo++;
   log(s, `${player.name} drafts ${def.name}.`);
-  if (s.draft.pickNo >= s.draft.order.length) {
-    s.phase = "placement";
-    s.placement = { sequence: [...s.draft.picks], index: 0 };
-    log(s, "Draft complete! Place your heroes on the board in the same draft order (not on buildings).");
-  }
+  if (s.draft.pickNo >= s.draft.order.length) finishDraft(s, TK);
   return null;
 }
 
@@ -2480,8 +2478,10 @@ export function applyAction(state, action) {
       case "useItem":
         err = UP.consumeItem(TK, s, action);
         break;
-      default:
-        err = "Unknown action type: " + action.type;
+      default: {
+        const po = playoffAction(TK, s, action);
+        err = po === undefined ? "Unknown action type: " + action.type : po;
+      }
     }
     if (err) return { ok: false, error: err, state };
     afterActionSuccess(s, action);

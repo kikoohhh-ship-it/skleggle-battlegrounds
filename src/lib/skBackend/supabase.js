@@ -9,7 +9,7 @@
 // written; an invalid action never reaches the database.
 
 import { createClient } from "@supabase/supabase-js";
-import { createGame as buildGame, applyAction, PLAYABLE_HEROES, summonsFor, applyOverrides, CARD_CATALOG, deckEditorView } from "@/lib/skEngine";
+import { createGame as buildGame, applyAction, PLAYABLE_HEROES, summonsFor, applyOverrides, CARD_CATALOG, deckEditorView, validatePlayoff, applyPlayoffStart } from "@/lib/skEngine";
 import { TEAM_COLORS, cleanName, newToken, newCode, seatFor, publicState, isGameId } from "./state";
 import { CREATOR_TOKEN, unlock } from "./creator";
 
@@ -138,7 +138,7 @@ async function uniqueCode() {
   return newCode();
 }
 
-export async function createLobby({ hostName, teams }) {
+export async function createLobby({ hostName, teams, playoff }) {
   if (!supabase) return fail(null);
   const count = Math.max(2, Math.min(8, Number(teams) || 2));
   const name = cleanName(hostName);
@@ -148,7 +148,7 @@ export async function createLobby({ hostName, teams }) {
     name: i === 0 ? name : "Open seat " + (i + 1),
     color: TEAM_COLORS[i]
   }));
-  const state = buildGame({ players: seats, ...overrides });
+  const state = buildGame({ players: seats, playoff: playoff === true, ...overrides });
   state.players.forEach((p, i) => {
     p.claimed = i === 0;
     p.seatToken = i === 0 ? newToken() : null;
@@ -217,6 +217,7 @@ export async function getLobby(gameId, token) {
     phase: (rec.state && rec.state.phase) || "",
     you: seat ? seat.id : null,
     rematch,
+    playoff: (rec.state && rec.state.playoff) || null,
     players: players.map((p) => ({
       id: p.id,
       name: p.name,
@@ -326,12 +327,40 @@ export async function startGame(gameId, token) {
   const seat = seatFor(rec.state, token);
   const host = (rec.state.players || [])[0];
   if (!seat || !host || seat.id !== host.id) return { error: "Only the host can start the game." };
-  const claimed = (rec.state.players || []).filter((p) => p.claimed).length;
+  const players = rec.state.players || [];
+  const claimed = players.filter((p) => p.claimed).length;
   if (claimed < 2) return { error: "Wait for at least one more player to join." };
+  // a playoff game needs every seat filled and the host's setup locked in
+  if (rec.state.playoff && rec.state.playoff.enabled) {
+    if (claimed < players.length) return { error: "Every seat must be filled before a playoff game can start." };
+    const err = applyPlayoffStart(rec.state, rec.state.playoff.order, rec.state.playoff.cards);
+    if (err) return { error: err };
+  }
   const saved = await saveState(rec, rec.state, "active");
   if (saved.error) return { error: saved.error };
   if (!saved.ok) return { error: "The lobby just changed — try again." };
   return { ok: true, state: publicState(rec.state) };
+}
+
+// the host's playoff setup: draft order and each player's starting cards
+export async function updatePlayoff(gameId, token, order, cards) {
+  if (!supabase) return fail(null);
+  if (!isGameId(gameId)) return { error: "Missing game id" };
+  const rec = await loadGame(gameId);
+  if (!rec) return { error: "Game not found" };
+  if (rec.status !== "lobby") return { error: "That game has already started." };
+  const seat = seatFor(rec.state, token);
+  const host = (rec.state.players || [])[0];
+  if (!seat || !host || seat.id !== host.id) return { error: "Only the host can change the playoff setup." };
+  if (!rec.state.playoff || !rec.state.playoff.enabled) return { error: "This lobby is not a playoff game." };
+  const checked = validatePlayoff(rec.state, order, cards);
+  if (checked.error) return { error: checked.error };
+  rec.state.playoff.order = checked.order;
+  rec.state.playoff.cards = checked.cards;
+  const saved = await saveState(rec, rec.state, rec.status);
+  if (saved.error) return { error: saved.error };
+  if (!saved.ok) return { error: "The lobby just changed — try again." };
+  return { ok: true, playoff: rec.state.playoff };
 }
 
 export async function listGames() {

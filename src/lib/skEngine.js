@@ -8,3 +8,4 @@ export { PLAYABLE_HEROES, summonsFor } from "../../engine/skleggle/heroes.js";
 export { applyOverrides } from "../../engine/skleggle/roster.js";
 export { CARD_CATALOG } from "../../engine/skleggle/cards.js";
 export { deckEditorView } from "../../engine/skleggle/deck.js";
+export { validatePlayoff, applyPlayoffStart } from "../../engine/skleggle/playoff.js";

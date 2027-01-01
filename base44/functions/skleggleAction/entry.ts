@@ -15,6 +15,7 @@ import { PLAYABLE_HEROES, summonsFor } from "../../shared/skleggle/heroes.js";
 import { applyOverrides } from "../../shared/skleggle/roster.js";
 import { CARD_CATALOG } from "../../shared/skleggle/cards.js";
 import { deckEditorView } from "../../shared/skleggle/deck.js";
+import { validatePlayoff, applyPlayoffStart } from "../../shared/skleggle/playoff.js";
 
 // The roster editor is creator-only. The password never leaves the server; the
 // browser only ever receives this token after a correct unlock.
@@ -27,6 +28,7 @@ const PUBLIC_TYPES = [
   "joinLobby",
   "getLobby",
   "startGame",
+  "updatePlayoff",
   "playAgain",
   "declineRematch",
   "getState",
@@ -97,6 +99,7 @@ export default async function (req) {
       }));
       const state = createGame({
         players: seats,
+        playoff: payload.playoff === true,
         heroOverrides: overrides,
         deckOverrides
       });
@@ -161,6 +164,7 @@ export default async function (req) {
         phase: (rec.state && rec.state.phase) || "",
         you: seat ? seat.id : null,
         rematch,
+        playoff: (rec.state && rec.state.playoff) || null,
         players: players.map((p) => ({
           id: p.id,
           name: p.name,
@@ -181,10 +185,41 @@ export default async function (req) {
       if (!seat || !host || seat.id !== host.id) {
         return Response.json({ error: "Only the host can start the game." }, { status: 403 });
       }
-      const claimed = (rec.state.players || []).filter((p) => p.claimed).length;
+      const players = rec.state.players || [];
+      const claimed = players.filter((p) => p.claimed).length;
       if (claimed < 2) return Response.json({ error: "Wait for at least one more player to join." }, { status: 400 });
-      await db.SkleggleGame.update(payload.gameId, { status: "active" });
+      // a playoff game needs every seat filled and the host's setup locked in
+      if (rec.state.playoff && rec.state.playoff.enabled) {
+        if (claimed < players.length) {
+          return Response.json({ error: "Every seat must be filled before a playoff game can start." }, { status: 400 });
+        }
+        const err = applyPlayoffStart(rec.state, rec.state.playoff.order, rec.state.playoff.cards);
+        if (err) return Response.json({ error: err }, { status: 400 });
+      }
+      await db.SkleggleGame.update(payload.gameId, { status: "active", state: storableState(rec.state) });
       return Response.json({ ok: true, state: publicState(rec.state) });
+    }
+
+    // the host's playoff setup: draft order and each player's starting cards
+    if (payload.type === "updatePlayoff") {
+      if (!isGameId(payload.gameId)) return Response.json({ error: "Missing game id" }, { status: 400 });
+      const rec = await loadGame(db, payload.gameId);
+      if (!rec) return Response.json({ error: "Game not found" }, { status: 404 });
+      if (rec.status !== "lobby") return Response.json({ error: "That game has already started." }, { status: 400 });
+      const seat = seatFor(rec.state, payload.token);
+      const host = (rec.state.players || [])[0];
+      if (!seat || !host || seat.id !== host.id) {
+        return Response.json({ error: "Only the host can change the playoff setup." }, { status: 403 });
+      }
+      if (!rec.state.playoff || !rec.state.playoff.enabled) {
+        return Response.json({ error: "This lobby is not a playoff game." }, { status: 400 });
+      }
+      const checked = validatePlayoff(rec.state, payload.order, payload.cards);
+      if (checked.error) return Response.json({ error: checked.error }, { status: 400 });
+      rec.state.playoff.order = checked.order;
+      rec.state.playoff.cards = checked.cards;
+      await db.SkleggleGame.update(payload.gameId, { state: storableState(rec.state) });
+      return Response.json({ ok: true, playoff: rec.state.playoff });
     }
 
     // ------------------------------------------------------------ rematch

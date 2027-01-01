@@ -3,8 +3,9 @@ import { useParams, useNavigate, Link } from "react-router-dom";
 import { useToast } from "@/components/ui/use-toast";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, Copy, Crown, Check, Hourglass } from "lucide-react";
-import { skGetLobby, skStartGame, skJoinLobby, skDeclineRematch } from "@/lib/skleggle";
+import { skGetLobby, skStartGame, skJoinLobby, skDeclineRematch, skUpdatePlayoff } from "@/lib/skleggle";
 import { seatTokenFor, rememberSeat } from "@/lib/online";
+import PlayoffSetup from "@/components/skleggle/PlayoffSetup";
 import { MED_PAGE, MED_PANEL, MED_PARCHMENT, MED_BTN, MED_BTN_ON, MED_INPUT, MED_TITLE } from "@/lib/medieval";
 
 export default function LobbyPage() {
@@ -16,6 +17,8 @@ export default function LobbyPage() {
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   const [joinName, setJoinName] = useState("");
+  const [setup, setSetup] = useState(null);
+  const [setupDirty, setSetupDirty] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -42,6 +45,36 @@ export default function LobbyPage() {
     if (lobby && lobby.status !== "lobby") navigate("/game/" + id, { replace: true });
   }, [lobby, id, navigate]);
 
+  const playoffOn = !!(lobby && lobby.playoff && lobby.playoff.enabled);
+
+  // the host's playoff setup follows the lobby until the host edits it
+  useEffect(() => {
+    if (!playoffOn || setupDirty) return;
+    const ids = lobby.players.map((p) => p.id);
+    const po = lobby.playoff;
+    const order = po.order && po.order.length === ids.length ? po.order : ids;
+    const cards = {};
+    ids.forEach((pid) => {
+      cards[pid] = { starred: 0, upgrade: 0, item: 0, ...((po.cards && po.cards[pid]) || {}) };
+    });
+    setSetup({ order, cards });
+  }, [lobby, playoffOn, setupDirty]);
+
+  const savePlayoff = async () => {
+    if (!setup) return;
+    setBusy(true);
+    try {
+      const r = await skUpdatePlayoff(id, seat, setup.order, setup.cards);
+      if (r.error) toast({ title: "Could not save", description: r.error, variant: "destructive" });
+      else {
+        setSetupDirty(false);
+        setLobby((prev) => (prev ? { ...prev, playoff: r.playoff } : prev));
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const copyCode = () => {
     if (!lobby || !lobby.code) return;
     navigator.clipboard.writeText(lobby.code).then(
@@ -53,6 +86,15 @@ export default function LobbyPage() {
   const start = async () => {
     setBusy(true);
     try {
+      // a playoff game locks in the host's setup as it starts — save it first
+      if (playoffOn && setup && (setupDirty || !lobby.playoff.order)) {
+        const saved = await skUpdatePlayoff(id, seat, setup.order, setup.cards);
+        if (saved.error) {
+          toast({ title: "Could not start", description: saved.error, variant: "destructive" });
+          return;
+        }
+        setSetupDirty(false);
+      }
       const r = await skStartGame(id, seat);
       if (r.error) toast({ title: "Could not start", description: r.error, variant: "destructive" });
       else navigate("/game/" + id);
@@ -117,6 +159,11 @@ export default function LobbyPage() {
           <ArrowLeft className="w-5 h-5" />
         </Link>
         <h1 className={`${MED_TITLE} text-base sm:text-lg`}>{rematch ? "REMATCH" : "LOBBY"}</h1>
+        {playoffOn && (
+          <span className="rounded border border-[#E8C15A] bg-[#3A2C20] px-2 py-1 font-pixel-display text-[10px] font-bold uppercase tracking-wide text-[#E8C15A]">
+            Playoff game
+          </span>
+        )}
       </div>
 
       {!rematch && (
@@ -146,6 +193,21 @@ export default function LobbyPage() {
           </div>
         ))}
       </section>
+
+      {!rematch && (
+        <PlayoffSetup
+          lobby={lobby}
+          setup={setup}
+          onChange={(next) => {
+            setSetup(next);
+            setSetupDirty(true);
+          }}
+          onSave={savePlayoff}
+          isHost={isHost}
+          busy={busy}
+          dirty={setupDirty}
+        />
+      )}
 
       {rematch && rematch.discontinued ? (
         <section className="rounded-lg border-2 border-[#D98C5F] bg-[#3A1A14] p-4 space-y-2 text-center text-[#F7E8D8]">
@@ -190,11 +252,21 @@ export default function LobbyPage() {
         </section>
       ) : isHost ? (
         <div className="space-y-2">
-          <Button onClick={start} disabled={busy || claimed < 2} className={`${MED_BTN} ${MED_BTN_ON} w-full h-11`}>
-            {claimed < 2 ? "Waiting for another player…" : "Start the game →"}
+          <Button
+            onClick={start}
+            disabled={busy || claimed < 2 || (playoffOn && claimed < lobby.players.length)}
+            className={`${MED_BTN} ${MED_BTN_ON} w-full h-11`}
+          >
+            {claimed < 2
+              ? "Waiting for another player…"
+              : playoffOn && claimed < lobby.players.length
+              ? "Waiting for every seat to fill…"
+              : "Start the game →"}
           </Button>
           <p className="text-xs text-center text-[#B9A98C]">
-            Everyone at the table drafts and plays from their own device. Empty seats are skipped.
+            {playoffOn
+              ? "A playoff game starts once every seat is filled — the host's draft order and starting cards are locked in when it begins."
+              : "Everyone at the table drafts and plays from their own device. Empty seats are skipped."}
           </p>
         </div>
       ) : (
