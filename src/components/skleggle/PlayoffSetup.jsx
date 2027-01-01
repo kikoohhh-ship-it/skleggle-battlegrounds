@@ -11,7 +11,7 @@ const KINDS = [
 
 // The host's playoff setup: the draft order (which is also the turn order) and
 // how many starting cards of each kind every player is dealt after the draft.
-export default function PlayoffSetup({ lobby, setup, onChange, onSave, isHost, busy, dirty }) {
+export default function PlayoffSetup({ lobby, setup, onChange, onSave, isHost, busy, dirty, hideSave }) {
   if (!lobby.playoff || !lobby.playoff.enabled || !setup) return null;
   const byId = (id) => lobby.players.find((p) => p.id === id) || { name: "?", color: "#666" };
 
@@ -87,7 +87,7 @@ export default function PlayoffSetup({ lobby, setup, onChange, onSave, isHost, b
         })}
       </div>
 
-      {isHost ? (
+      {hideSave ? null : isHost ? (
         <Button onClick={onSave} disabled={busy || !dirty} className={`${MED_BTN} ${MED_BTN_ON} w-full`}>
           <Save className="w-3.5 h-3.5" /> {dirty ? "Save playoff setup" : "Playoff setup saved"}
         </Button>

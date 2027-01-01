@@ -77,6 +77,19 @@ export default async function (req) {
         const uid = await currentUserId(base44);
         if (uid) state.players[seatIndex].userId = uid;
       }
+      // a same-device playoff game locks in the host's draft order and starting cards
+      if (config.playoff) {
+        const order = (Array.isArray(config.playoffOrder) ? config.playoffOrder : [])
+          .map((i) => (state.players[Number(i)] ? state.players[Number(i)].id : null))
+          .filter(Boolean);
+        const cards: Record<string, any> = {};
+        Object.entries((config.playoffCards && typeof config.playoffCards === "object" ? config.playoffCards : {}) as Record<string, any>).forEach(([i, row]) => {
+          const pl = state.players[Number(i)];
+          if (pl) cards[pl.id] = row;
+        });
+        const err = applyPlayoffStart(state, order, cards);
+        if (err) return Response.json({ error: err }, { status: 400 });
+      }
       const rec = await db.SkleggleGame.create({
         status: "active",
         mode: "hotseat",

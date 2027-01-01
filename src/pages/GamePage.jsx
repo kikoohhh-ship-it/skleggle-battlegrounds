@@ -1356,9 +1356,11 @@ export default function GamePage() {
           <div className={PARCH + " p-3"}>
             <PlayoffCardsPanel
               state={state}
-              mySeat={mySeat}
+              mySeat={online ? mySeat : playoffSeatId}
               busy={busy}
-              onAssign={(index, heroId) => act({ type: "assignPlayoffCard", playerId: mySeat, index, heroId })}
+              onAssign={(index, heroId) =>
+                act({ type: "assignPlayoffCard", playerId: mySeat || playoffSeatId, index, heroId })
+              }
             />
           </div>
           <div className="space-y-3">

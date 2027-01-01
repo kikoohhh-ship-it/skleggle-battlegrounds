@@ -61,6 +61,18 @@ export async function createGame(config = {}) {
   if (!supabase) return fail(null);
   const overrides = await loadOverrides();
   const state = buildGame({ ...config, ...overrides });
+  if (config.playoff) {
+    const order = (Array.isArray(config.playoffOrder) ? config.playoffOrder : [])
+      .map((i) => (state.players[Number(i)] || {}).id)
+      .filter(Boolean);
+    const cards = {};
+    Object.entries(config.playoffCards || {}).forEach(([i, row]) => {
+      const pl = state.players[Number(i)];
+      if (pl) cards[pl.id] = row;
+    });
+    const err = applyPlayoffStart(state, order, cards);
+    if (err) return { error: err };
+  }
   const { data, error } = await supabase
     .from(GAMES)
     .insert({ status: "active", mode: "hotseat", state })

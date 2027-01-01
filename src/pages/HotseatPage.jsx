@@ -1,8 +1,9 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useToast } from "@/components/ui/use-toast";
 import { Button } from "@/components/ui/button";
 import { Dices, Plus, Trash2, Home as HomeIcon, ArrowLeft } from "lucide-react";
+import PlayoffSetup from "@/components/skleggle/PlayoffSetup";
 import { skCreateGame, TEAM_COLORS } from "@/lib/skleggle";
 import { useAuth } from "@/lib/AuthContext";
 import { MED_PAGE, MED_PANEL, MED_BTN, MED_BTN_ON, MED_INPUT, MED_TITLE } from "@/lib/medieval";
@@ -18,6 +19,28 @@ export default function HotseatPage() {
   const { user } = useAuth();
   // which team belongs to the signed-in player, so their profile records it
   const [mySeat, setMySeat] = useState(-1);
+  const [playoff, setPlayoff] = useState(false);
+  const [poSetup, setPoSetup] = useState(null);
+  const validPlayers = players.filter((p) => p.name.trim());
+
+  // the playoff setup follows the team list: seats that stay keep their cards
+  useEffect(() => {
+    const ids = validPlayers.map((_, i) => "p" + i);
+    setPoSetup((prev) => {
+      if (!prev) {
+        const cards = {};
+        ids.forEach((id) => (cards[id] = { starred: 0, upgrade: 0, item: 0 }));
+        return { order: ids, cards };
+      }
+      const order = prev.order.filter((id) => ids.includes(id));
+      ids.forEach((id) => {
+        if (!order.includes(id)) order.push(id);
+      });
+      const cards = {};
+      ids.forEach((id) => (cards[id] = prev.cards[id] || { starred: 0, upgrade: 0, item: 0 }));
+      return { order, cards };
+    });
+  }, [validPlayers.length]);
 
   const create = async () => {
     if (busy) return;
@@ -29,7 +52,16 @@ export default function HotseatPage() {
     setBusy(true);
     try {
       const seatIdx = mySeat >= 0 && players[mySeat] ? valid.indexOf(players[mySeat]) : -1;
-      const res = await skCreateGame({ players: valid, mySeatIndex: seatIdx >= 0 ? seatIdx : undefined });
+      const config = { players: valid, mySeatIndex: seatIdx >= 0 ? seatIdx : undefined };
+      if (playoff && poSetup) {
+        config.playoff = true;
+        config.playoffOrder = poSetup.order.map((id) => Number(id.slice(1)));
+        config.playoffCards = {};
+        poSetup.order.forEach((id) => {
+          config.playoffCards[Number(id.slice(1))] = poSetup.cards[id];
+        });
+      }
+      const res = await skCreateGame(config);
       if (res.error) {
         toast({ title: "Could not create the game", description: res.error, variant: "destructive" });
       } else {
@@ -117,11 +149,53 @@ export default function HotseatPage() {
               <HomeIcon className="w-5 h-5" /> 2 · Start the game
             </h2>
             <p className="text-xs text-[#B9A98C]">Every turn begins with 2 cards drawn automatically.</p>
+            <button
+              type="button"
+              onClick={() => setPlayoff((v) => !v)}
+              className={
+                "w-full rounded-lg border-2 p-3 text-left transition-colors " +
+                (playoff
+                  ? "border-[#E8C15A] bg-[#3A2C20] shadow-[inset_0_0_0_2px_#C89B3C]"
+                  : "border-[#5A4630] bg-[#241B15] hover:border-[#C89B3C]")
+              }
+            >
+              <div className="flex items-center gap-2">
+                <span
+                  className={
+                    "w-4 h-4 border-2 border-[#C89B3C] flex items-center justify-center text-[#1D1611] " +
+                    (playoff ? "bg-[#E8C15A]" : "bg-[#1D1611]")
+                  }
+                >
+                  {playoff ? "✓" : ""}
+                </span>
+                <span className="font-pixel-display font-bold uppercase tracking-wide text-sm text-[#E8C15A]">
+                  Playoff game
+                </span>
+              </div>
+              <div className="mt-1 text-xs text-[#B9A98C]">
+                You set the draft order (which is also the turn order) and how many starred upgrades, regular upgrades
+                and items each player starts with after the draft.
+              </div>
+            </button>
             <Button onClick={create} disabled={busy} className={`${MED_BTN} ${MED_BTN_ON} w-full h-11`}>
               {busy ? "Setting up…" : "Create the game →"}
             </Button>
           </div>
         </div>
+
+        {playoff && poSetup && (
+          <PlayoffSetup
+            lobby={{
+              players: validPlayers.map((p, i) => ({ id: "p" + i, name: p.name, color: p.color })),
+              playoff: { enabled: true }
+            }}
+            setup={poSetup}
+            onChange={setPoSetup}
+            isHost
+            hideSave
+            busy={busy}
+          />
+        )}
       </section>
     </div>);
 }
