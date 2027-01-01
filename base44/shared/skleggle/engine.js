@@ -162,14 +162,14 @@ function resolveBA(s, piece) {
     v = base.value;
   }
   const buff = (piece.effects || []).filter((e) => e.kind === "ba").reduce((a, e) => a + e.value, 0);
-  return v + buff;
+  return piece.defId === "oakley" ? v : v + buff;
 }
 
 // basic attack damage as the rules compare it (fixed value, or dice average, plus bonuses)
 function baValue(piece) {
   if (!piece || !piece.baDamage) return 0;
   const base = piece.baDamage.type === "fixed" ? piece.baDamage.value : Math.floor(piece.baDamage.count * 3.5) * (piece.baDamage.mult || 1);
-  return base + (piece.effects || []).filter((e) => e.kind === "ba").reduce((a, e) => a + e.value, 0);
+  return piece.defId === "oakley" ? base : base + (piece.effects || []).filter((e) => e.kind === "ba").reduce((a, e) => a + e.value, 0);
 }
 
 function isAliveRef(s, ref) {
@@ -1778,12 +1778,12 @@ function applyBaMult(s, piece, dmg) {
 
 // one basic attack's damage, with every upgrade and aura bonus folded in
 function baDamageFor(s, piece, target) {
+  if (piece.kind === "hero" && piece.defId === "oakley") return resolveBA(s, piece);
   let dmg = resolveBA(s, piece);
   if (target && target.kind === "hero") dmg += baBonusVs(s, piece, target);
   UP.blackjackRoll(TK, s, piece);
   dmg += UP.baBonus(TK, s, piece, target, target && target.pos ? cheb(piece.pos, target.pos) : 0);
-  dmg = applyBaMult(s, piece, dmg);
-  return UP.baMultiplier(piece, dmg);
+  return UP.baMultiplier(piece, applyBaMult(s, piece, dmg));
 }
 
 function doBasicAttack(s, action) {

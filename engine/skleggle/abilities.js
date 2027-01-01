@@ -963,9 +963,11 @@ export const NEW_ULTIMATES = {
     tk.consumeAbility(s, action, "ultimate");
     tk.heal(s, self(piece), 10);
     piece.flags.sleeping = true;
+    // falling asleep ends his turn at once — no more actions once the ultimate is used
+    piece.actionsLeft = 0;
     tk.addEffect(s, piece, { kind: "stun" });
     teamHeroes(s, piece.playerId).forEach((a) => tk.addEffect(s, a, { kind: "armorAdd", value: 5, untilOwnTurnStartOf: piece.playerId }));
-    tk.log(s, `${piece.name} falls into a Deep Sleep — he misses his next turn, heals 10, and allies gain +5 armor. If attacked, he wakes up ENRAGED!`);
+    tk.log(s, `${piece.name} falls into a Deep Sleep — his turn is over, he misses his next turn, heals 10, and allies gain +5 armor. If attacked, he wakes up ENRAGED!`);
     return null;
   },
   blood_moon: (tk, s, action, piece) => {

@@ -946,7 +946,10 @@ export function giveUpgrade(K, s, hero, cardId) {
       type: "options",
       playerId: hero.playerId,
       prompt: `${hero.name} already holds ${upgradeCount(hero)}/${slots(hero)} upgrades — choose which one to discard for "${cardName(cardId)}".`,
-      options: hero.upgrades.map((u, i) => ({ key: String(i), label: cardName(u) })),
+      options: [
+        ...hero.upgrades.map((u, i) => ({ key: String(i), label: cardName(u) })),
+        { key: "cancel", label: "Cancel — keep the current upgrades" }
+      ],
       meta: { about: "equipSwap", heroId: hero.id, cardId }
     };
     K.log(s, `${hero.name} is at their upgrade limit — pick an upgrade to discard for "${cardName(cardId)}".`);
@@ -961,6 +964,12 @@ export function applyEquipSwapChoice(K, s, action) {
   const hero = s.heroes[pc.meta.heroId];
   s.pendingChoice = null;
   if (!hero || !hero.alive) return "That hero is gone.";
+  if (action.choiceKey === "cancel") {
+    // the new upgrade is given up: the hero keeps their three upgrades
+    s.discard.push(pc.meta.cardId);
+    K.log(s, `${hero.name} keeps their upgrades — "${cardName(pc.meta.cardId)}" goes to the discard pile.`);
+    return null;
+  }
   const dropped = (hero.upgrades || [])[Number(action.choiceKey)];
   if (dropped === undefined) return "That upgrade is no longer equipped.";
   hero.upgrades.splice(Number(action.choiceKey), 1);
